@@ -30,11 +30,12 @@ function openThreadRead(db, userId, parentId) {
 const latestTopSql = (channel) => `(SELECT MAX(latest.id) FROM messages latest WHERE latest.channel_id = ${channel} AND latest.thread_id IS NULL)`;
 const latestByChannelSql = (count) => `SELECT c.id AS channel_id, COALESCE(${latestTopSql('c.id')}, 0) AS latest_id FROM channels c WHERE c.id IN (${Array(count).fill('?').join(',')})`;
 module.exports = function createReadPositions(db) {
-  function upsert(driver) {
-    const maximum = driver.kind === 'postgres'
-      ? 'GREATEST(read_positions.last_read_message_id, excluded.last_read_message_id)'
-      : 'MAX(read_positions.last_read_message_id, excluded.last_read_message_id)';
-    return `ON CONFLICT(user_id, channel_id) DO UPDATE SET last_read_message_id = ${maximum}`;
+  // A position only moves forward. When it would not move, the row is left
+  // alone, so nothing is written and `changes` is 0: the handlers then tell
+  // none of the account's other devices. SQLite and Postgres share this form.
+  function upsert() {
+    return 'ON CONFLICT(user_id, channel_id) DO UPDATE SET last_read_message_id = excluded.last_read_message_id'
+      + ' WHERE excluded.last_read_message_id > read_positions.last_read_message_id';
   }
   const latestForUser = `
     SELECT channel_id, latest FROM (
@@ -48,7 +49,7 @@ module.exports = function createReadPositions(db) {
       return driver.prepare(`
         INSERT INTO read_positions (user_id, channel_id, last_read_message_id)
         VALUES (?, ?, ?)
-        ${upsert(driver)}
+        ${upsert()}
       `).run(userId, channelId, messageId);
     },
     async markRead(userId, code, messageId) {
@@ -58,7 +59,7 @@ module.exports = function createReadPositions(db) {
         SELECT cm.user_id, c.id, ?
         FROM channels c JOIN channel_members cm ON cm.channel_id = c.id
         WHERE c.code = ? AND cm.user_id = ?
-        ${upsert(driver)}
+        ${upsert()}
       `).run(messageId, code, userId);
     },
     async markAllRead(userId) {
@@ -70,7 +71,7 @@ module.exports = function createReadPositions(db) {
           WITH latest AS (${latestForUser}), written AS (
             INSERT INTO read_positions (user_id, channel_id, last_read_message_id)
             SELECT ?, channel_id, latest FROM latest WHERE latest != 0 ORDER BY channel_id
-            ${upsert(driver)}
+            ${upsert()}
             RETURNING channel_id
           )
           SELECT COUNT(*) AS channels FROM latest
@@ -84,7 +85,7 @@ module.exports = function createReadPositions(db) {
         const write = db.prepare(`
           INSERT INTO read_positions (user_id, channel_id, last_read_message_id)
           VALUES (?, ?, ?)
-          ${upsert(driver)}
+          ${upsert()}
         `);
         for (const row of rows) if (row.latest) write.run(userId, row.channel_id, row.latest);
         return rows.length;
@@ -102,7 +103,7 @@ module.exports = function createReadPositions(db) {
         FROM channels c JOIN channel_members cm ON cm.channel_id = c.id
         JOIN messages m ON m.id = ${latestTopSql('c.id')}
         WHERE c.code = ? AND cm.user_id = ? AND m.id != 0
-        ${upsert(driver)}
+        ${upsert()}
       `).run(code, userId);
     },
     async markForumRead(userId, code, isAdmin) {
