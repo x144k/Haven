@@ -1,13 +1,59 @@
 'use strict';
 
-// The plugin loader's Patcher (public/js/plugin-loader.js): several plugins
-// can patch one method, and removing one keeps the others.
+// Server plugins: the cached /api/plugins list with content hashes
+// (src/pluginCatalog.js), and the browser loader that now fetches only the
+// plugins switched on and lets several plugins patch one method
+// (public/js/plugin-loader.js).
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+
+const { createPluginCatalog, parseMeta } = require('../src/pluginCatalog');
+
+const PLUGIN = (name, body = '') => `/**\n * @name ${name}\n * @description Does ${name} things\n * @author Tester\n * @version 1.0.0\n */\nclass ${name} { start() {} stop() {} }\n${body}`;
+
+test('plugin metadata comes from the first comment block', () => {
+  assert.deepEqual(parseMeta(PLUGIN('Alpha')), { name: 'Alpha', description: 'Does Alpha things', author: 'Tester', version: '1.0.0' });
+  assert.deepEqual(parseMeta('no comment here'), {});
+});
+
+test('the plugin list hashes each file and reads it again only when it changes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'haven-plugins-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'Alpha.plugin.js'), PLUGIN('Alpha'));
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'not a plugin');
+    const catalog = createPluginCatalog(dir);
+    const [first] = catalog.list();
+    assert.equal(first.file, 'Alpha.plugin.js');
+    assert.equal(first.name, 'Alpha');
+    assert.match(first.hash, /^[0-9a-f]{16}$/);
+    assert.equal(catalog.list()[0], first, 'an unchanged file is served from the cache');
+    assert.equal(catalog.isCurrentHash('Alpha.plugin.js', first.hash), true);
+    assert.equal(catalog.isCurrentHash('Alpha.plugin.js', 'stale'), false);
+    assert.equal(catalog.isCurrentHash('Alpha.plugin.js', undefined), false);
+
+    fs.writeFileSync(path.join(dir, 'Alpha.plugin.js'), PLUGIN('Alpha', '// changed, and longer'));
+    const [second] = catalog.list();
+    assert.notEqual(second.hash, first.hash);
+    assert.equal(catalog.isCurrentHash('Alpha.plugin.js', first.hash), false, 'the old URL is no longer marked immutable');
+
+    fs.unlinkSync(path.join(dir, 'Alpha.plugin.js'));
+    assert.deepEqual(catalog.list(), []);
+    assert.equal(catalog.isCurrentHash('Alpha.plugin.js', second.hash), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a plugin file is served immutable only at its current hash', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /if \(pluginCatalog\.isCurrentHash\(file, req\.query\.v\)\) res\.locals\.immutable = true;/);
+  assert.match(server, /'public, max-age=31536000, immutable'/);
+});
 
 // ── plugin-loader.js in a small fake browser ──
 const LOADER = fs.readFileSync(path.join(__dirname, '..', 'public/js/plugin-loader.js'), 'utf8');
@@ -58,6 +104,39 @@ function loadLoader({ plugins = [], code = {}, enabled = [] } = {}) {
   });
   return { window, document, fetches, started };
 }
+
+const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
+const source = (name) => `class ${name} { start() { _win.started.push('${name}'); } stop() {} }\n_win.${name} = ${name};`;
+
+test('only the plugins switched on are fetched, at their content hash, and each starts once', async () => {
+  const env = loadLoader({
+    plugins: [{ file: 'Alpha.plugin.js', name: 'Alpha', hash: 'aaaa1111aaaa1111' }, { file: 'Beta.plugin.js', name: 'Beta', hash: 'bbbb2222bbbb2222' }],
+    code: { 'Alpha.plugin.js': source('Alpha'), 'Beta.plugin.js': source('Beta') },
+    enabled: ['Alpha.plugin.js'],
+  });
+  env.document.dispatchEvent({ type: 'haven:app-ready' });
+  await settle();
+  assert.deepEqual(env.fetches.filter(url => url.startsWith('/plugins/')), ['/plugins/Alpha.plugin.js?v=aaaa1111aaaa1111']);
+  assert.deepEqual(env.started, ['Alpha']);
+  const loader = env.window.HavenPluginLoader;
+  assert.equal(loader.loadedPlugins.get('Beta.plugin.js').instance, null, 'Beta is listed but not run');
+  assert.equal(await loader.enablePlugin('Beta.plugin.js'), true);
+  assert.deepEqual(env.started, ['Alpha', 'Beta']);
+  assert.equal(await loader.enablePlugin('Beta.plugin.js'), true);
+  assert.deepEqual(env.started, ['Alpha', 'Beta'], 'enabling twice starts once');
+});
+
+test('a plugin that cannot be fetched is reported, and the rest still start', async () => {
+  const env = loadLoader({
+    plugins: [{ file: 'Gone.plugin.js', name: 'Gone' }, { file: 'Alpha.plugin.js', name: 'Alpha' }],
+    code: { 'Alpha.plugin.js': source('Alpha') },
+    enabled: ['Gone.plugin.js', 'Alpha.plugin.js'],
+  });
+  env.document.dispatchEvent({ type: 'haven:app-ready' });
+  await settle();
+  assert.deepEqual(env.started, ['Alpha']);
+  assert.equal(await env.window.HavenPluginLoader.enablePlugin('Gone.plugin.js'), false);
+});
 
 test('two plugins can patch one method, and removing one keeps the other', () => {
   const { window } = loadLoader();

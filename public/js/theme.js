@@ -1611,10 +1611,19 @@ function _setLayoutPlugin(file, on, dataKey) {
   try {
     window.HavenApi?.Data?.save(dataKey, 'layoutOn', on ? '1' : '0');
   } catch (err) { console.warn('[Theme] could not save the layout toggle', err); }
-  if (on) window.HavenPluginLoader?.enablePlugin?.(file);
-  const inst = _layoutPlugin(file);
-  if (on) inst?._engage?.();
-  else inst?._disengage?.();
+  if (!on) {
+    _layoutPlugin(file)?._disengage?.();
+    return;
+  }
+  // A plugin's code loads the first time it is switched on, so the layout
+  // engages once the plugin has started, unless another layout was picked
+  // while it loaded.
+  Promise.resolve(window.HavenPluginLoader?.enablePlugin?.(file)).then(() => {
+    let still = '1';
+    try { still = window.HavenApi?.Data?.load(dataKey, 'layoutOn', '1'); }
+    catch (err) { console.warn('[Theme] could not read the layout choice', err); }
+    if (still !== '0') _layoutPlugin(file)?._engage?.();
+  }).catch(err => console.warn('[Theme] could not switch the layout on', err));
 }
 
 // ── Layout picker ──

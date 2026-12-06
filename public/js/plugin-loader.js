@@ -325,87 +325,98 @@ window.HavenPluginLoader = (function () {
     return isOffered(file) || record.enabled || getActiveFileTheme() === file;
   }
 
-  function registerSuppressedPlugin(meta) {
-    if (loadedPlugins.has(meta.file)) return;
-    loadedPlugins.set(meta.file, {
+  // ── Server plugins ──
+  // Every plugin on the server is listed, but a file is only fetched and run
+  // once someone switches it on: most members use one plugin or none, and
+  // every page load used to download and run all of them (a few hundred KB).
+  // The URL carries the file's content hash from /api/plugins, so the
+  // browser can keep it until the file changes.
+  function registerPlugin(meta) {
+    const existing = loadedPlugins.get(meta.file);
+    if (existing) {
+      existing.meta = meta;
+      return existing;
+    }
+    const record = {
       instance: null,
       meta,
       enabled: getEnabledPlugins().includes(meta.file),
-      suppressed: true,
-    });
+      started: false,
+      suppressed: suppressExtensions,
+      loading: null,
+    };
+    loadedPlugins.set(meta.file, record);
+    return record;
   }
 
-  // ── Load a single plugin ──
-  async function loadPlugin(meta) {
-    if (loadedPlugins.has(meta.file)) return;
-    if (suppressExtensions) {
-      registerSuppressedPlugin(meta);
-      return;
-    }
+  // Runs a plugin file once and finds its class. A plugin can hand its class
+  // over through module.exports, put it on _win under the file's name, or
+  // define top-level start()/stop() functions. All three are found in the
+  // same single run; the file used to be run a second time to look for the
+  // last kind.
+  function evaluatePlugin(code, file) {
+    const module = { exports: {} };
+    const factory = new Function('HavenApi', '_win', 'module', 'exports',
+      code + '\n;return { start: typeof start === "function" ? start : null, stop: typeof stop === "function" ? stop : null };');
+    const found = factory(HavenApi, globalThis, module, module.exports) || {};
+    const exported = module.exports;
+    if (typeof exported === 'function' && exported.prototype && typeof exported.prototype.start === 'function') return exported;
+    const baseName = file.replace('.plugin.js', '');
+    if (typeof window[baseName] === 'function') return window[baseName];
+    if (found.start) return function () { this.start = found.start; this.stop = found.stop || (() => {}); };
+    return null;
+  }
+
+  function loadPluginCode(record) {
+    if (record.instance) return Promise.resolve(record.instance);
+    if (suppressExtensions) return Promise.resolve(null);
+    record.loading = record.loading || (async () => {
+      const { file, hash } = record.meta;
+      const resp = await fetch(`/plugins/${encodeURIComponent(file)}${hash ? `?v=${encodeURIComponent(hash)}` : ''}`);
+      if (resp.ok === false) throw new Error(`the server answered ${resp.status}`);
+      const PluginClass = evaluatePlugin(await resp.text(), file);
+      if (!PluginClass) throw new Error('no plugin class found in the file');
+      record.instance = new PluginClass();
+      return record.instance;
+    })().catch((err) => {
+      record.loading = null;
+      console.error(`[Haven Plugins] Failed to load ${record.meta.file}:`, err);
+      return null;
+    });
+    return record.loading;
+  }
+
+  async function startPlugin(record) {
+    if (record.started) return true;
+    const instance = await loadPluginCode(record);
+    if (!instance || !record.enabled || record.started) return record.started;
     try {
-      const resp = await fetch(`/plugins/${meta.file}?_=${Date.now()}`);
-      const code = await resp.text();
-
-      // Execute in a Function scope so plugins can define classes
-      // Pass globalThis as _win so plugins can register classes via _win.ClassName = ...
-      const factory = new Function('HavenApi', '_win', code + '\n;return (typeof module !== "undefined" && module.exports) || (typeof exports !== "undefined" ? exports : null);');
-      const exported = factory(HavenApi, globalThis);
-
-      // The plugin should place its class on window, or we find the last class defined
-      // Convention: plugin sets module.exports = ClassName or _win.PluginName = class { ... }
-      // We'll look for any new class on window that has start()/stop()
-      let PluginClass = null;
-
-      if (exported && typeof exported === 'function' && exported.prototype.start) {
-        PluginClass = exported;
-      } else {
-        // Try to find a class whose name matches the file
-        const baseName = meta.file.replace('.plugin.js', '');
-        if (window[baseName] && typeof window[baseName] === 'function') {
-          PluginClass = window[baseName];
-        } else {
-          // Fallback: look for any class defined via the code (we wrap it)
-          // The code itself may call _win.XYZ = class { ... }
-          // Just re-execute looking for the return value
-          const fn2 = new Function('HavenApi', '_win', code + '\n;return typeof start === "function" ? { start, stop: typeof stop === "function" ? stop : () => {} } : null;');
-          const obj = fn2(HavenApi, globalThis);
-          if (obj) PluginClass = function() { this.start = obj.start; this.stop = obj.stop || (() => {}); };
-        }
-      }
-
-      if (!PluginClass) {
-        console.warn(`[Haven Plugins] Could not find plugin class in ${meta.file}`);
-        return;
-      }
-
-      const instance = new PluginClass();
-      const enabled = getEnabledPlugins().includes(meta.file);
-      loadedPlugins.set(meta.file, { instance, meta, enabled });
-
-      if (enabled) {
-        try { instance.start(); } catch (err) { console.error(`[Plugin ${meta.name}] start() error:`, err); }
-      }
-    } catch (err) {
-      console.error(`[Haven Plugins] Failed to load ${meta.file}:`, err);
-    }
+      instance.start();
+      record.started = true;
+    } catch (err) { console.error(`[Plugin ${record.meta.name}] start() error:`, err); }
+    return record.started;
   }
 
   // ── Enable / disable a plugin ──
+  // Resolves once the plugin's code has loaded and started (true) or could
+  // not (false).
   function enablePlugin(file) {
     const p = loadedPlugins.get(file);
-    if (!p || p.enabled || suppressExtensions || !p.instance) return;
-    p.enabled = true;
-    try { p.instance.start(); } catch (err) { console.error(`[Plugin ${p.meta.name}] start() error:`, err); }
-    const list = getEnabledPlugins();
-    if (!list.includes(file)) { list.push(file); setEnabledPlugins(list); }
-    renderPluginUI();
+    if (!p || suppressExtensions) return Promise.resolve(false);
+    if (!p.enabled) {
+      p.enabled = true;
+      const list = getEnabledPlugins();
+      if (!list.includes(file)) { list.push(file); setEnabledPlugins(list); }
+    }
+    return startPlugin(p).then((started) => { renderPluginUI(); return started; });
   }
 
   function disablePlugin(file) {
     const p = loadedPlugins.get(file);
     if (!p || !p.enabled) return;
     p.enabled = false;
-    if (p.instance) {
+    if (p.instance && p.started) {
+      p.started = false;
       try {
         p.instance.stop();
         HavenApi.Patcher.unpatchAll(p.meta.name || file);
@@ -415,6 +426,19 @@ window.HavenPluginLoader = (function () {
     const list = getEnabledPlugins().filter(f => f !== file);
     setEnabledPlugins(list);
     renderPluginUI();
+  }
+
+  // Server plugins share the Settings list with the built-in ones
+  // (plugin-runtime.js), which switches them through these functions.
+  function registerWithRuntime() {
+    window.HavenPlugins?.registerServerPlugins?.([...loadedPlugins].map(([file, p]) => ({
+      file,
+      meta: p.meta,
+      isEnabled: () => !!loadedPlugins.get(file)?.enabled,
+      isSuppressed: () => suppressExtensions,
+      enable: () => enablePlugin(file),
+      disable: () => disablePlugin(file),
+    })));
   }
 
   // ── Load a theme ──
@@ -665,11 +689,17 @@ window.HavenPluginLoader = (function () {
     // The theme picker redraws from the same records, so a theme switched on
     // or off in Settings shows the same way in the picker.
     document.dispatchEvent(new CustomEvent('haven:themes-changed'));
-    const container = document.getElementById('plugin-list');
-    const themeContainer = document.getElementById('theme-list');
-    if (!container || !themeContainer) return;
+    // The plugin list belongs to plugin-runtime.js, which lists built-in and
+    // server plugins together. This file still draws it where the runtime
+    // is not loaded.
+    if (window.HavenPlugins) window.HavenPlugins.refreshUI?.();
+    else renderLegacyPluginList();
+    renderThemeList();
+  }
 
-    // Plugins
+  function renderLegacyPluginList() {
+    const container = document.getElementById('plugin-list');
+    if (!container) return;
     if (loadedPlugins.size === 0) {
       container.innerHTML = `<p class="plugin-empty">${t('settings.plugins_section.no_plugins')}</p>`;
     } else {
@@ -699,7 +729,11 @@ window.HavenPluginLoader = (function () {
         container.appendChild(card);
       }
     }
+  }
 
+  function renderThemeList() {
+    const themeContainer = document.getElementById('theme-list');
+    if (!themeContainer) return;
     // Themes. Members only see published files, plus one they already have on.
     const listedThemes = [...loadedThemes].filter(([file, record]) => isListed(file, record));
     if (loadedThemes.size === 0) {
@@ -802,9 +836,19 @@ window.HavenPluginLoader = (function () {
       for (const t of themeRes || []) loadTheme(t);
       dropRetiredLayoutPicks(pluginRes);
 
-      // loadPlugin() only records metadata while extensions are suppressed, so
-      // no plugin file is fetched or evaluated in safe/recovery mode.
-      for (const p of pluginRes || []) await loadPlugin(p);
+      // Every plugin is listed; only the ones switched on are fetched, all at
+      // once, then started in list order so the first layout plugin still
+      // takes the layout. Nothing is fetched or run in safe/recovery mode.
+      for (const p of pluginRes || []) registerPlugin(p);
+      registerWithRuntime();
+      if (!suppressExtensions) {
+        const enabled = [...loadedPlugins.values()].filter(p => p.enabled && !p.started);
+        const loading = enabled.map(loadPluginCode);
+        for (let i = 0; i < enabled.length; i++) {
+          await loading[i];
+          await startPlugin(enabled[i]);
+        }
+      }
 
       if (!suppressExtensions && authoritativeThemes) {
         const requested = pendingFileTheme || (getActiveFileTheme()

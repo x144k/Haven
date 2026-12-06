@@ -142,7 +142,11 @@ const SETTINGS = [
     // Glyphs is a plugin, so it waits for the plugins; the other two do not.
     lateFor: (v) => v === 'glyphs',
     apply: (v) => {
-      if (v === 'glyphs' && !window.HavenPluginLoader?.loadedPlugins?.get?.('HavenGlyphs.plugin.js')?.instance) return false;
+      if (v === 'glyphs') {
+        // Listed and allowed to run; the picker loads it (app-appearance.js).
+        const glyphs = window.HavenPluginLoader?.loadedPlugins?.get?.('HavenGlyphs.plugin.js');
+        if (!glyphs || glyphs.suppressed) return false;
+      }
       return pressPicker('toolbar-icon-picker', 'data-toolbaricons', v);
     },
     show: (v) => ({ mono: t('settings.toolbar_icons.monochrome'), emoji: t('settings.toolbar_icons.colorful'), glyphs: t('settings.toolbar_icons.glyphs') })[v] || v,

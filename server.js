@@ -739,34 +739,32 @@ const extensionUpdater = createExtensionUpdater({
   havenVersion: require('./package.json').version,
 });
 
-app.use('/plugins', express.static(PLUGINS_DIR, { dotfiles: 'deny', maxAge: 0 }));
+// The plugin list, its metadata and each file's content hash. A file is only
+// read again when its size or modification time changes, rather than every
+// file on every request (src/pluginCatalog.js).
+const pluginCatalog = require('./src/pluginCatalog').createPluginCatalog(PLUGINS_DIR);
+
+// A request that names a plugin's current content hash (plugin-loader.js
+// asks for /plugins/<file>?v=<hash>) can be cached for good: a changed file
+// gets a new hash and so a new URL. Anything else revalidates as before.
+app.use('/plugins', (req, res, next) => {
+  let file = '';
+  try { file = decodeURIComponent(req.path.slice(1)); } catch { /* malformed escape: not a listed file */ }
+  if (pluginCatalog.isCurrentHash(file, req.query.v)) res.locals.immutable = true;
+  next();
+}, express.static(PLUGINS_DIR, {
+  dotfiles: 'deny',
+  maxAge: 0,
+  setHeaders: (res) => {
+    if (res.locals.immutable) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  },
+}));
 app.use('/themes', createThemeFileMiddleware(THEMES_DIR));
 app.use('/themes',  express.static(THEMES_DIR,  { dotfiles: 'deny', maxAge: 0 }));
 
 // API: list available plugins (*.plugin.js files)
 app.get('/api/plugins', (req, res) => {
-  try {
-    const files = fs.readdirSync(PLUGINS_DIR).filter(f => f.endsWith('.plugin.js'));
-    const plugins = files.map(f => {
-      // Try to read metadata from the first comment block
-      const content = fs.readFileSync(path.join(PLUGINS_DIR, f), 'utf8');
-      const meta = {};
-      const metaMatch = content.match(/\/\*\*[\s\S]*?\*\//);
-      if (metaMatch) {
-        const block = metaMatch[0];
-        const nameM = block.match(/@name\s+(.+)/);
-        const descM = block.match(/@description\s+(.+)/);
-        const authM = block.match(/@author\s+(.+)/);
-        const verM  = block.match(/@version\s+(.+)/);
-        if (nameM) meta.name = nameM[1].trim();
-        if (descM) meta.description = descM[1].trim();
-        if (authM) meta.author = authM[1].trim();
-        if (verM)  meta.version = verM[1].trim();
-      }
-      return { file: f, ...meta };
-    });
-    res.json(plugins);
-  } catch { res.json([]); }
+  try { res.json(pluginCatalog.list()); } catch { res.json([]); }
 });
 
 // API: list available themes (*.theme.css files)

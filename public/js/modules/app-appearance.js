@@ -829,11 +829,18 @@ _setupToolbarIconPicker() {
     const loader = window.HavenPluginLoader;
     if (mode === 'glyphs') {
       const plugin = loader?.loadedPlugins?.get?.(GLYPHS_PLUGIN);
-      if (!plugin || !plugin.instance) {
+      if (!plugin || plugin.suppressed) {
         this._showToast(t('settings.toolbar_icons.glyphs_missing'), 'error');
         mode = 'emoji';
       } else {
-        loader.enablePlugin(GLYPHS_PLUGIN);
+        // The plugin's code loads the first time it is switched on. If it
+        // cannot load or start, the toolbars go back to colorful emoji.
+        Promise.resolve(loader.enablePlugin(GLYPHS_PLUGIN)).then((started) => {
+          if (started !== false || localStorage.getItem('haven-toolbar-icons') !== 'glyphs') return;
+          this._showToast(t('settings.toolbar_icons.glyphs_missing'), 'error');
+          localStorage.setItem('haven-toolbar-icons', 'emoji');
+          applyIconMode('emoji');
+        });
       }
     } else if (loader?.loadedPlugins?.get?.(GLYPHS_PLUGIN)?.enabled) {
       loader.disablePlugin(GLYPHS_PLUGIN);
