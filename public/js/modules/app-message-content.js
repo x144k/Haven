@@ -1196,7 +1196,11 @@ _startEditMessage(msgEl, msgId) {
       try {
         newContent = await this._e2eEncryptText(partner, newContent);
       } catch (err) {
+        // Like a new message, an edit never goes out unencrypted: the server
+        // would store the plaintext of a 1:1 DM. The editor stays open.
         console.warn('[E2E] Failed to encrypt edited message:', err);
+        this._showToast(t('toasts.encryption_failed_edit_not_saved'), 'error');
+        return;
       }
     }
 

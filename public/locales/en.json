@@ -494,6 +494,7 @@
     "encryption_key_unavailable": "Encryption key unavailable, message sent without E2E",
     "encryption_failed": "Encryption failed, message sent without E2E",
     "encryption_failed_not_sent": "Encryption failed, so the message was not sent.",
+    "encryption_failed_edit_not_saved": "Encryption failed, so the edit was not saved.",
     "join_voice_first": "Join voice first to share music",
     "join_voice_required": "Join voice first",
     "paste_music_link": "Please paste a music link",
