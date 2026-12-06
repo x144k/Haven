@@ -1,7 +1,8 @@
 'use strict';
 
 // How the server delivers pages and files: text goes out compressed to a
-// browser that accepts it.
+// browser that accepts it, and a browser that already holds the app page gets
+// a 304 instead of the whole page again.
 
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -43,4 +44,12 @@ test('a picture is sent as it is', async () => {
   const png = await get('/games/bird-avatar.png', { 'Accept-Encoding': 'gzip, br' });
   assert.equal(png.status, 200);
   assert.equal(png.headers['content-encoding'], undefined, 'a PNG is already compressed');
+});
+
+test('a browser that already holds the app page gets a 304', async () => {
+  const first = await get('/app', { 'Accept-Encoding': 'gzip' });
+  assert.match(first.headers.etag, /^W\//);
+  const again = await get('/app', { 'Accept-Encoding': 'gzip', 'If-None-Match': first.headers.etag });
+  assert.equal(again.status, 304);
+  assert.equal(again.body.length, 0);
 });

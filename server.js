@@ -1169,14 +1169,13 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// The app page, with the version stamped into its asset URLs (src/appPage.js).
+const appPage = require('./src/appPage').createAppPage(path.join(__dirname, 'public', 'app.html'), require('./package.json').version);
 app.get('/app', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  // Inject current version into cache-busting query strings so client
-  // assets are never served stale after an update (especially in Electron).
-  const ver = require('./package.json').version;
-  let html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
-  html = html.replace(/(\?v=)[^"']*/g, `$1${ver}`);
-  res.type('html').send(html);
+  const page = appPage();
+  res.setHeader('ETag', page.etag);
+  res.type('html').send(page.body);
 });
 
 // ── Vanity invite link (/invite/:code) ────────────────
