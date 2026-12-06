@@ -646,6 +646,15 @@ _renderAutomodDomains(rows) {
   });
 },
 
+/** When an automod block happened, in the reader's zone and hour cycle. The
+ *  server stores UTC as "YYYY-MM-DD HH:MM:SS", which the log used to show raw. */
+_automodLogTime(createdAt) {
+  if (!createdAt) return '';
+  const raw = String(createdAt);
+  const ms = Date.parse(/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`);
+  return Number.isFinite(ms) ? this._fmtDateTime(ms) : raw;
+},
+
 _renderAutomodLog(data) {
   const hostsEl = document.getElementById('automod-top-hosts');
   const listEl = document.getElementById('automod-log-list');
@@ -687,7 +696,7 @@ _renderAutomodLog(data) {
           ${e.channel_name ? `<span class="muted-text">${t('settings.admin.automod_in_channel', { name: this._escapeHtml(e.channel_name) })}</span>` : ''}
         </span>
         ${e.host ? `<span class="muted-text">${this._escapeHtml(e.host)}</span>` : ''}
-        <span class="muted-text">${this._formatTimestamp ? this._formatTimestamp(e.created_at) : this._escapeHtml(e.created_at)}</span>
+        <span class="muted-text">${this._escapeHtml(this._automodLogTime(e.created_at))}</span>
       </span>
     </div>
   `).join('');

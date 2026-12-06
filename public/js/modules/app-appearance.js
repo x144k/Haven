@@ -689,8 +689,8 @@ _setupRoleDisplayPicker() {
   const defaultValue = 'colored-name';
   const dataKey = 'roledisplay';
   const onChange = () => {
-    // Re-render member list to reflect the change
-    if (this._updateUsers) this._updateUsers();
+    // Redraw the member list, which also restyles message authors.
+    if (this._lastOnlineUsers) this._renderOnlineUsers(this._lastOnlineUsers);
   };
 
   this._setupPicker(pickerId, storageKey, allowedValues, defaultValue, dataKey, onChange);
