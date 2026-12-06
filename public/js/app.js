@@ -419,6 +419,11 @@ class HavenApp {
       // presenceDeltas: this client merges member-list changes
       // (online-users-delta) instead of needing every list in full.
       auth: { token: this.token, presenceDeltas: 1, tabId },
+      // WebSocket first. Starting on HTTP long-polling cost several round
+      // trips before the upgrade, on every load. A network that blocks
+      // WebSockets still connects, through polling.
+      transports: ['websocket', 'polling'],
+      tryAllTransports: true,
       reconnectionDelay: 1500,
       reconnectionDelayMax: 10000,
       randomizationFactor: 0.4,
