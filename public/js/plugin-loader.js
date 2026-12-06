@@ -111,9 +111,17 @@ window.HavenPluginLoader = (function () {
       },
     },
 
-    // ── Patcher: monkey-patch methods reversibly ──
+    // ── Patcher: wrap app methods reversibly ──
+    // One wrapper per object and method, shared by every plugin that patches
+    // it. Each plugin used to get its own wrapper around the one before, and
+    // switching off the first restored the bare method, silently dropping
+    // the second plugin's patch. Now hooks come and go in any order. When the
+    // last one goes the original is put back, unless something has wrapped
+    // the method since; then this wrapper stays as a plain pass-through.
+    // A hook that throws is logged and skipped, so a broken plugin cannot
+    // break the method it patched.
     Patcher: {
-      _patches: new Map(),
+      _entries: [],
 
       before(id, obj, method, fn) {
         return this._patch(id, obj, method, fn, 'before');
@@ -126,49 +134,47 @@ window.HavenPluginLoader = (function () {
       },
 
       _patch(id, obj, method, fn, type) {
-        const original = obj[method];
-        if (typeof original !== 'function') return;
-
-        const patchKey = `${id}::${method}`;
-        if (!this._patches.has(patchKey)) {
-          this._patches.set(patchKey, { original, obj, method, hooks: [] });
-        }
-        const entry = this._patches.get(patchKey);
-        entry.hooks.push({ type, fn, id });
-
-        obj[method] = function (...args) {
-          let result;
-          // Run 'before' hooks
-          for (const h of entry.hooks) {
-            if (h.type === 'before') h.fn.call(this, args);
-          }
-          // Run 'instead' or original
-          const insteadHook = entry.hooks.find(h => h.type === 'instead');
-          if (insteadHook) {
-            result = insteadHook.fn.call(this, args, entry.original.bind(this));
-          } else {
-            result = entry.original.apply(this, args);
-          }
-          // Run 'after' hooks
-          for (const h of entry.hooks) {
-            if (h.type === 'after') {
-              const r = h.fn.call(this, args, result);
-              if (r !== undefined) result = r;
+        if (!obj || typeof obj[method] !== 'function' || typeof fn !== 'function') return;
+        let entry = this._entries.find(e => e.obj === obj && e.method === method && obj[method] === e.wrapper);
+        if (!entry) {
+          entry = { obj, method, original: obj[method], hooks: [], wrapper: null };
+          const report = (hook, err) => console.error(`[Plugin ${hook.id}] ${hook.type} patch on ${method} failed:`, err);
+          entry.wrapper = function (...args) {
+            const hooks = entry.hooks.slice();
+            for (const h of hooks) {
+              if (h.type !== 'before') continue;
+              try { h.fn.call(this, args); } catch (err) { report(h, err); }
             }
-          }
-          return result;
-        };
-
+            const insteadHook = hooks.find(h => h.type === 'instead');
+            let result;
+            if (insteadHook) {
+              try { result = insteadHook.fn.call(this, args, entry.original.bind(this)); }
+              catch (err) { report(insteadHook, err); result = entry.original.apply(this, args); }
+            } else {
+              result = entry.original.apply(this, args);
+            }
+            for (const h of hooks) {
+              if (h.type !== 'after') continue;
+              try {
+                const r = h.fn.call(this, args, result);
+                if (r !== undefined) result = r;
+              } catch (err) { report(h, err); }
+            }
+            return result;
+          };
+          obj[method] = entry.wrapper;
+          this._entries.push(entry);
+        }
+        entry.hooks.push({ type, fn, id });
         return () => this.unpatchAll(id);
       },
 
       unpatchAll(id) {
-        for (const [key, entry] of this._patches) {
+        for (const entry of this._entries.slice()) {
           entry.hooks = entry.hooks.filter(h => h.id !== id);
-          if (entry.hooks.length === 0) {
-            entry.obj[entry.method] = entry.original;
-            this._patches.delete(key);
-          }
+          if (entry.hooks.length) continue;
+          if (entry.obj[entry.method] === entry.wrapper) entry.obj[entry.method] = entry.original;
+          this._entries.splice(this._entries.indexOf(entry), 1);
         }
       }
     },
