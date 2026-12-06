@@ -284,6 +284,11 @@ function initDatabase() {
       ON messages(channel_id, id DESC);
   `);
 
+  // The channel list, read positions, voice counts and search all start from
+  // one member's channels. The (channel_id, user_id) key cannot find those by
+  // member, so each of them read the whole table.
+  db.exec('CREATE INDEX IF NOT EXISTS idx_channel_members_user ON channel_members(user_id, channel_id)');
+
   // ── Safe schema migration for existing databases ──────
   addColumn('messages', 'reply_to', "INTEGER REFERENCES messages(id) ON DELETE SET NULL");
 
@@ -929,6 +934,8 @@ function initDatabase() {
       allowed INTEGER NOT NULL DEFAULT 1
     )
   `);
+  // Every permission check looks up one member's overrides by permission.
+  db.exec('CREATE INDEX IF NOT EXISTS idx_user_role_perms_user ON user_role_perms(user_id, permission)');
 
   // ── Migration: push notification subscriptions ──────────
   db.exec(`
