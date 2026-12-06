@@ -36,6 +36,7 @@ _setupTyping() {
       const code = this._activeDMPip;
       const now = Date.now();
       if (!code || !pipInput.value.trim() || now - lastSent < TYPING_SEND_EVERY_MS) return;
+      if (globalThis.HavenPlugins?.allowTyping(code) === false) return;
       lastSent = now;
       this.socket.emit('typing', { code });
     });

@@ -15,11 +15,18 @@ _composerAttachmentCount() {
   return (this._imageQueue?.length || 0) + (this._fileQueue?.length || 0);
 },
 
+// Files someone picked, pasted or dropped, after plugins have had them
+// (AnonymiseFileNames renames them). Files Haven makes itself, such as a
+// voice message whose name carries its length, do not come through here.
+_pluginFiles(files) {
+  return globalThis.HavenPlugins?.transformFiles(files) || Array.from(files || []).filter(Boolean);
+},
+
 // Route a batch of dropped, pasted or picked files into the main composer
 // queues: images preview as thumbnails, anything else as a chip. Stops at the
 // cap with one toast rather than one per leftover file. (#5561)
 _queueComposerFiles(files) {
-  const list = Array.from(files || []).filter(Boolean);
+  const list = this._pluginFiles(files);
   if (!list.length) return;
   // One toast for the whole batch when there is nowhere to send it, rather
   // than one per file from the queue functions below.
@@ -39,7 +46,7 @@ _queueComposerFiles(files) {
 
 // Same for the thread composer, which keeps one mixed queue.
 _queueThreadFiles(files) {
-  const list = Array.from(files || []).filter(Boolean);
+  const list = this._pluginFiles(files);
   if (!list.length) return;
   const max = this._maxAttachments();
   for (const file of list) {

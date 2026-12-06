@@ -504,6 +504,7 @@ _listenMessageChanges() {
         if (msgEl.dataset.ephemeralId && !msgEl.querySelector('.ephemeral-tag')) {
           contentEl.insertAdjacentHTML('afterbegin', this._ephemeralTagHtml());
         }
+        globalThis.HavenPlugins?.renderMessage(msgEl, { id: data.messageId, user_id: data.userId, content: displayContent, edited_at: data.editedAt });
         const isResult = msgEl.classList.contains('search-result-item');
         isResult ? this._searchDeferEmbeds(msgEl) : this._fetchLinkPreviews(msgEl);
         this._setupVideos(msgEl);

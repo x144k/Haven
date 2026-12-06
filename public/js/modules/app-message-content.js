@@ -1187,10 +1187,23 @@ _startEditMessage(msgEl, msgId) {
       return box;
     } };
 
-    // E2E: encrypt edited DM content. The PiP can edit a DM that isn't
-    // the active channel, so resolve the partner against the container's
-    // channel code when available.
+    // The PiP can edit a DM that isn't the active channel, so the channel
+    // and the E2E partner come from the message's container when it has one.
     const pipContext = msgEl.closest('#dm-pip-messages') ? this._activeDMPip : null;
+    const channelCode = pipContext || this.currentChannel;
+
+    // Plugins (plugin-runtime.js) change the edited text as they change a new
+    // message. Null when no plugin that is on does. A plugin that refuses the
+    // edit leaves the editor open.
+    const pluginPass = globalThis.HavenPlugins?.beforeEdit({ content: newContent, channel: channelCode, messageId: msgId });
+    if (pluginPass) {
+      const result = await pluginPass;
+      if (result.cancel || !msgEl.isConnected) return;
+      newContent = result.content.trim();
+      if (!newContent || newContent === rawText) return cancel();
+    }
+
+    // E2E: encrypt edited DM content.
     const partner = pipContext ? this._getE2EPartnerFor(pipContext) : this._getE2EPartner();
     if (partner) {
       try {
@@ -1204,7 +1217,6 @@ _startEditMessage(msgEl, msgId) {
       }
     }
 
-    const channelCode = pipContext || this.currentChannel;
     this.socket.emit('edit-message', { messageId: msgId, content: newContent, channelCode });
     cancel(); // will be updated by the server event
   });

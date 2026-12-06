@@ -435,6 +435,18 @@ _showMessageContextMenu(e, msgEl) {
   menu.id = 'message-context-menu';
   menu.className = 'channel-ctx-menu';
   menu.innerHTML = items.join('');
+  // Items from plugins (plugin-runtime.js) come last, after a separator.
+  const pluginItems = globalThis.HavenPlugins?.menuButtons('message', {
+    el: msgEl, id: msgId,
+    userId: msgEl.dataset.userId, username: msgEl.dataset.username,
+    content: msgEl.dataset.rawContent || '',
+    channel: msgEl.closest('#dm-pip-messages') ? this._activeDMPip : this.currentChannel,
+  }, { className: 'channel-ctx-item', onPick: () => this._hideMessageContextMenu() }) || [];
+  if (pluginItems.length) {
+    const sep = document.createElement('hr');
+    sep.className = 'channel-ctx-sep';
+    menu.append(sep, ...pluginItems);
+  }
   menu.style.left = e.clientX + 'px';
   menu.style.top  = e.clientY + 'px';
   document.body.appendChild(menu);

@@ -99,7 +99,7 @@ _bindThreadAndDmPanels() {
     let handled = false;
     for (const item of items) {
       if (item.kind !== 'file') continue;
-      const file = item.getAsFile();
+      const file = this._pluginFiles([item.getAsFile()])[0];
       if (!file) continue;
       e.preventDefault();
       handled = true;
@@ -125,7 +125,7 @@ _bindThreadAndDmPanels() {
   const dmPipTakeFiles = (files) => {
     const targetCode = this._activeDMPip;
     if (!files || !files.length || !targetCode) return false;
-    for (const file of files) {
+    for (const file of this._pluginFiles(files)) {
       if (file.type.startsWith('image/')) this._queueImageForPiP(file, targetCode);
       else this._uploadGeneralFile(file, targetCode);
     }

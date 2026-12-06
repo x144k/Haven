@@ -227,6 +227,14 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
   }
   this._addGroupMemberActions(targetUserId, targetName, addBtn, addDivider);
 
+  // Items from plugins (plugin-runtime.js) come last.
+  const pluginItems = globalThis.HavenPlugins?.menuButtons('user', { id: targetUserId, username: targetName },
+    { dangerClass: 'user-ctx-danger', onPick: () => this._hideUserContextMenu() }) || [];
+  if (pluginItems.length) {
+    addDivider();
+    menu.append(...pluginItems);
+  }
+
   this._placeUserContextMenu(menu, e);
 },
 

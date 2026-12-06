@@ -32,6 +32,27 @@ async _sendMessage() {
   content = silentPick.content;
   const silentField = silent ? { silent: true } : {};
 
+  // Plugins (plugin-runtime.js): their slash commands, then their changes to
+  // the text. Null when no plugin that is on uses either, so nothing waits.
+  const pluginPass = globalThis.HavenPlugins?.beforeSend({ content, channel: this.currentChannel });
+  if (pluginPass) {
+    const code = this.currentChannel;
+    const result = await pluginPass;
+    if (this.currentChannel !== code) return;
+    if (result.cancel) {
+      // A plugin command did its work and left nothing to post: clear the box.
+      if (result.handled) {
+        input.value = ''; this._draftSent?.();
+        input.style.height = 'auto';
+        this._hideMentionDropdown();
+        this._hideSlashDropdown();
+      }
+      return;
+    }
+    content = result.content.trim();
+    if (!content && !hasImages && !hasFiles) return;
+  }
+
   // Self-destructing message: ask how long it lives before anything goes.
   // Backing out leaves the text, the attachments and the toggle as they were.
   // Commands that never post a message are left alone.
@@ -1314,6 +1335,7 @@ _createMessageEl(msg, prevMsg) {
     // message land here, as part of a run.
     if (msg.highlight) this._applyMessageHighlight(el, msg.highlight);
     if (msg.nsfw) this._applyMessageNsfw(el, true);
+    globalThis.HavenPlugins?.renderMessage(el, msg);
     return el;
   }
 
@@ -1463,6 +1485,9 @@ _createMessageEl(msg, prevMsg) {
   `;
   if (msg.highlight) this._applyMessageHighlight(el, msg.highlight);
   if (msg.nsfw) this._applyMessageNsfw(el, true);
+  // Plugins (plugin-runtime.js) adjust the finished element. A no-op when no
+  // plugin that is on draws on messages.
+  globalThis.HavenPlugins?.renderMessage(el, msg);
   return el;
 },
 

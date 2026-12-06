@@ -2117,7 +2117,7 @@
     },
     "plugins_section": {
       "title": "Plugins & Themes",
-      "hint": "Drop <code>.plugin.js</code> files into the <code>plugins/</code> folder and <code>.theme.css</code> files into the <code>themes/</code> folder, then refresh.",
+      "hint": "Built-in plugins come first: turn on the ones you want, and your choices follow your account to other devices. An admin adds server plugins by dropping <code>.plugin.js</code> files into the <code>plugins/</code> folder, and themes as <code>.theme.css</code> files into <code>themes/</code>, then refreshing.",
       "refresh_btn": "Refresh",
       "plugins_label": "Plugins",
       "themes_label": "Themes",
@@ -2138,7 +2138,25 @@
       "theme_fallback": "The selected theme is missing or incompatible. Haven was restored.",
       "not_published": "Not published",
       "theme_not_published": "That theme is not published on this server, so Haven was put back.",
-      "no_published_themes": "No theme files are published on this server yet."
+      "no_published_themes": "No theme files are published on this server yet.",
+      "search_placeholder": "Search plugins",
+      "filter_all": "All",
+      "filter_enabled": "On",
+      "filter_disabled": "Off",
+      "count": "{{on}} of {{total}} plugins on",
+      "no_match": "No plugins match.",
+      "toggle_label": "Turn {{name}} on or off",
+      "settings_btn": "Settings",
+      "server_badge": "Server",
+      "server_badge_title": "Added to this server by an admin",
+      "local_badge": "This browser",
+      "local_badge_title": "What it keeps stays in this browser and is not saved to your account",
+      "by_authors": "by {{authors}}",
+      "start_failed": "Could not start: {{error}}",
+      "no_settings": "This plugin has no settings.",
+      "reset_settings": "Reset to defaults",
+      "list_failed": "The plugin list could not be loaded. Refresh to try again.",
+      "command_failed": "/{{name}} did not work: {{error}}"
     },
     "password_section": {
       "title": "Password",
@@ -5493,5 +5511,83 @@
     "title": "What's new in Haven {{version}}",
     "settings_hint": "Settings > What's New picks which updates show this.",
     "unavailable": "The release notes aren't available on this server."
+  },
+  "plugins": {
+    "ClearURLs": {
+      "name": "Clear URLs",
+      "description": "Removes tracking parameters (utm_*, fbclid, si and others) from links in the messages you send."
+    },
+    "SilentTyping": {
+      "name": "Silent Typing",
+      "description": "Others no longer see when you are typing."
+    },
+    "AnonymiseFileNames": {
+      "name": "Anonymise File Names",
+      "description": "Gives your uploads random names, so the original file names never leave your device."
+    },
+    "TextReplace": {
+      "name": "Text Replace",
+      "description": "Your own find-and-replace rules for the messages you send. Plain text or /regex/."
+    },
+    "MessageTags": {
+      "name": "Message Tags",
+      "description": "Save snippets and send them with /tag name. /tag add and /tag remove manage them.",
+      "none": "No tags yet. Save one with /tag add name text.",
+      "list": "Tags: {{names}}",
+      "bad_name": "A tag name is 1 to 32 letters, digits, - or _.",
+      "no_text": "Write the text after the name: /tag add {{name}} text",
+      "too_long": "Your tags are too long to save. Remove some first.",
+      "saved": "Saved /tag {{name}}",
+      "unknown": "There is no tag named {{name}}.",
+      "removed": "Removed /tag {{name}}"
+    },
+    "MoreKaomoji": {
+      "name": "More Kaomoji",
+      "description": "Adds kaomoji commands such as /happy, /shy, /bear and /sparkles."
+    },
+    "Unindent": {
+      "name": "Unindent",
+      "description": "Removes the shared indentation from code blocks you send, so pasted code lines up."
+    },
+    "ViewRaw": {
+      "name": "View Raw",
+      "description": "Adds View raw and Copy raw text to the message menu, to see a message as it was typed.",
+      "view": "View raw",
+      "copy": "Copy raw text",
+      "copied": "Copied the raw text",
+      "title": "Raw message"
+    },
+    "KeywordNotify": {
+      "name": "Keyword Notify",
+      "description": "Highlights messages that contain your keywords and alerts you, the way a mention does.",
+      "toast": "{{user}} used a keyword in {{channel}}",
+      "in_dm": "a direct message"
+    },
+    "RevealAllSpoilers": {
+      "name": "Reveal All Spoilers",
+      "description": "Ctrl+click a spoiler to reveal every spoiler on screen. Ctrl+click again to hide them."
+    },
+    "UserNotes": {
+      "name": "User Notes",
+      "description": "Private notes on members: right-click someone to write one, and a 📝 by their name shows it. Notes stay in this browser.",
+      "add": "Add note",
+      "edit": "Edit note",
+      "title": "Note on {{name}}",
+      "hint": "Only you can see this note. Leave it empty to delete it.",
+      "badge": "Your note: {{note}}"
+    },
+    "CallTimer": {
+      "name": "Call Timer",
+      "description": "Shows how long you have been in the voice channel.",
+      "title": "Time in this voice channel"
+    },
+    "VcNarrator": {
+      "name": "Voice Narrator",
+      "description": "Says out loud when someone joins or leaves your voice channel. Speech is made on your device."
+    },
+    "ConsoleShortcuts": {
+      "name": "Console Shortcuts",
+      "description": "For tinkerers: $app, $socket, $plugins and $api in the browser console, and an optional log of socket traffic."
+    }
   }
 }

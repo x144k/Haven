@@ -155,7 +155,8 @@ _bindComposer() {
     msgInput.style.height = Math.min(msgInput.scrollHeight, maxH) + 'px';
 
     const now = Date.now();
-    if (now - this.lastTypingEmit > 2000 && this.currentChannel) {
+    // A plugin (SilentTyping) can keep the notice from going out.
+    if (now - this.lastTypingEmit > 2000 && this.currentChannel && globalThis.HavenPlugins?.allowTyping(this.currentChannel) !== false) {
       this.socket.emit('typing', { code: this.currentChannel });
       this.lastTypingEmit = now;
     }
