@@ -19,6 +19,7 @@ const { createPostgresChannelSettings } = require('./postgresChannelSettings');
 const { NEVER_SENT_SETTINGS, ADMIN_ONLY_SETTINGS } = require('./settingEffects');
 const { compatibleThemeFiles, validatedThemeDefault, themePreferenceAllowed } = require('../themeMetadata');
 const { cleanChannelOrder, deletableKeys, PREFERENCE_LIMITS } = require('./users');
+const { cleanPluginPrefs } = require('../pluginPrefs');
 const { cleanEmojiFavorites } = require('../builtinEmojis');
 const { cleanPinnedDms, cleanDmOrder, DM_SORT_MODES } = require('../pinnedDms');
 const { savePreference, deletePreference } = require('../db/userPreferences');
@@ -220,6 +221,7 @@ function setupPostgresPreview(io, db, { isIpBanned = () => false } = {}) {
       let stored = value;
       if (key === 'channel_order') { stored = cleanChannelOrder(value); if (!stored) return; }
       if (key === 'emoji_favorites') { stored = cleanEmojiFavorites(value); if (!stored) return; }
+      if (key === 'plugins') { stored = cleanPluginPrefs(value); if (!stored) return; }
       if (key === 'server_mute' && !['all','mentions'].includes(value)) return;
       if (key === 'media_group_layout' && !['grid','stacked'].includes(value)) return;
       if (key === 'theme' && value.startsWith('file:')) {

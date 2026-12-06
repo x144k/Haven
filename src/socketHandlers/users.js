@@ -13,6 +13,7 @@ const { MEDIA_GROUP_LAYOUTS } = require('../mediaGroup');
 const { cleanEmojiFavorites } = require('../builtinEmojis');
 const { nameRefusal } = require('../blockedNames');
 const { cleanPinnedDms, cleanDmOrder, DM_SORT_MODES } = require('../pinnedDms');
+const { cleanPluginPrefs, MAX_PLUGIN_PREFS_LENGTH } = require('../pluginPrefs');
 const createEncryptionKeyReads = require('../db/encryptionKeys');
 const profile = require('../db/userProfiles');
 const { savePreference, deletePreference, nicknameUpsert, deleteNickname, nicknameEntries } = require('../db/userPreferences');
@@ -63,6 +64,8 @@ const PREFERENCE_LIMITS = new Map([
   ['dm_sort', 50], ['dm_order', 20000],
   // DMs pinned to the top of your own DM list (src/pinnedDms.js).
   ['pinned_dms', 4000],
+  // Built-in client plugins turned on, and their settings (src/pluginPrefs.js).
+  ['plugins', MAX_PLUGIN_PREFS_LENGTH],
 ]);
 
 // A personal sidebar order (#5779): category keys and, per category, channel
@@ -772,6 +775,10 @@ module.exports = function register(socket, ctx) {
     }
     if (key === 'dm_order') {
       stored = cleanDmOrder(db, socket.user.id, value);
+      if (!stored) return;
+    }
+    if (key === 'plugins') {
+      stored = cleanPluginPrefs(value);
       if (!stored) return;
     }
     if (key === 'server_mute' && value !== 'all' && value !== 'mentions') return;
