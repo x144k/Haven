@@ -653,6 +653,13 @@ app.use((req, res, next) => {
 // Disable Express version disclosure
 app.disable('x-powered-by');
 
+// ── Compression ──────────────────────────────────────────
+// Text (scripts, styles, the app page, the locale, JSON) goes out compressed
+// when the browser accepts it: a first visit was about 6 MB, and about 1.6 MB
+// gzipped. Pictures, video and archives are already compressed, so they go as
+// they are. Socket.IO compresses its own traffic and does not pass through here.
+app.use(require('compression')());
+
 // ── Body Parsing with size limits ────────────────────────
 // Global limit bumped to 128kb so legit large-but-bounded payloads like the
 // per-user saved server list (PUT /api/auth/user-servers, ~40kb at 100+
