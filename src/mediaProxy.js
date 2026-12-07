@@ -250,6 +250,27 @@ function get(url) {
   return { path: file, type: meta.type, size: meta.size };
 }
 
+// Distinct URLs each get their own fetch, and each can hold MAX_BYTES of
+// decoded body, so only a few run at once. The rest wait up to
+// FETCH_TIMEOUT_MS for a slot rather than fail at once, since an image the
+// proxy refuses stays broken in the client.
+const fetchSlots = { free: 4, waiters: [] };
+async function withFetchSlot(fn) {
+  if (fetchSlots.free > 0) fetchSlots.free--;
+  else await new Promise((res, rej) => {
+    const waiter = () => { clearTimeout(timer); res(); };
+    const timer = setTimeout(() => {
+      fetchSlots.waiters.splice(fetchSlots.waiters.indexOf(waiter), 1);
+      rej(new Error('busy'));
+    }, FETCH_TIMEOUT_MS);
+    fetchSlots.waiters.push(waiter);
+  });
+  try { return await fn(); } finally {
+    const next = fetchSlots.waiters.shift();
+    if (next) next(); else fetchSlots.free++;
+  }
+}
+
 // Fetch and cache. The fetch goes through safeFetch, which checks every hop
 // of the redirect chain and connects to the exact address it checked, so a
 // member cannot point the proxy (or a redirect from it) at the server's own
@@ -262,7 +283,7 @@ async function fetchAndCache(url, options = {}) {
 
   if (inFlight.has(key)) return inFlight.get(key);
 
-  const job = (async () => {
+  const job = withFetchSlot(async () => {
     const headers = { 'User-Agent': UA, 'Accept': 'image/*,*/*;q=0.8' };
     try {
       const host = new URL(url).hostname;
@@ -299,7 +320,7 @@ async function fetchAndCache(url, options = {}) {
     _evictIfNeeded();
 
     return { path: path.join(CACHE_DIR, file), type: rawType, size: buf.length };
-  })();
+  });
 
   inFlight.set(key, job);
   try { return await job; }
