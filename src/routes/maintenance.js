@@ -6,7 +6,7 @@
 const releaseChannel = require('../releaseChannel');
 const fs = require('fs');
 const path = require('path');
-const { DATA_DIR, DB_PATH, UPLOADS_DIR } = require('../paths');
+const { DATA_DIR, UPLOADS_DIR } = require('../paths');
 const { purgeDeletedAttachments, resolveDeletedRetentionDays } = require('../deletedAttachments');
 const messageLogStore = require('../messageLogStore');
 const storage = require('../storage');
@@ -118,9 +118,10 @@ module.exports = function registerMaintenance(deps) {
       // 2. If total DB size exceeds maxSizeMb, trim oldest messages (skip
       // archived and pinned)
       if (maxSizeMb > 0) {
-        const dbPath = DB_PATH;
-        const stats = require('fs').statSync(dbPath);
-        const sizeMb = stats.size / (1024 * 1024);
+        // Count the pages in use, not the file: SQLite keeps freed pages in
+        // the file for reuse, so it never shrinks and every run would trim.
+        const pages = db.pragma('page_count', { simple: true }) - db.pragma('freelist_count', { simple: true });
+        const sizeMb = pages * db.pragma('page_size', { simple: true }) / (1024 * 1024);
         if (sizeMb > maxSizeMb) {
           // Delete oldest 10% of non-archived, non-pinned messages to bring
           // size down.
