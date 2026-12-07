@@ -15,7 +15,7 @@ module.exports = function registerLinkPreview(deps) {
 
   // Decode common HTML entities in OG-scraped attribute values.
   // Without this, image URLs containing '&amp;' get double-encoded on the client.
-  const { decodeHtmlEntities, decodePage, metaValues, pageTitle } = require('../linkPreviewText');
+  const { decodeHtmlEntities, decodePage, metaValues, oembedHref, pageTitle } = require('../linkPreviewText');
 
   // Engagement counts come from third-party JSON; keep only real
   // non-negative numbers so the card never renders anything else.
@@ -549,12 +549,10 @@ module.exports = function registerLinkPreview(deps) {
         // JSON oEmbed endpoint, use it. This future-proofs support for any oEmbed-compatible
         // site without needing a dedicated handler.
         if (!data.title && !data.image) {
-          const oembedHref =
-            chunk.match(/<link[^>]{0,1000}?type=["']application\/json\+oembed["'][^>]{0,1000}?href=["']([^"']{1,2000})["']/i) ||
-            chunk.match(/<link[^>]{0,1000}?href=["']([^"']{1,2000})["'][^>]{0,1000}?type=["']application\/json\+oembed["']/i);
-          if (oembedHref) {
+          const href = oembedHref(chunk);
+          if (href) {
             try {
-              const oembedEndpoint = new URL(decodeHtmlEntities(oembedHref[1]), currentUrl).href;
+              const oembedEndpoint = new URL(href, currentUrl).href;
               const oResp = await safeGet(oembedEndpoint, {
                 allowPrivate: allowPrivatePreviews,
                 timeoutMs: 5000,

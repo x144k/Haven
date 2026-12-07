@@ -1,9 +1,9 @@
 'use strict';
 
 // Reading the text of a fetched page for a link preview card: the page's
-// own encoding, its <meta> values and its <title>, with HTML entities
-// decoded. Kept dependency-free: the page head is small and the handful of
-// tags a card needs do not take an HTML parser.
+// own encoding, its <meta> values, its <title> and its oEmbed link, with
+// HTML entities decoded. Kept dependency-free: the page head is small and
+// the handful of tags a card needs do not take an HTML parser.
 
 // The named entities that turn up in titles and descriptions. Anything not
 // listed is left as written.
@@ -49,23 +49,35 @@ function decodePage(body, contentType) {
   }
 }
 
+// The attributes of each <name ...> tag in the page, in page order, keyed by
+// attribute name in lower case. A quoted value runs to the quote it opened
+// with, a > inside it included, but never past a <, so a stray quote costs
+// only its own tag. Each tag is matched once and its attributes are read
+// from the start of each name, so the time grows in step with the length of
+// the page. Patterns that look for one attribute and then another go back
+// over the same tags for every candidate: about a second per lookup on
+// 256 KB of unclosed tags.
+function tagAttributes(html, name) {
+  const tags = html.matchAll(new RegExp(`<${name}\\b(?:[^<>"']|"[^"<]*"|'[^'<]*')*>`, 'gi'));
+  return [...tags].map(([tag]) => {
+    const attrs = {};
+    for (const [, key, dq, sq] of tag.matchAll(/(?<![\w:-])([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      attrs[key.toLowerCase()] ??= dq ?? sq;
+    }
+    return attrs;
+  });
+}
+
 // Every value of <meta property|name="..." content="...">, in page order,
 // either attribute first. The value runs to the quote it opened with, so an
-// apostrophe inside double quotes stays in. Bounded quantifiers: a page full
-// of unclosed tags would otherwise backtrack across the whole chunk.
+// apostrophe inside double quotes stays in. A value longer than 4000
+// characters is left out, so no meta value can swell the preview that
+// every viewer downloads.
 function metaValues(html, property) {
-  const name = property.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const value = `(?:"([^"]{1,4000})"|'([^']{1,4000})')`;
-  const patterns = [
-    new RegExp(`<meta[^>]{0,1000}?(?:property|name)=["']${name}["'][^>]{0,1000}?content=${value}`, 'gis'),
-    new RegExp(`<meta[^>]{0,1000}?content=${value}[^>]{0,1000}?(?:property|name)=["']${name}["']`, 'gis'),
-  ];
-  const found = [];
-  for (const re of patterns) {
-    let m;
-    while ((m = re.exec(html)) !== null) found.push({ at: m.index, text: decodeHtmlEntities((m[1] ?? m[2]).trim()) });
-  }
-  return found.sort((a, b) => a.at - b.at).map(f => f.text).filter(Boolean);
+  return tagAttributes(html, 'meta')
+    .filter(a => (a.property?.toLowerCase() === property || a.name?.toLowerCase() === property) && a.content?.length <= 4000)
+    .map(a => decodeHtmlEntities(a.content.trim()))
+    .filter(Boolean);
 }
 
 function pageTitle(html) {
@@ -73,4 +85,14 @@ function pageTitle(html) {
   return m ? decodeHtmlEntities(m[1].trim()) || null : null;
 }
 
-module.exports = { decodeHtmlEntities, decodePage, metaValues, pageTitle };
+// The JSON oEmbed endpoint a page advertises in a
+// <link type="application/json+oembed" href="...">, or null. An href longer
+// than 2000 characters is passed over, which keeps the address the server
+// goes on to fetch short.
+function oembedHref(html) {
+  const link = tagAttributes(html, 'link')
+    .find(a => a.type?.toLowerCase() === 'application/json+oembed' && a.href && a.href.length <= 2000);
+  return link ? decodeHtmlEntities(link.href) : null;
+}
+
+module.exports = { decodeHtmlEntities, decodePage, metaValues, oembedHref, pageTitle };
