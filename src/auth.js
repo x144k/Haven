@@ -2267,8 +2267,9 @@ router.post('/SSO/approve', (req, res) => {
   if (!decoded) return res.status(401).json({ error: 'Unauthorized' });
 
   const authCode = typeof req.body.authCode === 'string' ? req.body.authCode.trim() : '';
-  const origin = typeof req.body.origin === 'string' ? req.body.origin.trim().slice(0, 200) : '';
-  if (!authCode || authCode.length < 32) {
+  // Refused, not trimmed or sliced: a cut copy keeps the whole string alive.
+  const origin = typeof req.body.origin === 'string' ? req.body.origin : '';
+  if (!authCode || authCode.length < 32 || authCode.length > 128 || origin.length > 200) {
     return res.status(400).json({ error: 'Invalid auth code' });
   }
 

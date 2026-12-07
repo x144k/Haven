@@ -449,3 +449,20 @@ for (const backend of ['sqlite', 'postgres']) {
     }
   });
 }
+
+test('SSO approval keeps only an auth code and origin the consent page can send', async (t) => {
+  // An accepted approval arms a 60-second expiry that would hold the test run open.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const refused = { status: 400, body: { error: 'Invalid auth code' } };
+  const unknown = { status: 404, body: { error: 'Invalid or expired auth code' } };
+  const profile = { status: 200, body: { username: 'alice', displayName: 'Alice Example', profilePicture: '/uploads/alice.png' } };
+  for (const [authCode, origin, approved, collected] of [
+    ['a'.repeat(128), `https://haven.example/${'x'.repeat(178)}`, { status: 200, body: { ok: true } }, profile],
+    ['b'.repeat(129), 'https://haven.example', refused, unknown],
+    ['c'.repeat(64), `https://haven.example/${'x'.repeat(179)}`, refused, unknown],
+    ['d'.repeat(64), `https://haven.example${' '.repeat(180)}`, refused, unknown],
+  ]) {
+    assert.deepEqual(await call('POST', '/SSO/approve', { authCode, origin }), approved);
+    assert.deepEqual(await call('GET', `/SSO/authenticate?authCode=${authCode}`, null, ''), collected);
+  }
+});
