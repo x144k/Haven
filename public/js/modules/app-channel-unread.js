@@ -598,12 +598,12 @@ _isActivelyViewing() {
 // handler only clears them when another message arrives, so without this the
 // count stayed until someone else posted. (#phantom-badge-on-focus-return)
 // Coming back also draws the NEW MESSAGES line above the first of them,
-// scrolled down or not.
+// scrolled down or not. A channel marked unread stays so (_markUnread).
 _clearSeenUnread() {
   const code = this.currentChannel;
   if (!this._isActivelyViewing() || !code) return;
   this._drawAwayLine();
-  if (!this._coupledToBottom || !this.unreadCounts?.[code]) return;
+  if (!this._coupledToBottom || !this.unreadCounts?.[code] || this._unreadHeld(code)) return;
   const ch = this.channels?.find(c => c.code === code);
   const latestId = ch?.latestMessageId || this._newestMsgId;
   this.unreadCounts[code] = 0;
@@ -637,6 +637,55 @@ _drawAwayLine() {
   el.before(this._newMessagesDivider());
   // The line pushes the newest message down by its own height.
   this._scrollToBottom();
+},
+
+// Mark Unread on a message in the open channel, as in Discord: it and every
+// message after it are unread again, with the NEW MESSAGES line above it.
+// The server moves the read position back and tells every device of the
+// account how many messages are unread (_applyChannelUnread). Until you
+// leave the channel or send a message in it, nothing here marks it read
+// again (_markRead, _clearSeenUnread and the new-message handler).
+_markUnread(msgEl) {
+  const code = this.currentChannel;
+  const messageId = parseInt(msgEl?.dataset.msgId, 10);
+  // In the pop-out DM nothing holds it unread: the pop-out closes, as if you
+  // left the DM, which waits unread in the sidebar until opening it again
+  // reads it (_openDMPiP).
+  if (this._activeDMPip && messageId > 0 && msgEl.closest('#dm-pip-messages')) {
+    this.socket.emit('mark-unread', { code: this._activeDMPip, messageId });
+    return void this._closeDMPiP();
+  }
+  if (!code || !(messageId > 0) || this._isForumFeed()) return;
+  // A read still waiting out its delay would move the position on again.
+  clearTimeout(this._markReadTimer);
+  this._heldUnread = { code, confirmed: false };
+  // The jump back to unread was for the old read position, and so was a
+  // line still kept for the history a reconnect fetches (_drawAwayLine).
+  this._hideUnreadBar();
+  this._firstUnseenId = null;
+  document.getElementById('new-messages-divider')?.remove();
+  msgEl.before(this._newMessagesDivider());
+  this.socket.emit('mark-unread', { code, messageId });
+},
+
+_unreadHeld(code) {
+  return !!code && this._heldUnread?.code === code;
+},
+
+// A read position went back (Mark Unread here or on another device of this
+// account): the server's count is the channel's unread count now. Once this
+// device's own Mark Unread has come back, a read of the whole channel, here
+// or on another device, ends the hold (_applyChannelRead). A read sent just
+// before the click, as a click or key press can send (_clearSeenUnread),
+// comes back before this and leaves the hold alone.
+_applyChannelUnread(channelCode, unreadCount) {
+  if (!channelCode) return;
+  if (this._unreadHeld(channelCode)) this._heldUnread.confirmed = true;
+  this.unreadCounts[channelCode] = unreadCount;
+  try { this._updateBadge?.(channelCode); } catch (err) { console.warn('[Unread] _updateBadge failed', err); }
+  try { this._updateDmSectionBadge?.(); } catch (err) { console.warn('[Unread] _updateDmSectionBadge failed', err); }
+  try { this._updateTabTitle?.(); } catch (err) { console.warn('[Unread] _updateTabTitle failed', err); }
+  try { this._updateDesktopBadge?.(); } catch (err) { console.warn('[Unread] _updateDesktopBadge failed', err); }
 },
 
 /**
@@ -758,6 +807,8 @@ _applyChannelRead(channelCode, messageId) {
   const channel = this.channels?.find(c => c.code === channelCode);
   const latest = channel?.latestMessageId || 0;
   if (messageId && latest && latest > messageId) return;
+  // Read to the end after Mark Unread here went through: it is read again.
+  if (this._unreadHeld(channelCode) && this._heldUnread.confirmed) this._heldUnread = null;
   // Read there, past the mark-read this device noted in _awayReadId, so no
   // NEW MESSAGES line for it here (_drawAwayLine).
   if (channelCode === this.currentChannel && messageId > (this._awayReadId || 0)) this._firstUnseenId = null;

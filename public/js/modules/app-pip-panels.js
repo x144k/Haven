@@ -222,6 +222,8 @@ _bindThreadAndDmPanels() {
           this.socket.emit('unarchive-message', { messageId: msgId });
         } else if (action === 'copy-link') {
           this._copyChannelLink?.(this._activeDMPip, msgId);
+        } else if (action === 'mark-unread') {
+          this._markUnread?.(msgEl);
         } else if (action === 'nsfw' || action === 'unnsfw') {
           this._setMessageNsfw?.(msgId, action === 'nsfw');
         } else if (action === 'thread') {

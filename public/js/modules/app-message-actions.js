@@ -414,9 +414,34 @@ _bindMessageActions() {
       this.socket.emit('unarchive-message', { messageId: msgId });
     } else if (action === 'copy-link') {
       this._copyChannelLink(this.currentChannel, msgId);
+    } else if (action === 'mark-unread') {
+      this._markUnread(msgEl);
     } else if (action === 'nsfw' || action === 'unnsfw') {
       this._setMessageNsfw(msgId, action === 'nsfw');
     }
+  });
+
+  // Alt+click on a message marks it unread, as in Discord. A part of it with
+  // a click of its own keeps that instead: links, buttons, fields, media,
+  // pictures, spoilers, reply banners and quotes that jump, names, avatars,
+  // mentions and channel links. In the desktop app Alt alone can be the
+  // push-to-talk or another shortcut; then it is that, as for the side
+  // buttons (_navFromMouse).
+  for (const listId of ['messages', 'dm-pip-messages']) document.getElementById(listId)?.addEventListener('click', async (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || this._moveSelectionActive) return;
+    const msgEl = e.target.closest('.message, .message-compact');
+    if (!msgEl?.dataset.msgId || this._quoteJumpId(e.target)) return;
+    if (e.target.closest('a, button, input, textarea, select, label, summary, video, audio, [contenteditable="true"], .msg-toolbar, .chat-image, .media-grid-tile, .hidden-image, .spoiler, .spoiler-media, .lp-spoiler, .reply-banner, .message-author, .message-avatar, .message-avatar-img, .mention, .channel-link')) return;
+    e.preventDefault();
+    const shortcuts = window.havenDesktop && window.havenDesktop.shortcuts;
+    if (shortcuts && typeof shortcuts.getConfig === 'function') {
+      let config = null;
+      try { config = await shortcuts.getConfig(); } catch (err) { console.warn('[Unread] could not read the desktop shortcuts:', err); }
+      if (config && Object.values(config).some(v => typeof v === 'string' && v.toLowerCase() === 'alt')) return;
+      // Not if the feed was drawn again, or another channel opened, meanwhile.
+      if (!msgEl.closest('#messages, #dm-pip-messages')) return;
+    }
+    this._markUnread(msgEl);
   });
 
   // Reaction badge click (toggle own reaction)

@@ -26,6 +26,7 @@ const writeAudit = require('../db/postgres/audit');
 const createEncryptionKeyReads = require('../db/encryptionKeys');
 const createReadPositions = require('../db/readPositions');
 const emitChannelRead = require('./channelReadEvents');
+const { groupHistoryFloorAsync } = require('../groupHistory');
 const THEMES_DIR = path.join(__dirname, '..', '..', 'themes');
 
 function setupPostgresPreview(io, db, { isIpBanned = () => false } = {}) {
@@ -375,6 +376,12 @@ function setupPostgresPreview(io, db, { isIpBanned = () => false } = {}) {
       if (!await db.prepare('SELECT 1 FROM messages WHERE id = ? AND channel_id = ? AND thread_id IS NULL').get(data.messageId, ch.id)) return;
       const result = await readPositions.markRead(socket.user.id, ch.code, data.messageId);
       if (result.changes) emitChannelRead(io, socket.user.id, [{ channelCode: ch.code, messageId: data.messageId }]);
+    });
+    on('mark-unread', async data => {
+      const ch = await accessible(socket, data?.code);
+      if (!Number.isInteger(data.messageId) || data.messageId <= 0) return;
+      const read = await readPositions.markUnread(socket.user.id, ch.code, data.messageId, await groupHistoryFloorAsync(db, ch, socket.user.id));
+      if (read) emitChannelRead(io, socket.user.id, [{ channelCode: ch.code, ...read }]);
     });
     on('mark-read-channel', async data => {
       const ch = await accessible(socket, data?.code);

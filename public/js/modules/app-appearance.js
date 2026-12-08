@@ -776,13 +776,14 @@ _setupToolbarIconPicker() {
   if (!picker) return;
 
   // The same keys, in the same order, as the toolbar itself (app-messages.js).
-  const defaultOrder = ['react', 'reply', 'quote', 'thread', 'copy-link', 'pin', 'archive', 'nsfw', 'edit', 'delete'];
+  const defaultOrder = ['react', 'reply', 'quote', 'thread', 'copy-link', 'mark-unread', 'pin', 'archive', 'nsfw', 'edit', 'delete'];
   const actionLabels = {
     react: t('msg_toolbar.react'),
     reply: t('msg_toolbar.reply'),
     quote: t('msg_toolbar.quote'),
     thread: t('msg_toolbar.thread'),
     'copy-link': t('msg_toolbar.copy_link'),
+    'mark-unread': t('msg_toolbar.mark_unread'),
     pin: t('media_runtime.toolbar.pin'),
     archive: t('media_runtime.toolbar.protect'),
     nsfw: t('msg_toolbar.mark_nsfw'),

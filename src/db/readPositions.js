@@ -61,6 +61,37 @@ module.exports = function createReadPositions(db) {
         ${upsert(driver)}
       `).run(messageId, code, userId);
     },
+    // Mark Unread on a message, the one write that moves a read position
+    // back: to the last top-level message before that one, so it and every
+    // message after it are unread again. The message must be a top-level one
+    // in the channel, above the member's group DM history floor
+    // (groupHistory.js), and the position never names a message at or below
+    // that floor: 0 instead, as for a member who has read nothing. Resolves
+    // to the new position and how many messages are unread after it, counted
+    // as for the sidebar badge (channelList.js), or null when nothing was
+    // written.
+    async markUnread(userId, code, messageId, floor = 0) {
+      const driver = db.async || db;
+      const row = await driver.prepare(`
+        INSERT INTO read_positions (user_id, channel_id, last_read_message_id)
+        SELECT cm.user_id, c.id, COALESCE((
+          SELECT MAX(prev.id) FROM messages prev
+          WHERE prev.channel_id = c.id AND prev.thread_id IS NULL AND prev.id < m.id AND prev.id > ?
+        ), 0)
+        FROM channels c JOIN channel_members cm ON cm.channel_id = c.id
+        JOIN messages m ON m.id = ? AND m.channel_id = c.id AND m.thread_id IS NULL AND m.id > ?
+        WHERE c.code = ? AND cm.user_id = ?
+        ON CONFLICT(user_id, channel_id) DO UPDATE SET last_read_message_id = excluded.last_read_message_id
+        RETURNING channel_id, last_read_message_id
+      `).get(floor, messageId, floor, code, userId);
+      if (!row) return null;
+      const unread = await driver.prepare(`
+        SELECT COUNT(*) AS count FROM (
+          SELECT 1 FROM messages WHERE channel_id = ? AND id > ? AND (user_id IS NULL OR user_id != ?) AND thread_id IS NULL AND COALESCE(type, 'user') != 'notice' LIMIT 1000
+        ) unread_messages
+      `).get(row.channel_id, Math.max(row.last_read_message_id, floor), userId);
+      return { messageId: row.last_read_message_id, unreadCount: unread.count };
+    },
     async markAllRead(userId) {
       const driver = db.async || db;
       if (driver.kind === 'postgres') {

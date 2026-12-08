@@ -446,6 +446,10 @@ _listenChannelsAndMessages() {
       // back, but we skip mark-read and bump the unread badge instead.
       // In Haven Desktop the window also has to have focus.
       const isActivelyViewing = this._isActivelyViewing();
+      // Sending a message ends Mark Unread's hold on the channel, as in
+      // Discord: storing it moved the read position past it.
+      if (isOwnMessage && data.message.id > 0 && this._unreadHeld?.(data.channelCode)) this._heldUnread = null;
+      const heldUnread = this._unreadHeld?.(data.channelCode);
 
       // If the user is scrolled into history and the DOM window has been
       // trimmed (doesn't include the latest messages), skip appending;
@@ -469,7 +473,7 @@ _listenChannelsAndMessages() {
           // An ephemeral message has no stored id to page from.
           if (Number.isInteger(data.message.id) && data.message.id > 0) this._newestMsgId = data.message.id;
         }
-        if (isActivelyViewing) {
+        if (isActivelyViewing && !heldUnread) {
           this._markRead(data.message.id);
           // Clear any stale badge, but only when the user has actually seen
           // the new message (coupled to the bottom of the feed).
@@ -478,9 +482,10 @@ _listenChannelsAndMessages() {
             this._updateBadge(data.channelCode);
           }
         } else if (!isOwnMessage) {
-          // Page hidden (backgrounded server view, alt-tabbed, minimised):
-          // count it as unread even though it's the "current" channel, so
-          // the sidebar dot + taskbar badge actually fire.
+          // Page hidden (backgrounded server view, alt-tabbed, minimised),
+          // or the channel marked unread (_markUnread): count it as unread
+          // even though it's the "current" channel, so the sidebar dot +
+          // taskbar badge actually fire.
           // Skip the unread bump for muted channels; muting should also silence badges.
           const _hiddenMutedChs = this._mutedChannelList();
           if (!_hiddenMutedChs.includes(data.channelCode)) {
@@ -488,8 +493,9 @@ _listenChannelsAndMessages() {
             // message you are away for: coming back draws the NEW MESSAGES
             // line above it (_clearSeenUnread). A notice with no stored id
             // (a kick, a bot's message for you alone) has no place for the
-            // line, so it leaves 0 for the next message that has one.
-            if (!this._firstUnseenId && (this._firstUnseenId === 0 || !this.unreadCounts[data.channelCode])) {
+            // line, so it leaves 0 for the next message that has one. A
+            // channel marked unread keeps the line Mark Unread drew.
+            if (!heldUnread && !this._firstUnseenId && (this._firstUnseenId === 0 || !this.unreadCounts[data.channelCode])) {
               const id = data.message.id;
               this._firstUnseenId = Number.isInteger(id) && id > 0 ? id : 0;
               this._awayReadId = null;

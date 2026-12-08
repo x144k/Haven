@@ -15,6 +15,8 @@ _listenFeatureEvents() {
   // clear its unread count and the badges built from it.
   this.socket.on('channel-read', (data) => {
     if (!data?.channelCode) return;
+    // Marked unread, with the count that leaves (Mark Unread on a message).
+    if (Number.isInteger(data.unreadCount)) return void this._applyChannelUnread(data.channelCode, data.unreadCount);
     this._dismissChannelNotifications(data.channelCode);
     this._applyChannelRead(data.channelCode, data.messageId);
     this._mentionsSeenInChannel?.(data.channelCode, data.messageId);

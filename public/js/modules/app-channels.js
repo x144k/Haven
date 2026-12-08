@@ -76,6 +76,8 @@ async switchChannel(code) {
   // the first message that came in there while you were away.
   this._hideUnreadBar();
   this._firstUnseenId = null;
+  // A channel marked unread is read again once you leave it and come back.
+  this._heldUnread = null;
   const channel = this.channels.find(c => c.code === code);
   const isDm = channel && channel.is_dm;
   const displayName = isDm && channel.is_group ? `👥 ${this._groupName(channel)}` : isDm && channel.dm_target

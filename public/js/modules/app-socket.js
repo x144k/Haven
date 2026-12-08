@@ -29,6 +29,8 @@ _migrateChannelCodeState(oldCode, newCode) {
   ]) {
     if (this[property] === oldCode) this[property] = newCode;
   }
+  // A channel marked unread stays so under its new code (_markUnread).
+  if (this._heldUnread?.code === oldCode) this._heldUnread.code = newCode;
   if (this.voice?.currentChannel === oldCode) this.voice.currentChannel = newCode;
   if (this.voice?._softLeftChannel === oldCode) this.voice._softLeftChannel = newCode;
   if (this.voice?._joiningChannelCode === oldCode) this.voice._joiningChannelCode = newCode;

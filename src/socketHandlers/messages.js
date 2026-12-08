@@ -3025,6 +3025,27 @@ module.exports = function register(socket, ctx) {
     }
   });
 
+  // Mark Unread on a message: the read position goes back to just before it.
+  // The account's devices hear of it as for a read, with the unread count
+  // added, so each can show it. That answer tells of the channel's messages,
+  // so it keeps to what get-messages shows: nothing behind a role gate the
+  // account fails, nothing of a group DM from before it joined.
+  socket.on('mark-unread', async (data) => {
+    if (!data || typeof data !== 'object') return;
+    const code = typeof data.code === 'string' ? data.code.trim() : '';
+    if (!code || !/^[a-f0-9]{8}$/i.test(code)) return;
+    if (!isInt(data.messageId) || data.messageId <= 0) return;
+
+    try {
+      const channel = db.prepare('SELECT id, role_gate, is_group FROM channels WHERE code = ?').get(code);
+      if (!channel || (!socket.user.isAdmin && !ctx.roleGateAllows(socket.user.id, channel))) return;
+      const read = await readPositions.markUnread(socket.user.id, code, data.messageId, groupHistoryFloor(db, channel, socket.user.id));
+      if (read) emitChannelRead(io, socket.user.id, [{ channelCode: code, ...read }]);
+    } catch (err) {
+      console.error('Mark unread error:', err);
+    }
+  });
+
   // Mark entire channel as read (context menu action)
   socket.on('mark-read-channel', async (data) => {
     if (!data || typeof data !== 'object') return;

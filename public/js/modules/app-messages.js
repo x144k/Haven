@@ -1181,6 +1181,7 @@ _createMessageEl(msg, prevMsg) {
   const iDelete = iconPair('🗑️', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14" stroke-width="1.8" stroke-linecap="round"></path><path d="M9 7V5h6v2" stroke-width="1.8" stroke-linecap="round"></path><path d="M7 7l1 12h8l1-12" stroke-width="1.8" stroke-linejoin="round"></path></svg>');
   const iLink = iconPair('🔗', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>');
   const iMore = iconPair('⋯', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"></circle></svg>');
+  const iUnread = iconPair('✉️', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2" stroke-width="1.8"></rect><path d="M4.5 7.5L12 13l7.5-5.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>');
   const iNsfw = iconPair('🔞', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke-width="1.8" stroke-linejoin="round"></path><circle cx="12" cy="12" r="2.5" stroke-width="1.8"></circle><path d="M4 4l16 16" stroke-width="1.8" stroke-linecap="round"></path></svg>');
   const canShareLink = !isDmContext && this._canShareChannelLink?.(this.currentChannel);
 
@@ -1196,7 +1197,10 @@ _createMessageEl(msg, prevMsg) {
     // also reject DM channels as a defence in depth.
     ...(isDmContext ? [] : [{ key: 'thread', html: `<button data-action="thread" title="${t('msg_toolbar.thread')}"${postBlocked ? ' hidden' : ''}>${iThread}</button>` }]),
     // Message links contain the DM channel code - never expose them in DM context.
-    ...(canShareLink ? [{ key: 'copy-link', html: `<button data-action="copy-link" title="${t('msg_toolbar.copy_link')}">${iLink}</button>` }] : [])
+    ...(canShareLink ? [{ key: 'copy-link', html: `<button data-action="copy-link" title="${t('msg_toolbar.copy_link')}">${iLink}</button>` }] : []),
+    // Mark Unread (_markUnread): not in a forum, whose topics keep read
+    // positions of their own.
+    ...(!isForum && msg.id > 0 ? [{ key: 'mark-unread', html: `<button data-action="mark-unread" title="${t('msg_toolbar.mark_unread')}">${iUnread}</button>` }] : [])
   ];
   // Gate pin/unpin on the explicit `pin_message` permission so granting it via
   // a role (without making the user a moderator) actually shows the button.
@@ -1239,7 +1243,7 @@ _createMessageEl(msg, prevMsg) {
   }
 
   // Settings > Appearance lists the same keys for reordering (app-appearance.js).
-  const defaultToolbarOrder = ['react', 'reply', 'quote', 'thread', 'copy-link', 'pin', 'archive', 'nsfw', 'edit', 'delete'];
+  const defaultToolbarOrder = ['react', 'reply', 'quote', 'thread', 'copy-link', 'mark-unread', 'pin', 'archive', 'nsfw', 'edit', 'delete'];
   let savedToolbarOrder = [];
   try {
     savedToolbarOrder = JSON.parse(localStorage.getItem('haven-toolbar-order') || '[]');

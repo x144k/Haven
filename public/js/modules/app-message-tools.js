@@ -475,6 +475,8 @@ _showMessageContextMenu(e, msgEl) {
       }
     } else if (action === 'copy-link') {
       this._copyChannelLink(this.currentChannel, msgId);
+    } else if (action === 'mark-unread') {
+      this._markUnread(msgEl);
     } else if (action === 'pin') {
       if (await this._showConfirmModal(t('confirm.pin_message'), '')) {
         this.socket.emit('pin-message', { messageId: msgId });
@@ -520,7 +522,7 @@ _showMessageContextMenu(e, msgEl) {
 },
 
 _toolbarMenuItems(bar) {
-  const order = ['edit', 'reply', 'quote', 'pin', 'unpin', 'react', 'thread', 'copy-link', 'archive', 'unarchive', 'nsfw', 'unnsfw', 'delete'];
+  const order = ['edit', 'reply', 'quote', 'pin', 'unpin', 'react', 'thread', 'copy-link', 'mark-unread', 'archive', 'unarchive', 'nsfw', 'unnsfw', 'delete'];
   const act = (b) => b.dataset.action || b.dataset.threadAction, rank = (b) => order.indexOf(act(b)), group = (b) => act(b) === 'delete' ? 2 : rank(b) < order.indexOf('react') ? 0 : 1;
   const tools = [...bar.querySelectorAll('[data-action], [data-thread-action]')].sort((a, b) => rank(a) - rank(b));
   return tools.map((b, i) => `${i && group(b) !== group(tools[i - 1]) ? '<hr class="channel-ctx-sep">' : ''}<button class="channel-ctx-item${act(b) === 'delete' ? ' danger' : ''}" data-action="${act(b)}">${this._escapeHtml(b.querySelector('.tb-icon-emoji')?.textContent || '')} <span>${this._escapeHtml(b.title || b.getAttribute('aria-label') || act(b))}</span></button>`);
@@ -546,10 +548,10 @@ _channelMenuItems(msgEl, msgId) {
                        (isOwn || this.user?.isAdmin || this._hasPerm('manage_tags'));
 
   // Layout: the actions defined first (Edit, Reply, Quote, Pin), separator,
-  // the remaining hover-toolbar actions (React, Thread, Copy Link, Protect),
-  // separator, Delete. Every item carries the same data-action the toolbar
-  // uses, and each action is gated on the same permission, so the two menus
-  // stay behaviourally identical.
+  // the remaining hover-toolbar actions (React, Thread, Copy Link, Mark
+  // Unread, Protect), separator, Delete. Every item carries the same
+  // data-action the toolbar uses, and each action is gated on the same
+  // permission, so the two menus stay behaviourally identical.
   const items = [];
   // First group (as originally defined)
   if (isOwn && !isArchived) items.push(`<button class="channel-ctx-item" data-action="edit">✏️ <span>${t('msg_toolbar.edit')}</span></button>`);
@@ -564,6 +566,7 @@ _channelMenuItems(msgEl, msgId) {
   items.push(`<button class="channel-ctx-item" data-action="react">😀 <span>${t('msg_toolbar.react')}</span></button>`);
   if (!isDm && !postBlocked) items.push(`<button class="channel-ctx-item" data-action="thread">🧵 <span>${t('msg_toolbar.thread')}</span></button>`);
   if (canShareLink) items.push(`<button class="channel-ctx-item" data-action="copy-link">🔗 <span>${t('msg_toolbar.copy_link')}</span></button>`);
+  if (!curCh?.is_forum) items.push(`<button class="channel-ctx-item" data-action="mark-unread">✉️ <span>${t('msg_toolbar.mark_unread')}</span></button>`);
   if (canArchive) {
     items.push(isArchived
       ? `<button class="channel-ctx-item" data-action="unarchive">🛡️ <span>${t('app.messages.unprotect_btn')}</span></button>`
