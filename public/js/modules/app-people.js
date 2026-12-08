@@ -177,6 +177,7 @@ _bindPeople() {
     if (!userItem) return;
     const userId = parseInt(userItem.dataset.userId);
     if (isNaN(userId) || userId === this.user.id) return;
+    this._pendingDMOpen = userId;
     this.socket.emit('start-dm', { targetUserId: userId });
   });
 

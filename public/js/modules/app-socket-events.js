@@ -238,8 +238,14 @@ _listenFeatureEvents() {
     }
     // Open the new/existing DM as a PiP overlay rather than switching the
     // active channel. Single-click on the sidebar entry, the "Message [User]"
-    // button, and right-click → DM all funnel through here.
-    this._openDMPiP?.(data.code);
+    // button, and right-click → DM all funnel through here. It opens only
+    // for the member who asked (_pendingDMOpen): the member a new DM is
+    // started with gets this event too, and nothing should open on their
+    // screen because someone else clicked Message.
+    if (this._pendingDMOpen === data.dm_target.id) {
+      this._pendingDMOpen = null;
+      this._openDMPiP?.(data.code);
+    }
     // Scroll the DM channel into view in the sidebar
     const dmEl = document.querySelector(`.channel-item[data-code="${data.code}"]`);
     if (dmEl) dmEl.scrollIntoView({ behavior: this._scrollBehavior(), block: 'nearest' });

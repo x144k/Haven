@@ -95,6 +95,7 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
   // Direct Message
   addBtn(`💬 ${t('users.direct_message')}`, () => {
     this._hideUserContextMenu();
+    this._pendingDMOpen = targetUserId;
     this.socket.emit('start-dm', { targetUserId });
     this._showToast(t('users.opening_dm', { name: targetName }), 'info');
   });

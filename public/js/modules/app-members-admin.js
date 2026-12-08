@@ -504,6 +504,7 @@ _bindMemberListActions(container) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const uid = parseInt(btn.dataset.uid);
+      self._pendingDMOpen = uid;
       self.socket.emit('start-dm', { targetUserId: uid });
       document.getElementById('all-members-modal').style.display = 'none';
       self._showToast(t('users.opening_dm', { name: btn.dataset.uname }), 'info');
