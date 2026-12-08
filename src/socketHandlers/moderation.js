@@ -6,7 +6,7 @@ const { clearChannelRuntimeState } = require('../channelRotation');
 const { ipBanRefusal } = require('../ipBanGuard');
 const { deletableSql } = require('../protectedMessages');
 const { scrubUserMessages } = require('../scrubMessages');
-const { revokeSessions, forgetSession } = require('../auth');
+const { revokeSessions, forgetSession, sessionPwBlocked, notePwFail } = require('../auth');
 const { notifyStaffOfTimeout } = require('../staffTimeoutNotice');
 
 // A scrub or purge leaves protected messages, and thread heads holding one,
@@ -812,10 +812,16 @@ module.exports = function register(socket, ctx) {
     const userRow = db.prepare('SELECT password_hash, COALESCE(display_name, username) as username FROM users WHERE id = ?').get(uid);
     if (!userRow) return cb({ error: 'User not found' });
 
+    const { socketClientIp } = require('../clientIp');
+    const ip = socketClientIp(socket);
+    if (sessionPwBlocked(uid, ip)) return cb({ error: 'Too many wrong passwords for this account. Wait a few minutes and try again.' });
     let validPw;
     try {
       validPw = await bcrypt.compare(password, userRow.password_hash);
-      if (!validPw) return cb({ error: 'Incorrect password' });
+      if (!validPw) {
+        notePwFail(uid, ip);
+        return cb({ error: 'Incorrect password' });
+      }
     } catch (err) {
       console.error('Self-delete password verification error:', err);
       return cb({ error: 'Password verification failed' });

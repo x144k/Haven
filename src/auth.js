@@ -119,10 +119,21 @@ function _pwBlocked(userId, ip) {
   if (recent.filter(f => f.ip === ip).length >= PW_MAX_FAILS_PER_IP) return true;
   return recent.length >= PW_MAX_FAILS && !_knownAddress(userId, ip);
 }
+// The password checks behind a session hold each address to its own ten only.
+// Whoever holds the session makes an address known by connecting from it, so
+// the account-wide twenty would not stop them. It could stop the owner from
+// signing them out, as user_ips keeps only five addresses per account.
+function _sessionPwBlocked(userId, ip) {
+  return _pwFailsRecent(userId).filter(f => f.ip === ip).length >= PW_MAX_FAILS_PER_IP;
+}
+// Not cut to a fixed length: the checks behind a session count only the
+// address's own entries, so an address whose entries were cut could guess
+// again. Every check refuses an address at ten, so the list keeps about ten
+// per address that guessed in the last 15 minutes.
 function _notePwFail(userId, ip) {
   const recent = _pwFailsRecent(userId);
   recent.push({ t: Date.now(), ip });
-  _pwFails.set(userId, recent.slice(-200));
+  _pwFails.set(userId, recent);
 }
 function _clearPwFails(userId, ip) {
   const rest = _pwFailsRecent(userId).filter(f => f.ip !== ip);
@@ -208,7 +219,7 @@ setInterval(() => {
     if (fresh.length === 0) rateLimitStore.delete(ip);
     else rateLimitStore.set(ip, fresh);
   }
-}, 30 * 60 * 1000);
+}, 30 * 60 * 1000).unref?.();
 
 // ── Global registration velocity limiter (opt-in) ───────
 // Caps how many new accounts can be created server-wide per rolling hour, to
@@ -1016,11 +1027,13 @@ router.post('/change-password-required', authLimiter, async (req, res) => {
 
     let preserved = false;
     if (oldPassword) {
+      if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
       let matchesOriginal = false;
       try { matchesOriginal = await bcrypt.compare(oldPassword, user.password_hash); } catch { /* unusable stored hash counts as no match, so this fails closed */ }
       if (matchesOriginal) {
         preserved = true;
       } else {
+        _notePwFail(user.id, req.ip);
         return res.status(401).json({ error: 'Old password did not match', code: 'old_password_invalid' });
       }
     }
@@ -1252,7 +1265,11 @@ router.post('/totp/verify-setup', authLimiter, async (req, res) => {
     {
       const password = typeof req.body.password === 'string' ? req.body.password : '';
       if (!password) return res.status(400).json({ error: 'Enter your password to turn on 2FA' });
-      if (!(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'Incorrect password' });
+      if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
+      if (!(await bcrypt.compare(password, user.password_hash))) {
+        _notePwFail(user.id, req.ip);
+        return res.status(401).json({ error: 'Incorrect password' });
+      }
     }
     if (!user.totp_secret) {
       return res.status(400).json({ error: 'No 2FA setup in progress. Start setup first.' });
@@ -1333,8 +1350,12 @@ router.post('/totp/disable', authLimiter, async (req, res) => {
       return res.status(400).json({ error: '2FA is not enabled' });
     }
 
+    if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
     const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Incorrect password' });
+    if (!valid) {
+      _notePwFail(user.id, req.ip);
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
 
     db.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?').run(user.id);
     db.prepare('DELETE FROM totp_backup_codes WHERE user_id = ?').run(user.id);
@@ -1388,8 +1409,12 @@ router.post('/totp/regenerate-backup', authLimiter, async (req, res) => {
       return res.status(400).json({ error: '2FA is not enabled' });
     }
 
+    if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
     const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Incorrect password' });
+    if (!valid) {
+      _notePwFail(user.id, req.ip);
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
 
     const backupCodes = generateBackupCodes(8);
     db.prepare('DELETE FROM totp_backup_codes WHERE user_id = ?').run(user.id);
@@ -1438,8 +1463,12 @@ router.post('/change-password', authLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Password must not contain your username' });
     }
 
+    if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
     const valid = await bcrypt.compare(currentPassword, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
+    if (!valid) {
+      _notePwFail(user.id, req.ip);
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
 
     const hash = await bcrypt.hash(newPassword, 12);
     const newPwv = (user.password_version || 1) + 1;
@@ -1504,8 +1533,12 @@ router.post('/revoke-sessions', authLimiter, async (req, res) => {
     }
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!password) return res.status(400).json({ error: 'Password required' });
+    if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
     const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Password is incorrect' });
+    if (!valid) {
+      _notePwFail(user.id, req.ip);
+      return res.status(401).json({ error: 'Password is incorrect' });
+    }
 
     const newPwv = revokeSessions(user.id);
 
@@ -1552,7 +1585,7 @@ router.post('/verify-password', authLimiter, async (req, res) => {
     if (!password) return res.status(400).json({ valid: false, error: 'Password required' });
     const user = await getAsyncDb().prepare('SELECT id, password_hash FROM users WHERE id = ?').get(session.id);
     if (!user || !hasLocalPassword(user)) return res.status(401).json({ valid: false, error: 'Invalid credentials' });
-    if (_pwBlocked(user.id, req.ip)) return res.status(429).json({ valid: false, error: PW_BLOCKED_MSG });
+    if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ valid: false, error: PW_BLOCKED_MSG });
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
       _notePwFail(user.id, req.ip);
@@ -1703,8 +1736,12 @@ router.post('/recovery-codes/generate', authLimiter, async (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.id);
     if (!user) return res.status(401).json({ error: 'User not found' });
 
+    if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
     const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Incorrect password' });
+    if (!valid) {
+      _notePwFail(user.id, req.ip);
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
 
     // Generate 8 new codes, replacing any existing unused ones
     const codes = generateBackupCodes(8);
@@ -2010,7 +2047,7 @@ setInterval(() => {
     if (fresh.length === 0) ssoRateLimitStore.delete(ip);
     else ssoRateLimitStore.set(ip, fresh);
   }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref?.();
 
 // GET /api/auth/SSO?authCode=X: Consent/authorize page
 // The user must be logged in (valid JWT in localStorage). The page is client-rendered
@@ -2572,4 +2609,4 @@ router.get('/oidc/callback', authLimiter, async (req, res) => {
   }
 });
 
-module.exports = { router, verifyToken, verifyTokenAsync, issueBotToken, forgetSession: _forgetPwv, revokeSessions, provisionNewUser, generateChannelCode, generateToken, generateTokenAsync, generateConnectToken, authLimiter, acceptTotpCode, totpLimited, noteTotpFail };
+module.exports = { router, verifyToken, verifyTokenAsync, issueBotToken, forgetSession: _forgetPwv, revokeSessions, provisionNewUser, generateChannelCode, generateToken, generateTokenAsync, generateConnectToken, authLimiter, acceptTotpCode, totpLimited, noteTotpFail, sessionPwBlocked: _sessionPwBlocked, notePwFail: _notePwFail };

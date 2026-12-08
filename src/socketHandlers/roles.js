@@ -1843,9 +1843,12 @@ module.exports = function register(socket, ctx) {
       } else {
         const password = typeof data.password === 'string' ? data.password : '';
         if (!password) { transferAdminRef.value = false; return cb({ error: 'Password is required for this action' }); }
+        const auth = require('../auth');
+        const ip = require('../clientIp').socketClientIp(socket);
+        if (auth.sessionPwBlocked(socket.user.id, ip)) { transferAdminRef.value = false; return cb({ error: 'Too many wrong passwords for this account. Wait a few minutes and try again.' }); }
         try {
           const validPw = await bcrypt.compare(password, adminUser.password_hash);
-          if (!validPw) { transferAdminRef.value = false; return cb({ error: 'Incorrect password' }); }
+          if (!validPw) { auth.notePwFail(socket.user.id, ip); transferAdminRef.value = false; return cb({ error: 'Incorrect password' }); }
         } catch (err) {
           console.error('Password verification error:', err);
           transferAdminRef.value = false;

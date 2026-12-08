@@ -1238,8 +1238,14 @@ module.exports = function register(socket, ctx) {
     if (!password) return cb({ error: 'Password is required' });
     const userRow = db.prepare('SELECT password_hash, COALESCE(display_name, username) AS username FROM users WHERE id = ?').get(uid);
     if (!userRow) return cb({ error: 'User not found' });
+    const auth = require('../auth');
+    const ip = require('../clientIp').socketClientIp(socket);
+    if (auth.sessionPwBlocked(uid, ip)) return cb({ error: 'Too many wrong passwords for this account. Wait a few minutes and try again.' });
     try {
-      if (!(await bcrypt.compare(password, userRow.password_hash))) return cb({ error: 'Incorrect password' });
+      if (!(await bcrypt.compare(password, userRow.password_hash))) {
+        auth.notePwFail(uid, ip);
+        return cb({ error: 'Incorrect password' });
+      }
     } catch (err) {
       console.error('Self-purge password verification error:', err);
       return cb({ error: 'Password verification failed' });
