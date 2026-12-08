@@ -2429,8 +2429,13 @@ class VoiceManager {
       // every earlier negotiation to settle before their tile started. (#5426)
       const renegotiations = [];
       for (const [userId, peer] of this.peers) {
+        // A peer created while we waited for the start ack (a joiner's
+        // offer, a stale-peer rebuild) already got these tracks from
+        // _createPeer, and adding a track twice throws, which used to end
+        // the share. Same identity check as renegotiate-screen.
+        const senders = peer.connection.getSenders();
         this.screenStream.getTracks().forEach(track => {
-          peer.connection.addTrack(track, this.screenStream);
+          if (!senders.some(s => s.track === track)) peer.connection.addTrack(track, this.screenStream);
         });
         // Cap the video bitrate so WebRTC doesn't starve framerate
         this._applyScreenBitrate(peer.connection, maxBitrate, userId);

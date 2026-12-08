@@ -826,3 +826,71 @@ test('removing a peer cancels its pending offer timer', () => {
   assert.equal(closed, true);
   assert.equal(voice.peers.has(2), false);
 });
+
+test('a peer created while waiting for the screen start ack does not end the share', async () => {
+  // Browsers refuse a second sender for the same track.
+  class FakePeerConnection {
+    constructor() { this.senders = []; }
+    getSenders() { return this.senders.slice(); }
+    addTrack(track) {
+      if (this.senders.some(s => s.track === track)) {
+        const err = new Error('A sender already exists for the track.');
+        err.name = 'InvalidAccessError';
+        throw err;
+      }
+      const sender = { track, getParameters: () => ({ encodings: [{}] }), setParameters: () => Promise.resolve() };
+      this.senders.push(sender);
+      return sender;
+    }
+    addEventListener() {}
+  }
+  const videoTrack = { kind: 'video', readyState: 'live', stop() { this.readyState = 'ended'; } };
+  const audioTrack = { kind: 'audio', readyState: 'live', stop() { this.readyState = 'ended'; } };
+  const screenStream = {
+    id: 'screen-stream-1',
+    getTracks: () => [videoTrack, audioTrack],
+    getVideoTracks: () => [videoTrack],
+    getAudioTracks: () => [audioTrack]
+  };
+  const VoiceManager = loadVoiceManager({
+    window: {},
+    navigator: {
+      userAgent: '', platform: '', maxTouchPoints: 0,
+      mediaDevices: { getDisplayMedia: async () => screenStream }
+    },
+    RTCPeerConnection: FakePeerConnection,
+    MediaStream: class MediaStream { addTrack() {} }
+  });
+  const voice = Object.create(VoiceManager.prototype);
+  const emitted = [];
+  voice.socket = {
+    connected: true,
+    emit(event, payload, ack) {
+      emitted.push(event);
+      if (event !== 'screen-share-started') return;
+      // A joiner's voice-offer lands before the server's ack.
+      voice._createPeer(3, 'joiner', false).then(() => ack({ ok: true }));
+    }
+  };
+  voice.inVoice = true;
+  voice.currentChannel = '11111111';
+  voice.isScreenSharing = false;
+  voice.screenResolution = 1080;
+  voice.screenFrameRate = 30;
+  voice.screenSharers = new Set();
+  voice.deafenedUsers = new Set();
+  voice.peers = new Map([[2, { connection: new FakePeerConnection(), username: 'viewer' }]]);
+  voice._armLinkWatch = () => {};
+  const renegotiated = [];
+  voice._renegotiate = async userId => { renegotiated.push(userId); };
+
+  assert.equal(await voice.shareScreen(), true);
+  assert.equal(voice.isScreenSharing, true);
+  assert.equal(videoTrack.readyState, 'live');
+  assert.ok(!emitted.includes('screen-share-stopped'));
+  for (const userId of [2, 3]) {
+    const tracks = voice.peers.get(userId).connection.getSenders().map(s => s.track);
+    assert.deepEqual(tracks, [videoTrack, audioTrack]);
+  }
+  assert.deepEqual(renegotiated.sort(), [2, 3]);
+});
