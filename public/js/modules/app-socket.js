@@ -803,6 +803,10 @@ _listenSession() {
     // Drop outstanding probes. Pairing one with a pong from after the
     // reconnect would report the length of the outage as latency.
     this._pingQueue = [];
+    // Drop partner key requests still out too. Their answers were lost with
+    // the connection, and asking again after the reconnect would wait on
+    // them instead of sending (_fetchDMPartnerKey).
+    this._pendingKeyReqs = {};
     // (#self-absent-voice-panel: Desktop "lost myself in voice" follow-up)
     // Previously we _softLeave()'d the voice session immediately on every
     // disconnect. Socket.io aggressively reconnects within a few hundred ms

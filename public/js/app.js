@@ -165,7 +165,7 @@ class HavenApp {
     this._e2eListenersAttached = false;
     this._e2eInitDone = false;
     this._e2eWrappingKey = null;   // wrapping key kept in memory for cross-device sync
-    this._pendingKeyReqs = {};     // userId → [resolve] for promise-based partner key fetch
+    this._pendingKeyReqs = {};     // userId → the partner key request on its way
     this._pendingE2ENotice = null; // E2E notice text to re-append after message re-render
     this._e2eNoKey = new Set();    // DM partners the server has no public key for
     this._e2eKeyNotices = new Map(); // partner id -> key-change note shown in their DM this session

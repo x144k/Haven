@@ -35,6 +35,7 @@ async function makeApp() {
     body: { appendChild: (node) => { elements[node.id] = node; } },
   };
   const handlers = {};
+  const emitted = [];
   const log = [];
   const toasts = [];
   const base = {
@@ -49,11 +50,16 @@ async function makeApp() {
       on: (ev, fn) => { (handlers[ev] ||= []).push(fn); },
       off: (ev, fn) => { handlers[ev] = handlers[ev].filter((h) => h !== fn); },
       emit: (ev, data) => {
+        emitted.push(ev);
         if (ev === 'get-public-key') setImmediate(() => [...handlers['public-key-result']].forEach((h) => h({ userId: data.userId, jwk: BOB_KEY })));
       },
     },
     e2e: null,
     _dmPublicKeys: {},
+    _pendingKeyReqs: {},
+    _e2eNoKey: new Set(),
+    _e2eListenersAttached: false,
+    _oldestMsgId: null,
     _e2ePwAttempts: [],
     _e2ePwPendingAction: null,
     _e2eResetPending: false,
@@ -66,7 +72,8 @@ async function makeApp() {
   };
   const app = new Proxy(base, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('_') ? () => {} : undefined)) });
   const unlockWith = (passphrase) => { elements['e2e-pw-input'].value = passphrase; return app._submitE2EPassword(); };
-  return { app, elements, handlers, log, toasts, unlockWith };
+  const sent = (name) => emitted.filter((ev) => ev === name).length;
+  return { app, elements, handlers, log, toasts, sent, unlockWith };
 }
 
 // The real key publish and its conflict handling, on a device that loaded
@@ -118,6 +125,7 @@ test.beforeEach(() => {
     get ready() { return !!this._ready; }
     async init(socket, wrappingKey) { this._ready = wrappingKey === 'wrap:correct horse'; return this._ready; }
     async checkWrappingKey(socket, wrappingKey) { return wrappingKey === 'wrap:correct horse' ? 'ok' : 'bad-password'; }
+    async publishKey() { return { ok: true, conflict: false }; }
     requestPartnerKey(socket, userId) {
       return new Promise((resolve) => {
         const answer = (data) => { if (data.userId === userId) { socket.off('public-key-result', answer); resolve(data.jwk); } };
@@ -235,4 +243,21 @@ test('the queued sync still runs when the publish made on unlocking gets no answ
   assert.equal(server.syncs, 1);
   assert.equal(syncToasts(toasts), 1);
   assert.equal(app.e2e.key, 'B');
+});
+
+test('Verify right after the first unlock asks for the partner key once and reloads the DM once', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const { app, elements, sent, unlockWith } = await makeApp();
+  server.key = 'A';
+  // The first key setup in a tab asks for the key of a DM already drawn,
+  // and each answer reloads the DM (dmKeysLoading.client.test.js).
+  app._e2eSetupListeners = (await load('app-platform.js'))._e2eSetupListeners;
+  app._oldestMsgId = 1;
+  app._requireE2E(() => app._showE2EVerification());
+  await unlockWith('correct horse');
+  await flush();
+  await flush();
+  assert.match(elements['e2e-verify-overlay']?.innerHTML || '', /12345 67890/);
+  assert.equal(sent('get-public-key'), 1);
+  assert.equal(sent('get-messages'), 1);
 });

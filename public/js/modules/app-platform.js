@@ -1742,7 +1742,18 @@ async _fetchDMPartnerKey(channel) {
   if (!this.e2e || !this.e2e.ready) return;
   if (!channel || !channel.is_dm || !channel.dm_target) return;
   const partnerId = channel.dm_target.id;
-  const jwk = await this.e2e.requestPartnerKey(this.socket, partnerId);
+  // One request per partner at a time: every answer with a key reloads the
+  // partner's DM when it is open (public-key-result), and Verify right
+  // after the first unlock asked again while the key setup's request was
+  // still out.
+  let asking = this._pendingKeyReqs[partnerId];
+  if (!asking) {
+    asking = this.e2e.requestPartnerKey(this.socket, partnerId).finally(() => {
+      if (this._pendingKeyReqs[partnerId] === asking) delete this._pendingKeyReqs[partnerId];
+    });
+    this._pendingKeyReqs[partnerId] = asking;
+  }
+  const jwk = await asking;
   if (jwk) this._dmPublicKeys[partnerId] = jwk;
 },
 

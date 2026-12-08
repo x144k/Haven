@@ -17,12 +17,14 @@ const BOB = { id: 7, username: 'bob' };
 const flush = () => new Promise(setImmediate);
 
 // The app with one DM open and its keys still loading: loaded() finishes
-// loading them. The server answers a key lookup with bob's key.
+// loading them. The server answers a key lookup with bob's key, except
+// after loseKeyAnswer(), when the next answer never comes.
 async function makeApp(dm) {
   const handlers = {};
   const emitted = [];
   const drawn = [];
   let finish;
+  let lost = 0;
   global.HavenE2E = class {
     static isEncrypted(content) { return content === SEALED; }
     get ready() { return !!this._ready; }
@@ -42,6 +44,7 @@ async function makeApp(dm) {
     off: (ev, fn) => { handlers[ev] = handlers[ev].filter((h) => h !== fn); },
     emit: (ev, data) => {
       emitted.push([ev, data]);
+      if (ev === 'get-public-key' && lost) { lost--; return; }
       if (ev === 'get-public-key') setImmediate(() => [...handlers['public-key-result']].forEach((h) => h({ userId: data.userId, jwk: BOB_KEY })));
     },
   };
@@ -55,6 +58,7 @@ async function makeApp(dm) {
     socket,
     e2e: null,
     _dmPublicKeys: {},
+    _pendingKeyReqs: {},
     _e2eNoKey: new Set(),
     _e2eListenersAttached: false,
     _e2eWrappingKey: null,
@@ -72,7 +76,8 @@ async function makeApp(dm) {
   base._listenChannelsAndMessages.call(app);
   const history = () => Promise.all(handlers['message-history'].map((h) => h({ channelCode: dm.code, messages: [{ id: 1, user_id: 7, content: SEALED }] })));
   const sent = (name) => emitted.filter(([ev]) => ev === name).length;
-  return { app, history, sent, drawn, loaded: () => finish() };
+  const fire = (ev) => handlers[ev].forEach((h) => h());
+  return { app, history, sent, drawn, fire, loaded: () => finish(), loseKeyAnswer: () => { lost++; } };
 }
 
 let log;
@@ -86,7 +91,7 @@ test.beforeEach(() => {
   console.log = () => {};
 });
 test.afterEach(() => {
-  for (const name of ['t', 'document', 'localStorage', 'sessionStorage', 'HavenE2E']) delete global[name];
+  for (const name of ['t', 'document', 'window', 'localStorage', 'sessionStorage', 'HavenE2E']) delete global[name];
   console.log = log;
 });
 
@@ -155,4 +160,31 @@ test('setting up the listeners again, as a later unlock does, loads nothing more
   await flush();
   assert.equal(sent('get-public-key'), 1);
   assert.equal(sent('get-messages'), 1);
+});
+
+test('a key request lost with the connection does not keep the DM from asking again', async () => {
+  const dm = { code: 'dm000001', is_dm: 1, dm_target: BOB };
+  const { app, history, sent, drawn, fire, loaded, loseKeyAnswer } = await makeApp(dm);
+  // The connection listeners (app-socket.js), for its disconnect handler.
+  global.document = { hidden: false, addEventListener() {}, getElementById: (id) => (id.startsWith('status-') ? {} : null) };
+  global.window = { addEventListener() {} };
+  (await load('app-socket.js'))._listenSession.call(app);
+  clearInterval(app._wakeCheckInterval);
+  const starting = app._initE2E();
+  loaded();
+  await starting;
+  // The history asks for bob's key, and the connection drops before the
+  // answer comes.
+  loseKeyAnswer();
+  await history();
+  assert.equal(sent('get-public-key'), 1);
+  fire('disconnect');
+  // The reconnect loads the DM again, which asks again and decrypts it.
+  await history();
+  await flush();
+  assert.equal(sent('get-public-key'), 2);
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  const waiting = ['platform.e2e.waiting_for_key'];
+  assert.deepEqual(drawn, [waiting, waiting, ['hi alice']]);
 });
