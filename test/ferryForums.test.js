@@ -377,6 +377,23 @@ test('a Discord forum and a Haven forum carry posts and replies both ways', asyn
     assert.ok(now.closed, 'still closed, Discord did not unlock anything');
   });
 
+  // A post's title is sanitized once, then checked by automod, and stored as
+  // checked. Sanitized a second time, it would carry
+  // "nitro-gift.example/claim", a link the new server's allowlist refuses.
+  await t.test('a Discord post title is stored as automod checked it', async () => {
+    const TH = discord.newId();
+    const sneaky = 'at nitro-gift.exajavasjavascript:cript:mple/claim';
+    discord.dispatch('THREAD_CREATE', discordThread(TH, `Prize ${sneaky}`, [], { newly_created: true }));
+    discord.dispatch('MESSAGE_CREATE', discordMessage(TH, TH, BOB, 'Claim it'));
+    const topic = await until(async () => (await history(A, forum.code)).messages.find((m) => m.content === 'Claim it'));
+    assert.ok(topic, 'the post came across');
+    assert.strictEqual(topic.title, 'Prize at nitro-gift.exajavascript:mple/claim');
+    discord.dispatch('THREAD_UPDATE', discordThread(TH, `Renamed ${sneaky}`, []));
+    const renamed = await until(async () => (await history(A, forum.code)).messages
+      .find((m) => m.id === topic.id && m.title.startsWith('Renamed')));
+    assert.strictEqual(renamed && renamed.title, 'Renamed at nitro-gift.exajavascript:mple/claim', 'and so is a new name');
+  });
+
   await t.test('an NSFW Haven topic is not sent to a Discord forum that is not age-restricted', async () => {
     const before = discord.executions.length;
     const held = next(A, 'error-msg', (m) => /NSFW/.test(m || ''));

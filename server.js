@@ -3300,8 +3300,10 @@ initFerry({
   // A Discord forum post arrives through here too, with a title and tags, and
   // becomes a forum topic.
   insertHavenMessage: ({ channelId, channelCode, username, avatarUrl, content, title = null, tags = null, discordMessageId = null, replyTo = null }) => {
-    // Topic titles get the same clean-up as titles typed in Haven.
-    title = typeof title === 'string' && title ? (sanitizeText(title) || null) : null;
+    // Ferry cleans a topic title as Haven cleans one typed in Haven, automod
+    // included (havenTopicTitle), and it is not sanitized again here: a
+    // second pass can make a word or link out of text automod let through.
+    title = typeof title === 'string' && title ? title : null;
     // The Discord id is kept (#5773), so importing the same history later
     // skips what Ferry already brought over instead of adding it twice.
     const discordId = /^\d{5,25}$/.test(String(discordMessageId || '')) ? String(discordMessageId) : null;
@@ -3464,13 +3466,10 @@ initFerry({
 
   // A Discord post was renamed, retagged, locked or unlocked. Reuses the
   // `topic-updated` event a Haven edit of the topic sends. Only the fields
-  // given change.
+  // given change. A new title comes cleaned, as for a new topic above.
   updateHavenTopic: ({ messageId, channelCode, title, tags, closed }) => {
     try {
-      if (typeof title === 'string' && title) {
-        const clean = sanitizeText(title);
-        if (clean) db.prepare('UPDATE messages SET title = ? WHERE id = ?').run(clean, messageId);
-      }
+      if (typeof title === 'string' && title) db.prepare('UPDATE messages SET title = ? WHERE id = ?').run(title, messageId);
       if (Array.isArray(tags)) db.prepare('UPDATE messages SET tags = ? WHERE id = ?').run(tags.length ? JSON.stringify(tags) : null, messageId);
       if (typeof closed === 'boolean') db.prepare('UPDATE messages SET closed = ? WHERE id = ?').run(closed ? 1 : 0, messageId);
       const row = db.prepare('SELECT title, tags, closed, nsfw FROM messages WHERE id = ?').get(messageId);
