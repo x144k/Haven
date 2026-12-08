@@ -56,18 +56,7 @@ _maybeShowSetupWizard() {
         newCopy.textContent = t('modals.wizard.copied_btn');
         setTimeout(() => newCopy.textContent = t('modals.wizard.copy_btn'), 2000);
       };
-      navigator.clipboard.writeText(this._wizardChannelCode).then(markCopied).catch(() => {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = this._wizardChannelCode;
-          ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-          document.body.appendChild(ta);
-          ta.focus(); ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          markCopied();
-        } catch { /* could not copy */ }
-      });
+      this._copyText(this._wizardChannelCode, markCopied);
     }
   });
 },

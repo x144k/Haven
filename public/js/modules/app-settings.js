@@ -531,19 +531,7 @@ _bindSettings() {
       copyBtn.textContent = '✅ ' + t('common.copied');
       setTimeout(() => { copyBtn.textContent = '📋 ' + t('common.copy'); }, 1500);
     };
-    navigator.clipboard.writeText(secret).then(markCopied).catch(() => {
-      // Fallback for Electron / contexts where Clipboard API is restricted
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = secret;
-        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-        document.body.appendChild(ta);
-        ta.focus(); ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        markCopied();
-      } catch { /* could not copy */ }
-    });
+    this._copyText(secret, markCopied);
   });
 
   // Cancel setup
@@ -598,19 +586,7 @@ _bindSettings() {
       btn.textContent = '✅ ' + t('common.copied') + '!';
       setTimeout(() => { btn.textContent = '📋 ' + t('settings.two_factor_section.copy_backup_btn'); }, 2000);
     };
-    navigator.clipboard.writeText(codes).then(markCopied).catch(() => {
-      // Fallback for Electron / contexts where Clipboard API is restricted
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = codes;
-        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-        document.body.appendChild(ta);
-        ta.focus(); ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        markCopied();
-      } catch { /* could not copy */ }
-    });
+    this._copyText(codes, markCopied);
   });
 
   // Done viewing backup codes
@@ -736,18 +712,7 @@ _bindSettings() {
       btn.textContent = '✅ ' + t('common.copied') + '!';
       setTimeout(() => { btn.textContent = '📋 ' + t('settings.recovery_section.copy_codes_btn'); }, 2000);
     };
-    navigator.clipboard.writeText(text).then(markCopied).catch(() => {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-        document.body.appendChild(ta);
-        ta.focus(); ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        markCopied();
-      } catch { /* could not copy */ }
-    });
+    this._copyText(text, markCopied);
   });
 
   document.getElementById('recovery-codes-done-btn')?.addEventListener('click', () => {

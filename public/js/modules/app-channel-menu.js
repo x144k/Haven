@@ -78,18 +78,7 @@ _bindChannelMenu() {
       const codeToCopy = ch && ch.display_code !== '••••••••' ? this.currentChannel : null;
       if (codeToCopy) {
         const onCopied = () => this._showToast(t('toasts.channel_code_copied'), 'success');
-        navigator.clipboard.writeText(codeToCopy).then(onCopied).catch(() => {
-          try {
-            const ta = document.createElement('textarea');
-            ta.value = codeToCopy;
-            ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-            document.body.appendChild(ta);
-            ta.focus(); ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            onCopied();
-          } catch { /* could not copy */ }
-        });
+        this._copyText(codeToCopy, onCopied);
       }
     }
   });

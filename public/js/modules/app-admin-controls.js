@@ -584,18 +584,7 @@ _bindAdminControls() {
     const code = document.getElementById('server-code-value')?.textContent;
     if (code && code !== '-') {
       const onCopied = () => this._showToast(t('toasts.server_code_copied'), 'success');
-      navigator.clipboard.writeText(code).then(onCopied).catch(() => {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = code;
-          ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-          document.body.appendChild(ta);
-          ta.focus(); ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          onCopied();
-        } catch { /* could not copy */ }
-      });
+      this._copyText(code, onCopied);
     }
   });
 

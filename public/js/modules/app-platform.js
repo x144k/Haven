@@ -1866,18 +1866,7 @@ async _showE2EVerification(channelCode = this.currentChannel) {
     `;
     overlay.querySelector('#e2e-copy-code-btn').addEventListener('click', () => {
       const markCopied = () => { overlay.querySelector('#e2e-copy-code-btn').textContent = t('common.copied'); };
-      navigator.clipboard.writeText(code).then(markCopied).catch(() => {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = code;
-          ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-          document.body.appendChild(ta);
-          ta.focus(); ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          markCopied();
-        } catch { /* could not copy */ }
-      });
+      this._copyText(code, markCopied);
     });
     overlay.querySelector('#e2e-close-verify-btn').addEventListener('click', () => {
       overlay.style.display = 'none';

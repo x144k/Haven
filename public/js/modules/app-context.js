@@ -810,31 +810,12 @@ _setupNotifications() {
 
     // Click to copy: works even when URL is hidden.
     // navigator.clipboard.writeText() fails silently in Electron's BrowserView,
-    // so fall back to a hidden-textarea execCommand('copy') like the other
-    // copy buttons do. (#182)
+    // so this goes through _copyText like the other copy buttons do. (#182)
     const _flashCopied = () => {
       statusUrlEl.textContent = t('common.copied');
       setTimeout(() => { statusUrlEl.textContent = urlVisible ? origin : '••••••••'; }, 1500);
     };
-    const _fallbackCopy = (text) => {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        _flashCopied();
-      } catch { /* could not copy: the Copied flash simply does not show */ }
-    };
-    statusUrlEl.addEventListener('click', () => {
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(origin).then(_flashCopied).catch(() => _fallbackCopy(origin));
-      } else {
-        _fallbackCopy(origin);
-      }
-    });
+    statusUrlEl.addEventListener('click', () => this._copyText(origin, _flashCopied));
   }
 },
 
@@ -1384,18 +1365,7 @@ _updateTunnelStatusUI(data) {
     statusEl.style.cursor = 'pointer';
     statusEl.onclick = () => {
       const markCopied = () => { statusEl.textContent = t('common.copied'); };
-      navigator.clipboard.writeText(data.url).then(markCopied).catch(() => {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = data.url;
-          ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-          document.body.appendChild(ta);
-          ta.focus(); ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          markCopied();
-        } catch { /* could not copy */ }
-      });
+      this._copyText(data.url, markCopied);
       setTimeout(() => { statusEl.textContent = data.url; }, 1500);
     };
   } else if (data.starting) {
