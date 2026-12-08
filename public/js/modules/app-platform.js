@@ -1000,11 +1000,20 @@ async _initE2E() {
       sessionStorage.removeItem('haven_e2e_wrap');
       try { localStorage.setItem('haven_sync_key', wrappingKey); } catch { /* private mode */ }
     } else {
-      // On auto-login (no password), recover the sync key from localStorage
-      try {
-        const savedKey = localStorage.getItem('haven_sync_key');
-        if (savedKey) this._e2eWrappingKey = savedKey;
-      } catch { /* storage blocked (private mode): keep the default */ }
+      // On auto-login (no password), recover the sync key from localStorage.
+      // It is checked as above, for a login password account too: setting,
+      // changing or dropping a passphrase on another device, or a reset
+      // under a new one, locks the backup with another key without signing
+      // this device out, and a key saved before these checks may be a
+      // mistyped passphrase. One that does not open the backup is not used,
+      // and is removed unless another tab saved a new one meanwhile.
+      let savedKey = null;
+      try { savedKey = localStorage.getItem('haven_sync_key'); } catch { /* storage blocked (private mode): keep the default */ }
+      if (savedKey && await this.e2e.checkWrappingKey(this.socket, savedKey) === 'bad-password') {
+        try { if (localStorage.getItem('haven_sync_key') === savedKey) localStorage.removeItem('haven_sync_key'); } catch { /* storage blocked */ }
+        savedKey = null;
+      }
+      if (savedKey) this._e2eWrappingKey = savedKey;
     }
     if (ok) {
       await this._e2eSetupListeners();
