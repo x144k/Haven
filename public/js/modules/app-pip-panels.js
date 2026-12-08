@@ -517,6 +517,14 @@ _openDMPiP(code) {
   if (code === this.currentChannel) return;
   const ch = (this.channels || []).find(c => c.code === code);
   if (!ch || !ch.is_dm) return;
+  // On a phone the pop-out covers most of the screen and drags only with a
+  // mouse, so at 768px and below, where the mobile layout starts
+  // (style-mobile.css), the DM opens in full instead.
+  if (window.innerWidth <= 768) {
+    this._closeDMPiP();
+    this.switchChannel(code);
+    return;
+  }
   this._activeDMPip = code;
   try { localStorage.setItem('haven_active_dm_pip', code); } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
   // Keep the DM PiP cleared from the unread badge AND tell the server

@@ -237,7 +237,8 @@ _listenFeatureEvents() {
       localStorage.setItem('haven_dm_collapsed', false);
     }
     // Open the new/existing DM as a PiP overlay rather than switching the
-    // active channel. Single-click on the sidebar entry, the "Message [User]"
+    // active channel; at 768px and below _openDMPiP opens it in full.
+    // Single-click on the sidebar entry, the "Message [User]"
     // button, and right-click → DM all funnel through here. It opens only
     // for the member who asked (_pendingDMOpen): the member a new DM is
     // started with gets this event too, and nothing should open on their

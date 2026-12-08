@@ -1137,7 +1137,8 @@ _renderChannels() {
       });
       el.addEventListener('click', () => {
         // Single-click on a DM opens it in a floating PiP panel overlaid
-        // on the user's current channel. Does NOT switch channels.
+        // on the user's current channel. Does NOT switch channels, except
+        // at 768px and below, where _openDMPiP opens any DM in full.
         // Users can flip this in Settings → Chat: when "Open DMs in
         // fullscreen on single click" is on, single-click switches to the
         // full DM and double-click opens the PiP. (#5295)
