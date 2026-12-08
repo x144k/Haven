@@ -283,6 +283,9 @@ _openChannelTypePicker(code) {
     this._openChannelTypesSettings();
   });
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  // Back in the mobile app only hides it and sends modal-dismiss. Closing
+  // takes onKey off, or the next Enter anywhere would apply the type.
+  overlay.addEventListener('modal-dismiss', close);
   document.addEventListener('keydown', onKey);
   setTimeout(() => overlay.querySelector('.ct-option.selected')?.focus(), 0);
 },

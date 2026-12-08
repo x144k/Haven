@@ -39,6 +39,10 @@ _askAdminReauth() {
     const done = (value) => { overlay.remove(); resolve(value); };
     q('.reauth-cancel').addEventListener('click', () => done(null));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) done(null); });
+    // Escape and the phone's Back only hide it and send modal-dismiss;
+    // answering it as Cancel takes what was typed out of the page and keeps
+    // the caller from waiting forever.
+    overlay.addEventListener('modal-dismiss', () => done(null));
     const submit = () => {
       const password = q('.reauth-pw').value;
       const code = q('.reauth-code').value.trim();

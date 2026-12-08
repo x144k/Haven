@@ -168,6 +168,9 @@ _showExtensionUpdateConfirm(title, message, warning, confirmLabel) {
     confirm.addEventListener('click', () => close(true));
     cancel.addEventListener('click', () => close(false));
     overlay.addEventListener('click', event => { if (event.target === overlay) close(false); });
+    // Back in the mobile app only hides it and sends modal-dismiss; answering
+    // it as Cancel gives the update buttons back.
+    overlay.addEventListener('modal-dismiss', () => close(false));
     document.addEventListener('keydown', onKey);
     // Start on Cancel: installing code should take a deliberate click.
     setTimeout(() => cancel.focus(), 0);

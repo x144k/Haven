@@ -868,7 +868,7 @@ _updateSelfDestructPreview() {
 },
 
 /** Ask how long the message lives. Resolves milliseconds, or null when the
- *  sender backs out (Cancel, the X, Escape or a click outside). */
+ *  sender backs out (Cancel, the X, Escape, Back or a click outside). */
 _askSelfDestruct() {
   const modal = document.getElementById('self-destruct-modal');
   const input = document.getElementById('sd-amount');
@@ -890,6 +890,7 @@ _askSelfDestruct() {
     const close = (val) => {
       modal.style.display = 'none';
       modal.removeEventListener('click', onClick);
+      modal.removeEventListener('modal-dismiss', onDismiss);
       document.removeEventListener('keydown', onKey, true);
       // Backing out returns to the message, which is still in the box.
       if (!val) document.getElementById('message-input')?.focus();
@@ -909,7 +910,12 @@ _askSelfDestruct() {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); }
       else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); }
     };
+    // Back in the mobile app and the ✕ _setupModalExpand adds only hide the
+    // dialog and send modal-dismiss. Answering it as Cancel takes onKey off,
+    // or the next Enter anywhere would answer the hidden dialog.
+    const onDismiss = () => close(null);
     modal.addEventListener('click', onClick);
+    modal.addEventListener('modal-dismiss', onDismiss);
     document.addEventListener('keydown', onKey, true);
   });
 },
