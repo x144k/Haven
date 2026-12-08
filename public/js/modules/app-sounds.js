@@ -620,12 +620,15 @@ _soundboardLevel(url) {
   return own * mine;
 },
 
-_playSoundFile(url) {
+// local: play it on this device only, never into the call. A bot's sound
+// reaches everyone viewing its channel, so sending it on would put one copy
+// per viewer into their calls.
+_playSoundFile(url, { local = false } = {}) {
   try {
     const level = this._soundboardLevel(url);
     const vol = Math.max(0, Math.min(1, this.notifications.volume * this.notifications.volume)) * level;
     // If in voice chat, route through VC so other users hear the sound too
-    if (this.voice && this.voice.inVoice) {
+    if (!local && this.voice && this.voice.inVoice) {
       // Respect the per-channel soundboard toggle for the voice channel the
       // user is currently in. When an admin turns the soundboard off there,
       // sounds can't be played into that VC by anyone.

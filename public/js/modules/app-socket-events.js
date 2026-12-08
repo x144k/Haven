@@ -629,7 +629,7 @@ _listenMessageChanges() {
   // ── Bot soundboard trigger ───────────────────────
   this.socket.on('play-sound', (data) => {
     if (data.channelCode === this.currentChannel && data.soundUrl) {
-      this._playSoundFile(data.soundUrl);
+      this._playSoundFile(data.soundUrl, { local: true });
     }
   });
 
