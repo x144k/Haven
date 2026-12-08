@@ -26,7 +26,7 @@ function loadVoiceManager(globals = {}) {
     localStorage: createStorage(),
     console: { log() {}, warn() {}, error() {} },
     RTCSessionDescription: function RTCSessionDescription(description) { return description; },
-    setTimeout,
+    setTimeout: (fn, ms, ...args) => setTimeout(fn, ms, ...args).unref(),
     clearTimeout,
     Date,
     ...globals
@@ -34,6 +34,10 @@ function loadVoiceManager(globals = {}) {
   vm.runInContext(`${VOICE_SOURCE}\nmodule.exports = VoiceManager;`, context, { filename: 'voice.js' });
   return context.module.exports;
 }
+
+test.after(() => {
+  assert.deepEqual(process.getActiveResourcesInfo().filter((r) => r === 'Timeout'), [], 'no voice.js timer keeps the test process alive');
+});
 
 function createRelayHarness(overrides = {}) {
   const handlers = new Map();

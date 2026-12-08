@@ -14,6 +14,7 @@ const stream = (tracks) => ({ getTracks: () => tracks, getAudioTracks: () => tra
 const node = () => ({ connect() {}, disconnect() {}, gain: { value: 1, setTargetAtTime() {} }, frequencyBinCount: 8, getByteFrequencyData() {} });
 const made = [];
 test.afterEach(() => made.splice(0).forEach((v) => v.leave()));
+test.after(() => assert.deepEqual(process.getActiveResourcesInfo().filter((r) => r === 'Timeout'), [], 'no voice.js timer keeps the test process alive'));
 function setup({ store = {}, failing = [] } = {}) {
   const raws = [];
   const asked = [];
@@ -49,7 +50,7 @@ function setup({ store = {}, failing = [] } = {}) {
     console: { log() {}, warn() {}, error() {} },
     AudioContext,
     MediaStream: function MediaStream(t) { return stream(t || []); },
-    setTimeout, clearTimeout, setInterval, clearInterval, Date, Promise
+    setTimeout: (fn, ms, ...a) => setTimeout(fn, ms, ...a).unref(), clearTimeout, setInterval, clearInterval, Date, Promise
   });
   vm.runInContext(`${VOICE_SOURCE}\nmodule.exports = VoiceManager;`, context, { filename: 'voice.js' });
   const voice = new context.module.exports({ connected: true, on() {}, emit() {} });
