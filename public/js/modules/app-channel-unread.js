@@ -580,16 +580,30 @@ _resyncDesktopBadgeOnFocus() {
   document.addEventListener('keydown', () => this._clearSeenUnread(), { capture: true });
 },
 
+// Whether someone can be reading the open channel: the page showing. Haven
+// Desktop keeps pages "visible" even when minimised or behind other windows
+// (background throttling is off), so there the window also has to have
+// focus, or the open chat never notified (D#58). Only Desktop versions that
+// hand focus back to the page on alt-tab say so; on older ones the page
+// could lack focus while being looked at.
+_isActivelyViewing() {
+  return !document.hidden && (!window.havenDesktop?.pageFocusFollowsWindow || document.hasFocus());
+},
+
 // Messages that came in while the page was hidden or the window unfocused
 // count as unread even in the open channel. They are read once the newest
-// ones are in view: the page showing and the feed at its bottom. Called when
-// the window comes back, when the feed is scrolled back down to the bottom,
-// and on a click or key press. The new-message handler only clears them when
-// another message arrives, so without this the count stayed until someone
-// else posted. (#phantom-badge-on-focus-return)
+// ones are in view: the page being read (_isActivelyViewing) and the feed at
+// its bottom. Called when the window comes back, when the feed is scrolled
+// back down to the bottom, and on a click or key press. The new-message
+// handler only clears them when another message arrives, so without this the
+// count stayed until someone else posted. (#phantom-badge-on-focus-return)
+// Coming back also draws the NEW MESSAGES line above the first of them,
+// scrolled down or not.
 _clearSeenUnread() {
   const code = this.currentChannel;
-  if (document.hidden || !code || !this._coupledToBottom || !this.unreadCounts?.[code]) return;
+  if (!this._isActivelyViewing() || !code) return;
+  this._drawAwayLine();
+  if (!this._coupledToBottom || !this.unreadCounts?.[code]) return;
   const ch = this.channels?.find(c => c.code === code);
   const latestId = ch?.latestMessageId || this._newestMsgId;
   this.unreadCounts[code] = 0;
@@ -598,8 +612,31 @@ _clearSeenUnread() {
   try { this._updateTabTitle?.(); } catch (err) { console.warn('[Channels] _updateTabTitle failed', err); }
   try { this._updateDesktopBadge?.(); } catch (err) { console.warn('[Channels] _updateDesktopBadge failed', err); }
   if (latestId) {
+    // Noted while the id waits for the history a reconnect fetches
+    // (_drawAwayLine), so this read is not taken for one on another device.
+    if (this._firstUnseenId) this._awayReadId = latestId;
     try { this.socket.emit('mark-read', { code, messageId: latestId }); } catch (err) { console.warn('[Channels] could not mark the channel read', err); }
   }
+},
+
+// The NEW MESSAGES line above the first message that came in while you were
+// away, in place of an older line. The new-message handler keeps its id, or
+// the message-history handler when a reconnect while you were away drew the
+// line. A socket that went down meanwhile fetches the channel again once it
+// reconnects, after the mark-read _clearSeenUnread sends, so the id is kept
+// for that history. No line in a forum.
+_drawAwayLine() {
+  const id = this._firstUnseenId;
+  if (!id) return;
+  if (this.socket?.connected) this._firstUnseenId = null;
+  const el = !this._isForumFeed() && document.getElementById('messages')?.querySelector(`[data-msg-id="${id}"]`);
+  // Already in place when a reconnect while you were away drew it, or an
+  // earlier call while the socket is down.
+  if (!el || el.previousElementSibling?.id === 'new-messages-divider') return;
+  document.getElementById('new-messages-divider')?.remove();
+  el.before(this._newMessagesDivider());
+  // The line pushes the newest message down by its own height.
+  this._scrollToBottom();
 },
 
 /**
@@ -717,10 +754,14 @@ _dismissChannelNotifications(channelCode) {
  * (then the read marker is behind us and the count is still right).
  */
 _applyChannelRead(channelCode, messageId) {
-  if (!channelCode || !this.unreadCounts?.[channelCode]) return;
+  if (!channelCode) return;
   const channel = this.channels?.find(c => c.code === channelCode);
   const latest = channel?.latestMessageId || 0;
   if (messageId && latest && latest > messageId) return;
+  // Read there, past the mark-read this device noted in _awayReadId, so no
+  // NEW MESSAGES line for it here (_drawAwayLine).
+  if (channelCode === this.currentChannel && messageId > (this._awayReadId || 0)) this._firstUnseenId = null;
+  if (!this.unreadCounts?.[channelCode]) return;
   this.unreadCounts[channelCode] = 0;
   try { this._updateBadge?.(channelCode); } catch (err) { console.warn('[Unread] _updateBadge failed', err); }
   try { this._updateDmSectionBadge?.(); } catch (err) { console.warn('[Unread] _updateDmSectionBadge failed', err); }

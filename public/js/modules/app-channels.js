@@ -72,8 +72,10 @@ async switchChannel(code) {
   this._coupledToBottom = true;
   const jumpBtn = document.getElementById('jump-to-bottom');
   if (jumpBtn) jumpBtn.classList.remove('visible');
-  // The jump back to unread belongs to the channel being left.
+  // The jump back to unread belongs to the channel being left, and so does
+  // the first message that came in there while you were away.
   this._hideUnreadBar();
+  this._firstUnseenId = null;
   const channel = this.channels.find(c => c.code === code);
   const isDm = channel && channel.is_dm;
   const displayName = isDm && channel.is_group ? `👥 ${this._groupName(channel)}` : isDm && channel.dm_target

@@ -307,7 +307,21 @@ _listenChannelsAndMessages() {
       } else {
         this._noMoreHistory = true;
       }
-      this._renderMessages(data.messages, data.lastReadMessageId);
+      // Coming back on a socket that went down meanwhile marked the channel
+      // read before its reconnect asked for this history. The line still
+      // goes above the first message you missed (_drawAwayLine), unless the
+      // server's read position is past that mark-read: read on another device.
+      const unseen = this._firstUnseenId;
+      const lastRead = unseen > 0 && data.lastReadMessageId > 0 && data.lastReadMessageId <= (this._awayReadId || 0)
+        ? Math.min(data.lastReadMessageId, unseen - 1) : data.lastReadMessageId;
+      this._renderMessages(data.messages, lastRead);
+      // Drawn while you are still away (a reconnect), the history marks the
+      // channel read, so its line is kept for coming back: what comes in
+      // meanwhile goes below it (_drawAwayLine). That mark-read is this
+      // device's own, not a read on another device.
+      const line = !this._isActivelyViewing() && document.getElementById('new-messages-divider');
+      this._firstUnseenId = Number(line?.nextElementSibling?.dataset.msgId) || null;
+      if (this._firstUnseenId) this._awayReadId = this._newestMsgId;
       // With more unread than the page holds, offer a jump back to the first
       // unread message (app-unread-bar.js).
       this._offerUnreadJump(data);
@@ -430,13 +444,8 @@ _listenChannelsAndMessages() {
       // Desktop, and for any tab the user has alt-tabbed away from. We
       // still want to append the message so it's there when they come
       // back, but we skip mark-read and bump the unread badge instead.
-      // Haven Desktop keeps pages "visible" even when minimised or behind
-      // other windows (background throttling is off), so there the window
-      // also has to have focus, or the open chat never notified (D#58).
-      // Only Desktop versions that hand focus back to the page on alt-tab say
-      // so; on older ones the page could lack focus while being looked at.
-      const isActivelyViewing = !document.hidden &&
-        (!window.havenDesktop?.pageFocusFollowsWindow || document.hasFocus());
+      // In Haven Desktop the window also has to have focus.
+      const isActivelyViewing = this._isActivelyViewing();
 
       // If the user is scrolled into history and the DOM window has been
       // trimmed (doesn't include the latest messages), skip appending;
@@ -475,6 +484,16 @@ _listenChannelsAndMessages() {
           // Skip the unread bump for muted channels; muting should also silence badges.
           const _hiddenMutedChs = this._mutedChannelList();
           if (!_hiddenMutedChs.includes(data.channelCode)) {
+            // With nothing unread or waiting before it, this is the first
+            // message you are away for: coming back draws the NEW MESSAGES
+            // line above it (_clearSeenUnread). A notice with no stored id
+            // (a kick, a bot's message for you alone) has no place for the
+            // line, so it leaves 0 for the next message that has one.
+            if (!this._firstUnseenId && (this._firstUnseenId === 0 || !this.unreadCounts[data.channelCode])) {
+              const id = data.message.id;
+              this._firstUnseenId = Number.isInteger(id) && id > 0 ? id : 0;
+              this._awayReadId = null;
+            }
             this.unreadCounts[data.channelCode] = (this.unreadCounts[data.channelCode] || 0) + 1;
             this._updateBadge(data.channelCode);
           }
