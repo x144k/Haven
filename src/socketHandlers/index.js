@@ -49,6 +49,7 @@ const {
 const { creatorCanReachChannel } = require('../botAccess');
 const { removeChannelMember } = require('../channelMemberRemoval');
 const protectedMessages = require('../protectedMessages');
+const { deleteGuest, sweepGuests } = require('../guestCleanup');
 const { ipBanRefusal } = require('../ipBanGuard');
 
 const { createActivity } = require('../activity');
@@ -2320,6 +2321,23 @@ function setupSocketHandlers(io, db, opts = {}) {
     }
   }, 60 * 1000);
 
+  // (#5381) Guest sweep (at startup, then hourly): guest rows the disconnect
+  // handler below never removed, because the guest never connected or was
+  // online when the server stopped. See src/guestCleanup.js.
+  const sweepStaleGuests = () => {
+    try {
+      const online = new Set();
+      for (const [, s] of io.of('/').sockets) if (s.user) online.add(s.user.id);
+      for (const g of sweepGuests(db, online)) {
+        console.log(`👤 guest ${g.username} (id=${g.id}) cleaned up, username freed`);
+      }
+    } catch (err) {
+      console.warn('[guest-cleanup] sweep failed:', err.message);
+    }
+  };
+  sweepStaleGuests();
+  setInterval(sweepStaleGuests, 60 * 60 * 1000);
+
   // ══════════════════════════════════════════════════════════
   // CONNECTION HANDLER
   // ══════════════════════════════════════════════════════════
@@ -2997,12 +3015,7 @@ function setupSocketHandlers(io, db, opts = {}) {
           }
           if (stillOnline) return;
           try {
-            // Protected messages outlive the guest, unattributed, the way an
-            // account deletion keeps them.
-            db.transaction(() => {
-              db.prepare(`UPDATE messages SET user_id = NULL WHERE id IN (SELECT m.id FROM messages m WHERE m.user_id = ? AND ${protectedMessages.keptSql('m')})`).run(guestId);
-              db.prepare('DELETE FROM users WHERE id = ? AND is_guest = 1').run(guestId);
-            })();
+            deleteGuest(db, guestId);
             console.log(`👤 guest ${guestName} (id=${guestId}) cleaned up, username freed`);
           } catch (err) {
             console.warn(`[guest-cleanup] failed for ${guestName}:`, err.message);
