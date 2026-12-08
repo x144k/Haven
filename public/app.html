@@ -4357,29 +4357,6 @@
     </div>
   </div>
 
-  <!-- Assign Role Modal -->
-  <div class="modal-overlay" id="assign-role-modal" style="display:none">
-    <div class="modal" style="width:440px">
-      <h3>👑 <span data-i18n="modals.assign_role.title">Assign Role</span></h3>
-      <p id="assign-role-user-label" class="muted-text"></p>
-
-      <label class="assign-role-field-label" data-i18n="modals.assign_role.role_label">Roles</label>
-      <p class="assign-role-hint" data-i18n="modals.assign_role.role_hint_multi">A user may hold multiple roles. Their effective permissions are the union of every role they hold, and their displayed badge color comes from the highest role.</p>
-      <div id="assign-role-checkboxes" class="assign-role-checkboxes" role="group" data-i18n-aria-label="modals.assign_role.assignable_roles" aria-label="Assignable roles"></div>
-
-      <label class="assign-role-field-label" style="margin-top:10px" data-i18n="modals.assign_role.scope_label">Scope</label>
-      <p class="assign-role-hint" data-i18n="modals.assign_role.scope_hint">Server-wide applies to all channels. Channel-specific only applies within that channel.</p>
-      <select id="assign-role-scope" class="settings-select assign-role-select">
-        <option value="server" data-i18n="modals.assign_role.server_wide">Server-wide</option>
-      </select>
-
-      <div class="modal-actions">
-        <button class="btn-sm" id="cancel-assign-role-btn" data-i18n="modals.common.cancel">Cancel</button>
-        <button class="btn-sm btn-accent" id="confirm-assign-role-btn" data-i18n="modals.assign_role.assign_btn">Assign</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Centralized Role Assignment (3-pane) Modal -->
   <div class="modal-overlay" id="role-assign-center-modal" style="display:none">
     <div class="modal role-assign-center-box">
