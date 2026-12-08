@@ -159,6 +159,16 @@ test('more than 200 files freed at once all move', async () => {
   assert.equal(t.moved.length, 250);
 });
 
+test('a trim over several batches lets the server do other work in between', async () => {
+  const t = setup();
+  for (let i = 0; i < 201; i++) { t.file(`b${i}.png`, 1); t.msg(`/uploads/b${i}.png`); }
+  let left = null;
+  setImmediate(() => { left = t.ids().length; });
+  await trimUploadsToLimit({ db: t.db, maxBytes: 1, extractPaths, move: t.move });
+  assert.equal(left, 1, 'other work ran after the first 200 messages went, before the last one');
+  assert.equal(t.moved.length, 201);
+});
+
 test('encrypted DM files count, and their message goes (the release trigger moves the file)', async () => {
   const t = setup();
   t.file('dm.bin', 30);

@@ -119,6 +119,10 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
         }
         size -= freed;
       }
+      // The database work above is synchronous, and so is a move on local
+      // disk, so hand the event loop back after each batch: a run that goes
+      // through thousands of messages would otherwise stall the whole server.
+      await new Promise(resolve => setImmediate(resolve));
     }
     return { deleted, before, after: Math.max(0, size) };
   } finally {
