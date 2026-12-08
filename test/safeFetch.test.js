@@ -92,6 +92,22 @@ test('Brotli is never asked for, and a Brotli reply is not decoded', async () =>
   } finally { server.close(); }
 });
 
+test('a gzip reply to a request for identity is refused, not inflated', async () => {
+  const server = await serve((req, res) => {
+    res.setHeader('content-encoding', 'gzip');
+    res.end(zlib.gzipSync(Buffer.alloc(1024 * 1024)));
+  });
+  const port = server.address().port;
+  const resolve = async (url) => ({ url: new URL(url), address: '127.0.0.1', family: 4 });
+  try {
+    await assert.rejects(
+      safeGet(`http://a.test:${port}/`, { resolve, maxBytes: 2 * 1024 * 1024, headers: { 'Accept-Encoding': 'identity' } }),
+      /unrequested content-encoding: gzip/);
+    const inflated = await safeGet(`http://a.test:${port}/`, { resolve, maxBytes: 2 * 1024 * 1024 });
+    assert.equal(inflated.body.length, 1024 * 1024);
+  } finally { server.close(); }
+});
+
 test('bodies stop at the byte ceiling, compressed or not', async () => {
   const big = Buffer.alloc(300 * 1024, 'a');
   const server = await serve((req, res) => {

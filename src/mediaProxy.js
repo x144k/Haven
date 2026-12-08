@@ -284,7 +284,10 @@ async function fetchAndCache(url, options = {}) {
   if (inFlight.has(key)) return inFlight.get(key);
 
   const job = withFetchSlot(async () => {
-    const headers = { 'User-Agent': UA, 'Accept': 'image/*,*/*;q=0.8' };
+    // Most of these image formats are compressed already, so they are asked
+    // for unencoded, and safeFetch refuses a gzip reply rather than inflate it
+    // into the cache.
+    const headers = { 'User-Agent': UA, 'Accept': 'image/*,*/*;q=0.8', 'Accept-Encoding': 'identity' };
     try {
       const host = new URL(url).hostname;
       if (_isDiscordMediaHost(host)) headers.Referer = 'https://discord.com/';

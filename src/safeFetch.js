@@ -41,6 +41,13 @@ function decoderFor(encoding) {
   return null;
 }
 
+// Whether a request's Accept-Encoding asked for a reply's (lower-case) encoding.
+function askedFor(acceptEncoding, encoding) {
+  const enc = encoding === 'x-gzip' ? 'gzip' : encoding;
+  return String(acceptEncoding || '').toLowerCase().split(',')
+    .some((part) => part.split(';')[0].trim() === enc);
+}
+
 function requestOnce(destination, headers, deadlineAt, maxBytes, truncate) {
   return new Promise((resolve, reject) => {
     const remaining = deadlineAt - Date.now();
@@ -77,7 +84,15 @@ function requestOnce(destination, headers, deadlineAt, maxBytes, truncate) {
       }
 
       const declared = parseInt(incoming.headers['content-length'] || '0', 10);
-      const encoded = decoderFor(incoming.headers['content-encoding']);
+      const encoding = String(incoming.headers['content-encoding'] || '').trim().toLowerCase();
+      const encoded = decoderFor(encoding);
+      // Inflate only an encoding the request asked for. 20 MB of zeros gzips
+      // to about 20 KB, so a gzip reply to a request for identity would make
+      // the server hold a thousand times what was sent.
+      if (encoded && !askedFor(requestOptions.headers['Accept-Encoding'], encoding)) {
+        encoded.close();
+        return finish(new Error(`unrequested content-encoding: ${encoding}`));
+      }
       if (!truncate && !encoded && Number.isFinite(declared) && declared > maxBytes) {
         return finish(new Error('too large'));
       }
