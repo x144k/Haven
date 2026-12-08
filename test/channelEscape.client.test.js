@@ -2,7 +2,8 @@
 // Escape in a channel jumps to the newest message only when nothing on the
 // handler's list of open UI is showing, it was not typed into an input that
 // takes it and no soundboard hotkey is being recorded. A reply in progress
-// takes it after those checks and before the jump, as in the pop-out DM window.
+// takes it after those checks and before the jump, as in the pop-out DM window,
+// and then the bar offering a jump back to unread messages.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -32,6 +33,12 @@ async function setup(state = {}) {
     replyingTo: state.replying ? { id: 1 } : null,
     _recordingHotkeyFor: state.recording || null,
     _clearReply() { calls.push('reply'); this.replyingTo = null; },
+    _hideUnreadBar() {
+      if (!state.unreadBar) return false;
+      state.unreadBar = false;
+      calls.push('unread bar');
+      return true;
+    },
     _jumpToLatest: () => calls.push('jump'),
     _closeThread: () => calls.push('thread'),
   }, { get: (t, k) => (k in t ? t[k] : () => {}) });
@@ -91,6 +98,21 @@ test('an Escape that is part of IME composition leaves the reply alone', async (
   const { calls, press } = await setup({ replying: true });
   press({ isComposing: true });
   assert.deepEqual(calls, ['jump']);
+});
+
+test('the bar offering a jump back to unread takes Escape after a reply and before the jump', async () => {
+  const state = { replying: true, unreadBar: true };
+  const { calls, press } = await setup(state);
+  press();
+  assert.deepEqual(calls, ['reply']);
+  press();
+  assert.deepEqual(calls, ['reply', 'unread bar']);
+  press();
+  assert.deepEqual(calls, ['reply', 'unread bar', 'jump']);
+  // An Escape that is part of IME composition leaves the bar alone too.
+  const composing = await setup({ unreadBar: true });
+  composing.press({ isComposing: true });
+  assert.deepEqual(composing.calls, ['jump']);
 });
 
 // The docked thread's own Escape rule closed it under all of these, so one

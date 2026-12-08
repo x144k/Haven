@@ -114,6 +114,7 @@ import MessageNsfwMethods from './modules/app-message-nsfw.js?v=4.25.10';
 import MediaPlaybackMethods from './modules/app-media-playback.js?v=4.27.49';
 import PermDraftMethods from './modules/app-perm-draft.js?v=4.26.1';
 import ThreadScrollMethods from './modules/app-thread-scroll.js?v=4.24.26';
+import UnreadBarMethods from './modules/app-unread-bar.js?v=4.32.7800';
 import ChannelCategoryMethods from './modules/app-channel-categories.js?v=4.22.2';
 import ChannelPersonalOrderMethods from './modules/app-channel-personal-order.js?v=4.22.23';
 import BadgeMethods from './modules/app-badges.js?v=4.24.15';
@@ -502,6 +503,7 @@ class HavenApp {
     this._setupForumUnread();
     this._setupThreadUnread();
     this._setupThreadScroll();
+    this._setupUnreadBar();
     this._setupThreadDock();
     this._setupNavHistory();
     this._setupTyping();
@@ -726,6 +728,7 @@ Object.assign(HavenApp.prototype,
   MediaPlaybackMethods,
   PermDraftMethods,
   ThreadScrollMethods,
+  UnreadBarMethods,
   MoveToThreadMethods,
   UnthreadMethods,
   ChannelCategoryMethods,

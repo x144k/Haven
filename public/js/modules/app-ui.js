@@ -348,6 +348,8 @@ _bindAppChrome() {
     // jump, as in the pop-out DM window. An Escape that is part of IME
     // composition belongs to the input method and leaves the reply alone.
     if (this.replyingTo && !e.isComposing) { this._clearReply(); return; }
+    // So is the bar offering a jump back to unread (app-unread-bar.js).
+    if (!e.isComposing && this._hideUnreadBar()) return;
     this._jumpToLatest();
   }, true);
 

@@ -603,11 +603,7 @@ _renderMessages(messages, lastReadMessageId) {
     // Insert "NEW MESSAGES" divider before the first unread message
     if (showDivider && !newMsgDividerInserted && messages[i].id > lastReadMessageId
         && messages[i].user_id !== this.user?.id) {
-      const divider = document.createElement('div');
-      divider.className = 'new-messages-divider';
-      divider.id = 'new-messages-divider';
-      divider.innerHTML = `<span>${t('messages.new_messages')}</span>`;
-      frag.appendChild(divider);
+      frag.appendChild(this._newMessagesDivider());
       newMsgDividerInserted = true;
     }
 
@@ -689,6 +685,15 @@ _renderMessages(messages, lastReadMessageId) {
   if (messages.length > 0) {
     this._markRead(messages[messages.length - 1].id);
   }
+},
+
+// The "NEW MESSAGES" line between read and unread messages.
+_newMessagesDivider() {
+  const divider = document.createElement('div');
+  divider.className = 'new-messages-divider';
+  divider.id = 'new-messages-divider';
+  divider.innerHTML = `<span>${t('messages.new_messages')}</span>`;
+  return divider;
 },
 
 /** Prepend older messages to the top, anchored to a visible on-screen message.

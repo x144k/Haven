@@ -36,6 +36,39 @@
   border-color: var(--accent);
 }
 
+/* ── Jump back to unread bar (app-unread-bar.js) ─────── */
+.unread-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+}
+.unread-bar button {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.unread-bar-jump {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 1rem;
+  text-align: left;
+}
+.unread-bar-jump-label { font-weight: 700; }
+.unread-bar-close {
+  padding: 0 0.75rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+.unread-bar-jump:hover,
+.unread-bar-close:hover { background: rgba(0,0,0,0.15); }
+
 .messages {
   flex: 1;
   overflow-y: auto;

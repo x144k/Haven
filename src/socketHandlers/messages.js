@@ -640,12 +640,30 @@ module.exports = function register(socket, ctx) {
       'SELECT last_read_message_id FROM read_positions WHERE user_id = ? AND channel_id = ?'
     ).get(socket.user.id, channel.id);
     const lastReadMessageId = readPos ? readPos.last_read_message_id : 0;
+    // A full first page with nothing on it at or before the last message read
+    // has no place for that divider. Say how many messages are unread,
+    // counted as for the sidebar badge (channelList.js), which is the first
+    // and when it was sent, for the bar that offers a jump back to it
+    // (app-unread-bar.js). The first unread message, not the last one read:
+    // that one can have been deleted since.
+    let unread = null;
+    if (!before && !after && !around && !channel.is_forum && lastReadMessageId > floor
+        && messages.length >= limit && messages.every(m => m.id > lastReadMessageId)) {
+      unread = db.prepare(`
+        SELECT COUNT(*) AS count, MIN(id) AS first_id, MIN(created_at) AS since FROM (
+          SELECT id, created_at FROM messages
+          WHERE channel_id = ? AND id > ? AND (user_id IS NULL OR user_id != ?) AND thread_id IS NULL AND COALESCE(type, 'user') != 'notice'
+          ORDER BY id LIMIT 1000
+        )
+      `).get(channel.id, lastReadMessageId, socket.user.id);
+    }
 
     socket.emit('message-history', {
       channelCode: code,
       messages: (after || around) ? enriched : enriched.reverse(),
       lastReadMessageId,
       pinnedCount: db.prepare('SELECT COUNT(*) as cnt FROM pinned_messages WHERE channel_id = ? AND message_id > ?').get(channel.id, floor).cnt,
+      ...(unread?.count ? { unreadCount: unread.count, unreadFirstId: unread.first_id, unreadSince: utcStamp(unread.since) } : {}),
       ...(around ? { around: center } : {}),
       ...(threadReply ? { threadReply } : {})
     });

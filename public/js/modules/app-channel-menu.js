@@ -122,6 +122,7 @@ _bindChannelMenu() {
     this.unreadCounts[code] = 0;
     this._updateBadge(code);
     this.socket.emit('mark-read-channel', { code });
+    if (code === this.currentChannel) this._hideUnreadBar();
     // In a forum the unread things are replies in its topics, which have
     // read positions of their own: this used to leave the forum's dot on.
     if (this.channels?.find(c => c.code === code)?.is_forum) {

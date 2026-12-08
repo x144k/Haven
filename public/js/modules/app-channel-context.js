@@ -517,6 +517,7 @@ _initDmContextMenu() {
         const codes = new Set([...Object.keys(this.unreadCounts || {}), ...(this.channels || []).map(c => c.code)]);
         codes.forEach(code => { this.unreadCounts[code] = 0; });
         (this.channels || []).forEach(c => { c.unreadCount = 0; });
+        this._hideUnreadBar();
         // Forums keep their unread topics apart from channel messages, so
         // each one with a dot is marked read as well.
         Object.keys(this.forumUnread || {}).forEach(code => {
@@ -538,6 +539,7 @@ _initDmContextMenu() {
     this.unreadCounts[code] = 0;
     this._updateBadge(code);
     this.socket.emit('mark-read-channel', { code });
+    if (code === this.currentChannel) this._hideUnreadBar();
   });
 
   // Mute DM

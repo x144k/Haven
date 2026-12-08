@@ -290,8 +290,13 @@ _listenChannelsAndMessages() {
       this._historyBefore = null;
       this._historyAfter = null;
       // _jumpTargetId is already set by _jumpToMessage; _renderMessages reads it
+      // A jump back to unread lands on the first unread message, draws the
+      // NEW MESSAGES line before it and opens no thread (app-unread-bar.js).
+      const unreadJump = this._answersUnreadJump(asked) && ours;
+      const landing = unreadJump ? this._unreadJumpLanding(asked, data.messages) : null;
       this._renderMessages(data.messages);
-      if (ours) this._afterJumpHistory(data);
+      if (unreadJump) this._drawUnreadLine(landing);
+      else if (ours) this._afterJumpHistory(data);
     } else {
       // Initial load: replace everything
       this._noMoreFuture = true;
@@ -303,6 +308,9 @@ _listenChannelsAndMessages() {
         this._noMoreHistory = true;
       }
       this._renderMessages(data.messages, data.lastReadMessageId);
+      // With more unread than the page holds, offer a jump back to the first
+      // unread message (app-unread-bar.js).
+      this._offerUnreadJump(data);
       // A link opened into this channel jumps once its history is drawn.
       this._runPendingLinkJump(data.channelCode);
     }
