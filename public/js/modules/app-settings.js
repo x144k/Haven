@@ -1005,8 +1005,9 @@ _setupE2EPassphraseSection() {
 // The E2E key backup is locked with wrapKey from now on, so this tab and a
 // reload of it use that key: an auto-login reads haven_sync_key, and a tab
 // unlocked from the password prompt keeps the key in session storage, which
-// a reload reads first. _initE2E removes that copy after reading it, so a tab
-// without one is not given one.
+// a reload reads first. _initE2E removes that copy after reading it (or,
+// when the server could not be asked, _e2eCheckOnReconnect removes it once
+// the server answers), so a tab without one is not given one.
 _useE2EWrappingKey(wrapKey) {
   this._e2eWrappingKey = wrapKey;
   try { localStorage.setItem('haven_sync_key', wrapKey); } catch { /* private mode */ }

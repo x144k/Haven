@@ -15,13 +15,30 @@ const load = async (file) => (await import(pathToFileURL(path.join(modules, file
 
 // typed: what the sign-in page took, or null for an auto-login. saved: the
 // haven_sync_key an earlier sign-in, unlock or reset left. meanwhile: what
-// another tab does while a key is being checked.
-async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reachable = true, meanwhile = () => {} }) {
+// another tab does while a key is being checked. net.reachable can be
+// changed before reconnect(), which stamps the connect as app-socket.js does
+// and then fires 'connect'. during: 'check' or 'init' reconnects to a
+// reachable server while that call is still waiting.
+async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reachable = true, meanwhile = () => {}, during = null }) {
   const session = new Map(typed ? [['haven_e2e_wrap', `wrap:${typed}`]] : []);
   const local = new Map(saved ? [['haven_sync_key', saved]] : []);
   const log = [];
   const toasts = [];
   const synced = [];
+  const net = { reachable };
+  const onConnect = [];
+  const socket = { connected: true, once: (event, fn) => { if (event === 'connect') onConnect.push(fn); } };
+  let app;
+  const reconnect = () => {
+    app._lastConnectTime += 1;
+    return Promise.all(onConnect.splice(0).map((fn) => fn()));
+  };
+  const reconnectDuring = (step) => {
+    if (during !== step) return;
+    during = null;
+    net.reachable = true;
+    reconnect();
+  };
   global.t = (key) => key;
   global.sessionStorage = { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, v), removeItem: (k) => session.delete(k) };
   global.localStorage = { getItem: (k) => local.get(k) ?? null, setItem: (k, v) => local.set(k, v), removeItem: (k) => local.delete(k) };
@@ -29,16 +46,17 @@ async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reac
     async checkWrappingKey(socket, wrappingKey) {
       log.push('check');
       meanwhile(local);
-      if (!reachable) return 'network';
+      if (!net.reachable) { reconnectDuring('check'); return 'network'; }
       return wrappingKey === 'wrap:correct horse' ? 'ok' : 'bad-password';
     }
     // Keys are already on this device, so any key "works", as in the real init().
-    async init(socket, wrappingKey) { log.push(`init ${wrappingKey}`); return true; }
+    async init(socket, wrappingKey) { log.push(`init ${wrappingKey}`); reconnectDuring('init'); return true; }
   };
-  const app = new Proxy({
+  app = new Proxy({
     ...(await load('app-platform.js')),
     user,
-    socket: {},
+    socket,
+    _lastConnectTime: 1,
     _e2eWrappingKey: null,
     _e2eSetupListeners: async () => {},
     _updateE2EIndicator: () => {},
@@ -49,7 +67,8 @@ async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reac
     _serverSyncVisibility: true,
   }, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('_') ? () => {} : undefined)) });
   await app._initE2E();
-  return { app, session, local, log, toasts, synced };
+  await new Promise((resolve) => setImmediate(resolve));
+  return { app, session, local, log, toasts, synced, net, onConnect, reconnect };
 }
 
 test.afterEach(() => { for (const name of ['t', 'sessionStorage', 'localStorage', 'HavenE2E']) delete global[name]; });
@@ -101,10 +120,85 @@ test('a login password, which the server checked, is not checked again', async (
   assert.deepEqual(log, ['init wrap:login password']);
 });
 
-test('a passphrase that cannot be checked for want of the server is kept, as before', async () => {
-  const { local, log } = await signIn({ typed: 'correct hoarse', reachable: false });
+test('a passphrase that cannot be checked for want of the server is used here but not saved for auto-logins', async () => {
+  const { app, session, local, log, toasts } = await signIn({ typed: 'correct hoarse', reachable: false });
   assert.deepEqual(log, ['check', 'init wrap:correct hoarse']);
-  assert.equal(local.get('haven_sync_key'), 'wrap:correct hoarse');
+  assert.equal(app._e2eWrappingKey, 'wrap:correct hoarse');
+  assert.equal(local.has('haven_sync_key'), false);
+  // Kept for a reload of this tab, which checks it again.
+  assert.equal(session.get('haven_e2e_wrap'), 'wrap:correct hoarse');
+  assert.deepEqual(toasts, []);
+});
+
+test('an unchecked passphrase that the backup refuses at the reconnect is dropped', async () => {
+  const { app, session, local, log, toasts, net, reconnect } = await signIn({ typed: 'correct hoarse', saved: 'wrap:correct hoarse', reachable: false });
+  net.reachable = true;
+  await reconnect();
+  assert.deepEqual(log, ['check', 'init wrap:correct hoarse', 'check']);
+  assert.equal(local.has('haven_sync_key'), false);
+  assert.equal(session.has('haven_e2e_wrap'), false);
+  assert.equal(app._e2eWrappingKey, null);
+  assert.deepEqual(toasts, [['platform.e2e.earlier_passphrase_wrong', 'error']]);
+});
+
+test('after a refusal at the reconnect, a different key saved for auto-logins is used, as an auto-login would use it', async () => {
+  const { app, local, net, reconnect } = await signIn({ typed: 'correct hoarse', saved: 'wrap:correct horse', reachable: false });
+  net.reachable = true;
+  await reconnect();
+  assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
+  assert.equal(app._e2eWrappingKey, 'wrap:correct horse');
+});
+
+test('an unchecked passphrase that opens the backup at the reconnect is saved for auto-logins', async () => {
+  const { app, session, local, toasts, net, reconnect } = await signIn({ typed: 'correct horse', reachable: false });
+  net.reachable = true;
+  await reconnect();
+  assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
+  assert.equal(session.has('haven_e2e_wrap'), false);
+  assert.equal(app._e2eWrappingKey, 'wrap:correct horse');
+  assert.deepEqual(toasts, []);
+});
+
+test('a reconnect while init() still waits on the server is not waited for again', async () => {
+  const { local, log, onConnect } = await signIn({ typed: 'correct horse', reachable: false, during: 'init' });
+  assert.deepEqual(log, ['check', 'init wrap:correct horse', 'check']);
+  assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
+  assert.equal(onConnect.length, 0);
+});
+
+test('a reconnect during the check itself is not waited for again', async () => {
+  const { app, local, log, toasts, onConnect } = await signIn({ typed: 'correct hoarse', saved: 'wrap:correct hoarse', reachable: false, during: 'check' });
+  assert.deepEqual(log, ['check', 'init wrap:correct hoarse', 'check']);
+  assert.equal(local.has('haven_sync_key'), false);
+  assert.equal(app._e2eWrappingKey, null);
+  assert.deepEqual(toasts, [['platform.e2e.earlier_passphrase_wrong', 'error']]);
+  assert.equal(onConnect.length, 0);
+});
+
+test('each reconnect asks again until the server answers', async () => {
+  const { local, log, net, reconnect } = await signIn({ typed: 'correct horse', reachable: false });
+  await reconnect();
+  assert.equal(local.has('haven_sync_key'), false);
+  net.reachable = true;
+  await reconnect();
+  assert.deepEqual(log, ['check', 'init wrap:correct horse', 'check', 'check']);
+  assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
+  await reconnect();
+  assert.equal(log.length, 4);
+});
+
+test('a key set meanwhile by an unlock, a reset or a password change is left alone at the reconnect', async () => {
+  const { app, session, local, toasts, net, reconnect } = await signIn({ typed: 'correct horse', reachable: false });
+  // What _useE2EWrappingKey does after a reset under a new passphrase.
+  app._e2eWrappingKey = 'wrap:new passphrase';
+  local.set('haven_sync_key', 'wrap:new passphrase');
+  session.set('haven_e2e_wrap', 'wrap:new passphrase');
+  net.reachable = true;
+  await reconnect();
+  assert.equal(local.get('haven_sync_key'), 'wrap:new passphrase');
+  assert.equal(session.get('haven_e2e_wrap'), 'wrap:new passphrase');
+  assert.equal(app._e2eWrappingKey, 'wrap:new passphrase');
+  assert.deepEqual(toasts, []);
 });
 
 test('an auto-login does not use a saved key that no longer opens the backup, and removes it', async () => {

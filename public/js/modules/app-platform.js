@@ -984,21 +984,27 @@ async _initE2E() {
     // included. One that does not open the backup is dropped, with the copy
     // saved for auto-logins when that is the same key, and this loads as an
     // auto-login would.
-    if (wrappingKey && this._e2eUsesPassphrase()
-        && await this.e2e.checkWrappingKey(this.socket, wrappingKey) === 'bad-password') {
+    const connectedAt = this._lastConnectTime;
+    const check = wrappingKey && this._e2eUsesPassphrase()
+      ? await this.e2e.checkWrappingKey(this.socket, wrappingKey) : null;
+    if (check === 'bad-password') {
       sessionStorage.removeItem('haven_e2e_wrap');
-      try { if (localStorage.getItem('haven_sync_key') === wrappingKey) localStorage.removeItem('haven_sync_key'); } catch { /* storage blocked */ }
+      this._e2eDropWrappingKey(wrappingKey);
       wrappingKey = null;
-      this._showToast(t('platform.e2e.earlier_passphrase_wrong'), 'error', null, 8000);
     }
     const ok = await this.e2e.init(this.socket, wrappingKey);
     // Keep wrapping key in memory for cross-device sync (conflict resolution).
     // Clear from sessionStorage but retain privately for backup restoration.
     // Also persist to localStorage so server list sync works across page reloads.
+    // A key the server could not be asked about waits for its answer before
+    // either (_e2eCheckOnReconnect).
     if (wrappingKey) {
       this._e2eWrappingKey = wrappingKey;
-      sessionStorage.removeItem('haven_e2e_wrap');
-      try { localStorage.setItem('haven_sync_key', wrappingKey); } catch { /* private mode */ }
+      if (check === 'network') this._e2eCheckOnReconnect(wrappingKey, connectedAt);
+      else {
+        sessionStorage.removeItem('haven_e2e_wrap');
+        try { localStorage.setItem('haven_sync_key', wrappingKey); } catch { /* private mode */ }
+      }
     } else {
       // On auto-login (no password), recover the sync key from localStorage.
       // It is checked as above, for a login password account too: setting,
@@ -1076,6 +1082,42 @@ async _initE2E() {
   } catch (err) {
     console.warn('[ServerSync] Post-login sync failed:', err.message);
   }
+},
+
+/** Removes the copy saved for auto-logins of a sign-in passphrase that does
+ *  not open the key backup, when it holds the same key, and says it was not
+ *  kept. */
+_e2eDropWrappingKey(wrappingKey) {
+  try { if (localStorage.getItem('haven_sync_key') === wrappingKey) localStorage.removeItem('haven_sync_key'); } catch { /* storage blocked */ }
+  this._showToast(t('platform.e2e.earlier_passphrase_wrong'), 'error', null, 8000);
+},
+
+/** A sign-in passphrase the server could not be asked about is used by this
+ *  tab, so a network blip does not cost a right one, but a mistyped one must
+ *  not reach haven_sync_key, which every auto-login reloads. Its session copy
+ *  stays, so a reload checks it again. The next connect after connectedAt
+ *  asks again, and so on until the server answers: then it is saved, or
+ *  dropped as _initE2E drops one, and this tab goes on with the key an
+ *  auto-login would use. A connect during the check or init() has already
+ *  happened (app-socket.js stamps each one), so it is not waited for. */
+_e2eCheckOnReconnect(wrappingKey, connectedAt) {
+  const recheck = async () => {
+    const since = this._lastConnectTime;
+    const result = await (this.e2e || new HavenE2E()).checkWrappingKey(this.socket, wrappingKey);
+    // An unlock, a reset or a password change has set another key meanwhile.
+    if (this._e2eWrappingKey !== wrappingKey) return;
+    if (result === 'network') { this._e2eCheckOnReconnect(wrappingKey, since); return; }
+    sessionStorage.removeItem('haven_e2e_wrap');
+    if (result !== 'bad-password') {
+      try { localStorage.setItem('haven_sync_key', wrappingKey); } catch { /* private mode */ }
+      return;
+    }
+    this._e2eDropWrappingKey(wrappingKey);
+    this._e2eWrappingKey = null;
+    try { this._e2eWrappingKey = localStorage.getItem('haven_sync_key'); } catch { /* storage blocked */ }
+  };
+  if (this._lastConnectTime !== connectedAt && this.socket.connected) recheck();
+  else this.socket.once('connect', recheck);
 },
 
 /** Publish our key and wire up partner-key listeners (idempotent). */
