@@ -23,7 +23,7 @@
 
 const botComponents = require('../botComponents');
 
-module.exports = function registerWebhookEdit({ app, express, webhookLimiter, getWebhookByToken, getIo, sanitizeText, getMessageLog }) {
+module.exports = function registerWebhookEdit({ app, express, webhookLimiter, getWebhookByToken, getIo, sanitizeText, botPingSafe, getMessageLog }) {
   app.patch('/api/webhooks/:token/messages/:messageId', webhookLimiter, express.json({ limit: '64kb' }), (req, res) => {
     const { getDb } = require('../database');
     const db = getDb();
@@ -39,8 +39,11 @@ module.exports = function registerWebhookEdit({ app, express, webhookLimiter, ge
     const changesParts = parts.embeds !== null || parts.components !== null;
     const hasContent = !!req.body && 'content' in req.body;
     const raw = hasContent && typeof req.body.content === 'string' ? req.body.content.trim() : '';
-    const content = sanitizeText(raw);
+    let content = sanitizeText(raw);
     if (content.length > 4000 || (!content && !changesParts)) return res.status(400).json({ error: 'Content required (max 4000 chars)' });
+    // Pings need the maker's mention_everyone here too, or a bot could post
+    // something harmless and edit them in.
+    content = botPingSafe(webhook, content);
 
     const kept = mid < 0 ? botComponents.getEphemeral(mid) : null;
     if (mid < 0 && kept?.webhookId !== webhook.id) return res.status(404).json({ error: 'Ephemeral message not found or expired' });

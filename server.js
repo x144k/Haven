@@ -138,6 +138,7 @@ webpush.setVapidDetails(vapidEmail, process.env.VAPID_PUBLIC_KEY, process.env.VA
 const { initDatabaseAsync } = require('./src/database');
 const { router: authRoutes, authLimiter, verifyToken } = require('./src/auth');
 const { setupSocketHandlers, sanitizeText, sanitizeSoundName, sanitizeBorderTransform, toReplyContext } = require('./src/socketHandlers');
+const { stripRoleMentions } = require('./src/socketHandlers/helpers');
 const { initFerry, stopFerry } = require('./src/ferry');
 const { threadExtras: forumBlogThreadExtras } = require('./src/forumBlog');
 const { canAccessVoiceChannel, getAccessibleVoiceChannels } = require('./src/botVoice');
@@ -1736,6 +1737,16 @@ function webhookBody(req, res, next) {
   return webhookJson(req, res, next);
 }
 
+// @everyone, @here and @Role pings in a bot's text need the bot's maker to
+// hold mention_everyone, as they would for their own message; without it a
+// zero-width space after the @ keeps the text and stops the ping. Posts and
+// edits (src/routes/webhookEdit.js) both go through it.
+function botPingSafe(webhook, text) {
+  if (!text || !text.includes('@') || botModAuth(webhook, 'mention_everyone', webhook.channel_id)) return text;
+  const db = require('./src/database').getDb();
+  return stripRoleMentions(text.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1'), db.prepare('SELECT name FROM roles').all().map(r => r.name));
+}
+
 app.post('/api/webhooks/:token', webhookLimiter, webhookBody, async (req, res) => {
   const { getDb } = require('./src/database');
   const db = getDb();
@@ -1763,6 +1774,8 @@ app.post('/api/webhooks/:token', webhookLimiter, webhookBody, async (req, res) =
   if ((!content && !files.length && !hasParts) || content.length > 4000) {
     return res.status(400).json({ error: files.length || hasParts ? 'Content max 4000 chars' : 'Content required (max 4000 chars)' });
   }
+  const pingSafe = text => botPingSafe(webhook, text);
+  content = pingSafe(content);
 
   // Optional overrides per-message
   const username = (typeof req.body.username === 'string' && cleanWebhookName(sanitizeText(req.body.username))) || webhook.name;
@@ -1886,7 +1899,8 @@ app.post('/api/webhooks/:token', webhookLimiter, webhookBody, async (req, res) =
       return res.status(500).json({ error: 'Failed to store the upload' });
     }
     if (stored.error) return res.status(400).json({ error: stored.error });
-    content = [content, ...stored.lines].filter(Boolean).join('\n');
+    // A file's name is part of the text, so it could ping as well.
+    content = [content, ...stored.lines.map(pingSafe)].filter(Boolean).join('\n');
     message.content = content;
   }
 
@@ -1931,7 +1945,9 @@ app.post('/api/webhooks/:token', webhookLimiter, webhookBody, async (req, res) =
     // Bot posts never pushed, and a browser with push on leaves its pop-ups
     // to the push, so those people heard nothing at all.
     if (socketRuntime?.sendPushNotifications) {
-      socketRuntime.sendPushNotifications(webhook.channel_id, webhook.channel_code, webhook.channel_name, 0, username, content || botComponents.summary(parts.embeds),
+      // With no text the push shows a line from the first embed, and the
+      // push looks for pings in that line too.
+      socketRuntime.sendPushNotifications(webhook.channel_id, webhook.channel_code, webhook.channel_name, 0, username, content || pingSafe(botComponents.summary(parts.embeds)),
         { silent, replyToUserId: replyContext?.user_id || undefined });
     }
   }
@@ -2277,7 +2293,7 @@ app.delete('/api/webhooks/:token/messages/:messageId', webhookLimiter, async (re
 });
 
 // ── Bot: Edit one of its own messages ─────────────────────
-require('./src/routes/webhookEdit')({ app, express, webhookLimiter, getWebhookByToken, getIo: () => io, sanitizeText, getMessageLog: () => socketRuntime?.messageLog });
+require('./src/routes/webhookEdit')({ app, express, webhookLimiter, getWebhookByToken, getIo: () => io, sanitizeText, botPingSafe, getMessageLog: () => socketRuntime?.messageLog });
 
 // ── Bot: Delete recent messages and their replies ─────────
 // Protected messages, and thread heads holding one, are left out.

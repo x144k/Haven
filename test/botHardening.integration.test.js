@@ -1,17 +1,19 @@
 'use strict';
 
 // Bot and webhook hardening end to end: banned creators, creator permissions
-// for moderation bots, own-message deletes, avatar URLs, high scores, invite
-// links and the Discord emote cache.
+// for moderation bots and pings, own-message deletes, avatar URLs, high
+// scores, invite links and the Discord emote cache.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
 const Database = require('better-sqlite3');
+const { io } = require('socket.io-client');
 
 async function availablePort() {
   return new Promise((resolve, reject) => {
@@ -42,13 +44,28 @@ test('bot and webhook hardening', async t => {
   const dataDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'haven-bot-hardening-'));
   const tokens = { a: 'a'.repeat(64), b: 'b'.repeat(64), memberMod: 'c'.repeat(64), banned: 'd'.repeat(64), adminMod: 'e'.repeat(64) };
   const port = await availablePort();
+  // A stand-in push relay, to see which phones a bot's post reaches.
+  const relayed = [];
+  const relay = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try { relayed.push(JSON.parse(body)); } catch { relayed.push({}); }
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ success: 1, failure: 0, failedTokens: [] }));
+    });
+  });
+  await new Promise(resolve => relay.listen(0, '127.0.0.1', resolve));
+  t.after(() => { relay.close(); relay.closeAllConnections(); });
   const env = {
     ...process.env,
     HAVEN_DATA_DIR: dataDir,
     FORCE_HTTP: 'true',
     HOST: '127.0.0.1',
     JWT_SECRET: 'b'.repeat(64),
-    PORT: String(port)
+    PORT: String(port),
+    FCM_RELAY_URL: `http://127.0.0.1:${relay.address().port}/push`,
+    FCM_PUSH_KEY: 'bot-hardening-test'
   };
 
   const seed = spawnSync(process.execPath, ['-e', `
@@ -62,9 +79,12 @@ test('bot and webhook hardening', async t => {
     const member = addUser('member', false);
     const target = addUser('target', false);
     const outcast = addUser('outcast', false);
+    const watcher = addUser('watcher', false);
     db.prepare('INSERT INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)').run(outcast, owner, 'test');
     const channel = Number(db.prepare("INSERT INTO channels (name, code, created_by, is_dm) VALUES ('Bots', 'abcd1234', ?, 0)").run(owner).lastInsertRowid);
-    for (const id of [owner, member, target, outcast]) db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(channel, id);
+    for (const id of [owner, member, target, outcast, watcher]) db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(channel, id);
+    // The watcher's phone is set to notify for mentions only.
+    db.prepare("INSERT INTO fcm_tokens (user_id, token, scope) VALUES (?, 'watcher-phone', 'mentions')").run(watcher);
     const addBot = (name, token, by, mod) => Number(db.prepare('INSERT INTO webhooks (channel_id, name, token, created_by, can_moderate) VALUES (?, ?, ?, ?, ?)').run(channel, name, token, by, mod).lastInsertRowid);
     addBot('Bot A', '${tokens.a}', owner, 0);
     addBot('Bot B', '${tokens.b}', owner, 0);
@@ -72,6 +92,7 @@ test('bot and webhook hardening', async t => {
     addBot('Outcast Bot', '${tokens.banned}', outcast, 0);
     addBot('Admin Mod', '${tokens.adminMod}', owner, 1);
     fs.writeFileSync(path.join(process.env.HAVEN_DATA_DIR, 'fixture.json'), JSON.stringify({
+      member,
       target,
       memberToken: jwt.sign({ id: member, username: 'member', pwv: 1 }, process.env.JWT_SECRET),
     }));
@@ -150,6 +171,56 @@ test('bot and webhook hardening', async t => {
   assert.equal((await del(tokens.memberMod, bId)).status, 403);
   assert.equal((await fetch(`${base}/api/webhooks/${tokens.memberMod}/messages?limit=1`, { method: 'DELETE' })).status, 403);
   assert.ok(db.prepare('SELECT 1 FROM messages WHERE id = ?').get(bId));
+
+  // @everyone, @here and @Role pings need the creator to hold mention_everyone:
+  // in the text, in a file's name, and in the embed line a text-less post
+  // pushes. The watcher's phone, set to mentions only, is pushed for pings.
+  const pushedSince = async (from, ms) => {
+    for (let waited = 0; waited < ms; waited += 100) {
+      if (relayed.slice(from).some(p => p.tokens?.includes('watcher-phone'))) return true;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return false;
+  };
+  const pings = '@everyone @here @Mod look';
+  const embedPing = { embeds: [{ title: '@everyone look' }] };
+  let from = relayed.length;
+  const unpinged = await post(tokens.memberMod, { content: pings });
+  assert.equal(unpinged.status, 200);
+  assert.equal(db.prepare('SELECT content FROM messages WHERE id = ?').get((await unpinged.json()).message_id).content, '@\u200Beveryone @\u200Bhere @\u200BMod look');
+  const form = new FormData();
+  form.append('file', new Blob(['hi'], { type: 'text/plain' }), '@everyone.txt');
+  const filed = await fetch(`${base}/api/webhooks/${tokens.memberMod}`, { method: 'POST', body: form });
+  assert.equal(filed.status, 200);
+  assert.match(db.prepare('SELECT content FROM messages WHERE id = ?').get((await filed.json()).message_id).content, /^\[file:@\u200Beveryone\.txt\]/);
+  assert.equal((await post(tokens.memberMod, embedPing)).status, 200);
+  assert.equal(await pushedSince(from, 1500), false, 'the member\'s bot pinged the phone');
+  from = relayed.length;
+  const pinged = await post(tokens.a, { content: pings });
+  assert.equal(db.prepare('SELECT content FROM messages WHERE id = ?').get((await pinged.json()).message_id).content, pings);
+  assert.equal(await pushedSince(from, 3000), true, 'the admin\'s bot pings the phone');
+  from = relayed.length;
+  assert.equal((await post(tokens.a, embedPing)).status, 200);
+  assert.equal(await pushedSince(from, 3000), true, 'and pings it from an embed');
+  // Edits too, stored or ephemeral: no posting "hello" and editing the
+  // pings in afterwards.
+  const unpingedText = '@\u200Beveryone @\u200Bhere @\u200BMod look';
+  const helloId = (await (await post(tokens.memberMod, { content: 'hello' })).json()).message_id;
+  assert.equal((await patch(tokens.memberMod, helloId, { content: pings })).status, 200);
+  assert.equal(db.prepare('SELECT content FROM messages WHERE id = ?').get(helloId).content, unpingedText);
+  const recipient = io(base, { auth: { token: fixture.memberToken }, transports: ['websocket'], forceNew: true });
+  t.after(() => recipient.close());
+  await new Promise((resolve, reject) => { recipient.once('connect', resolve); recipient.once('connect_error', reject); });
+  const ephemeral = await post(tokens.memberMod, { content: 'hello', ephemeral: true, recipient_id: fixture.member });
+  const ephemeralId = (await ephemeral.json()).message_id;
+  const retold = new Promise(resolve => {
+    setTimeout(() => resolve(null), 3000);
+    recipient.on('message-edited', d => { if (d.messageId === ephemeralId) resolve(d.content); });
+  });
+  assert.equal((await patch(tokens.memberMod, ephemeralId, { content: pings })).status, 200);
+  assert.equal(await retold, unpingedText);
+  assert.equal((await patch(tokens.b, bId, { content: pings })).status, 200);
+  assert.equal(db.prepare('SELECT content FROM messages WHERE id = ?').get(bId).content, pings, 'the admin\'s bot edits them in');
 
   // High scores: safe integers under the ceiling only.
   const score = value => fetch(`${base}/api/high-scores`, {
