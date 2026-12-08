@@ -1063,6 +1063,7 @@ async _toggleWebcam() {
     this._handleWebcamStream(this.user.id, null);
     this._showToast(t('voice.camera_stopped'), 'info');
   } else {
+    const session = this.voice._voiceSessionGeneration;
     const ok = await this.voice.startWebcam();
     if (ok) {
       btn.textContent = '🛑';
@@ -1071,7 +1072,8 @@ async _toggleWebcam() {
       this._handleWebcamStream(this.user.id, this.voice.webcamStream);
       if (this.voice.webcamFellBack) this._showToast(t('voice.camera_fallback'), 'info');
       else this._showToast(t('voice.camera_started'), 'success');
-    } else {
+    } else if (this.voice.inVoice && this.voice._voiceSessionGeneration === session) {
+      // Not when that call was left while the camera was opening.
       this._showToast(t('voice.camera_error'), 'error');
     }
   }

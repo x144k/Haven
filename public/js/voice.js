@@ -2574,13 +2574,15 @@ class VoiceManager {
 
   async startWebcam() {
     if (!this.inVoice || this.isWebcamActive) return false;
+    const voiceGeneration = this._voiceSessionGeneration || 0;
     this.webcamFellBack = false;
     try {
       const savedCamId = localStorage.getItem('haven_cam_device') || '';
       const videoConstraints = this._webcamConstraints(savedCamId);
 
+      let stream;
       try {
-        this.webcamStream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           video: videoConstraints,
           audio: false  // mic already captured separately
         });
@@ -2589,12 +2591,20 @@ class VoiceManager {
         // does for the microphone. The choice is kept for when it is back.
         if (!savedCamId || !['OverconstrainedError', 'NotFoundError'].includes(err?.name)) throw err;
         console.warn('[Voice] Saved camera not found, using the default one:', err.message);
-        this.webcamStream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           video: this._webcamConstraints(''),
           audio: false
         });
         this.webcamFellBack = true;
       }
+
+      // Left voice while the camera was opening: leaving found no camera to
+      // stop, so let go of it here, as a join does with the mic (#5850).
+      if (!this.inVoice || (this._voiceSessionGeneration || 0) !== voiceGeneration) {
+        stream.getTracks().forEach(t => t.stop());
+        return false;
+      }
+      this.webcamStream = stream;
 
       this.isWebcamActive = true;
 
