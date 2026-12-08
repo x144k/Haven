@@ -556,45 +556,25 @@ _listenSession() {
   });
   document.addEventListener('visibilitychange', () => {
     this.socket?.emit('visibility-change', { visible: !document.hidden });
-    // Track when we went hidden so we can detect long sleeps on resume
-    // (PC suspend/lock for hours leaves a "zombie" socket that the client
-    // thinks is connected but the server has long since dropped via ping
-    // timeout. The result is empty member lists and no chat history on
-    // wake until you switch channels twice). (#post-sleep-channel-desync)
     if (document.hidden) {
-      this._hiddenAt = Date.now();
       // (#5463) Mark the current wake-detector window as tainted (see the
       // background-throttling note on _wakeCheckInterval below.
       this._tabHiddenSinceWakeCheck = true;
       return;
     }
-    const hiddenForMs = this._hiddenAt ? (Date.now() - this._hiddenAt) : 0;
-    this._hiddenAt = null;
-    // Mobile fix: when returning to foreground, ensure socket is connected and refresh data
+    // Mobile fix: when returning to foreground, ensure socket is connected
     if (!document.hidden) {
-      // After a long hidden period (>30 s) the socket is almost certainly
-      // a zombie even if .connected reports true. Chromium throttles
-      // background tabs and macOS/Windows suspend network I/O during
-      // sleep. Force a clean reconnect cycle so the 'connect' handler
-      // does the full resync (enter-channel, get-messages, members,
-      // voice users, voice-rejoin) rather than relying on the partial
-      // refresh below.
-      //
-      // (#5444) Never do that while a live voice session is running,
-      // though. Cycling the socket makes the server grace-evict the voice
-      // slot and re-add it a moment later, which is heard by everyone in
-      // the call as a leave sound followed by a join sound, for nothing
-      // more than the user tabbing away for half a minute and coming
-      // back. In that case fall through to the in-place refresh below.
       const voiceLive = !!(this.voice && this.voice.inVoice &&
         ((this.voice.liveVoicePeerCount?.() || 0) > 0 || this.voice.localStream));
-      if (hiddenForMs > 30000 && this.socket && !voiceLive) {
-        try { this.socket.disconnect(); } catch (err) { console.warn('[Socket] disconnect before reconnect failed', err); }
-        try { this.socket.connect(); } catch (err) { console.warn('[Socket] reconnect failed', err); }
-        return;
-      }
       if (this.socket && !this.socket.connected) {
         this.socket.connect();
+      } else if (this.socket) {
+        // Events kept arriving while the tab was hidden, so the channel is
+        // not fetched again. A socket the server dropped during a long
+        // sleep can still say it is connected (#post-sleep-channel-desync):
+        // the emit above makes socket.io close one whose heartbeat ran out,
+        // and the probe resyncs one that does not answer.
+        this._probeSocket('visible');
       }
       // Delayed fallback: on some mobile browsers the WebSocket dies moments
       // after the tab resumes rather than before, so the immediate check above
@@ -614,48 +594,27 @@ _listenSession() {
         });
       }
 
-      // Skip heavy refresh if we just handled a 'connect' event (avoids doubled emits)
+      // Skip the list refresh and voice rejoin below if we just handled a
+      // 'connect' event, which does both itself (avoids doubled emits)
       const sinceLast = Date.now() - (this._lastConnectTime || 0);
       if (sinceLast < 3000) return;
-      // Re-fetch current channel messages + member list to catch anything missed
-      // Only do a full reset if coupled to bottom; if the user was browsing
-      // history before the tab switch, preserve their position by skipping the
-      // reset so _renderMessages doesn't yank them to the latest messages.
+      // The 30 s member list and voice roster refresh skips hidden tabs
+      // (_startPingMonitor), so ask for both once now. When someone comes,
+      // goes or changes status, the server rebuilds only the lists of the
+      // channel they are viewing and of their DMs, so this one can be stale.
       if (this.currentChannel && this.socket?.connected) {
-        // (#post-sleep-channel-desync) Re-emit enter-channel so the server
-        // re-adds this socket to its channelUsers map for this code. Without
-        // this, subsequent online-users broadcasts compute the roster from
-        // a stale map and the user sees an empty member list, exactly the
-        // symptom reported after a multi-hour PC sleep.
-        this.socket.emit('enter-channel', { code: this.currentChannel });
-        if (this._coupledToBottom) {
-          this._oldestMsgId = null;
-          this._noMoreHistory = false;
-          this._loadingHistory = false;
-          this._historyBefore = null;
-          this._newestMsgId = null;
-          this._noMoreFuture = true;
-          this._loadingFuture = false;
-          this._historyAfter = null;
-          this.socket.emit('get-messages', { code: this.currentChannel });
-        }
-        this.socket.emit('get-channel-members', { code: this.currentChannel });
-        // Pull a fresh online-users + voice roster so the right-side panels
-        // aren't stuck on whatever stale snapshot was rendered before sleep.
         this.socket.emit('request-online-users', { code: this.currentChannel });
         this.socket.emit('request-voice-users', {
           code: this.currentChannel,
           iAmInVoice: !!(this.voice && this.voice.inVoice && this.voice.currentChannel === this.currentChannel)
         });
       }
-      // (#5444) We deliberately kept the socket alive above if voice was
-      // live, so rebind the voice slot here instead. This is a no-op on
-      // the server when we're already bound on this socket.
+      // (#5444) The socket is not cycled here (that would grace-evict a
+      // live voice slot), so rebind the voice slot in place instead. This is
+      // a no-op on the server when we're already bound on this socket.
       if (voiceLive && this.voice?.currentChannel && this.socket?.connected) {
         this.socket.emit('voice-rejoin', { code: this.voice.currentChannel, ...this.voice.getRelayClientInfo() });
       }
-      // Re-fetch channels in case list changed while backgrounded
-      this.socket?.emit('get-channels');
       
       // Mobile voice fix: check if we should be in voice but got disconnected
       try {
@@ -713,10 +672,10 @@ _listenSession() {
   //
   // So: only trust drift while the tab is actually visible. A hidden tab
   // has its own recovery path already (the visibilitychange handler above
-  // forces a full resync when it comes back after >30 s hidden), and a
-  // socket that genuinely died while hidden is handled by socket.io's own
-  // reconnection. The PC-lock case this detector exists for is unaffected,
-  // because Win+L does NOT mark the page hidden.
+  // probes the socket when it comes back), and a socket that genuinely
+  // died while hidden is handled by socket.io's own reconnection. The
+  // PC-lock case this detector exists for is unaffected, because Win+L
+  // does NOT mark the page hidden.
   this._lastWakeCheck = Date.now();
   this._tabHiddenSinceWakeCheck = document.hidden;
   if (this._wakeCheckInterval) clearInterval(this._wakeCheckInterval);
@@ -766,33 +725,7 @@ _listenSession() {
       this._forceFullResync('focus-disconnected');
       return;
     }
-    // In an active voice session, never hard-disconnect on one missed pong.
-    // Stream decode + layout on maximize routinely blocks the renderer long
-    // enough for a 4s timer to fire even though the socket is healthy.
-    const voiceLive = !!(this.voice && (this.voice.inVoice || this.voice.liveVoicePeerCount?.() > 0));
-    const probeStart = Date.now();
-    let acked = false;
-    const ackHandler = () => { acked = true; };
-    this.socket.once('pong-check', ackHandler);
-    // Route through _pingSend so this probe's send time is queued too. It is a
-    // real round trip and should show up as one; emitting 'ping-check' directly
-    // here is what desynced the queue-less reading.
-    try { this._pingSend(); } catch { /* a ping that never goes out shows up as a missed reading below */ }
-    const probeMs = voiceLive ? 10000 : 6000;
-    setTimeout(() => {
-      this.socket?.off('pong-check', ackHandler);
-      if (acked) return;
-      if (voiceLive) {
-        // Light recovery only: rebind voice + refresh rosters. Do NOT
-        // disconnect; that is what knocks us out of the server voice map
-        // while leaving WebRTC audio running.
-        console.warn(`[wake-detect] no pong in ${probeMs}ms on focus while in voice (probe ${Date.now()-probeStart}ms), light resync, not disconnect`);
-        this._lightVoiceResync('focus-zombie-in-voice');
-        return;
-      }
-      console.log(`[wake-detect] no pong in ${probeMs}ms on focus (probe ${Date.now()-probeStart}ms), zombie socket, forcing resync`);
-      this._forceFullResync('focus-zombie');
-    }, probeMs);
+    this._probeSocket('focus');
   });
 
   this.socket.on('disconnect', () => {
@@ -923,11 +856,47 @@ _listenSession() {
   });
 },
 
+// ── Zombie-socket probe ───────────────────────────────
+// Emit a ping-check and resync if no pong comes back. Run when the window
+// gets focus and when a hidden tab is shown again. Coming back to a tab
+// fires both, so a probe still waiting for its pong covers the second.
+_probeSocket(reason) {
+  if (this._probeTimer) return;
+  // In an active voice session, never hard-disconnect on one missed pong.
+  // Stream decode + layout on maximize routinely blocks the renderer long
+  // enough for a 4s timer to fire even though the socket is healthy.
+  const voiceLive = !!(this.voice && (this.voice.inVoice || this.voice.liveVoicePeerCount?.() > 0));
+  const probeStart = Date.now();
+  let acked = false;
+  const ackHandler = () => { acked = true; };
+  this.socket.once('pong-check', ackHandler);
+  // Route through _pingSend so this probe's send time is queued too. It is a
+  // real round trip and should show up as one; emitting 'ping-check' directly
+  // here is what desynced the queue-less reading.
+  try { this._pingSend(); } catch { /* a ping that never goes out shows up as a missed reading below */ }
+  const probeMs = voiceLive ? 10000 : 6000;
+  this._probeTimer = setTimeout(() => {
+    this._probeTimer = null;
+    this.socket?.off('pong-check', ackHandler);
+    if (acked) return;
+    if (voiceLive) {
+      // Light recovery only: rebind voice + refresh rosters. Do NOT
+      // disconnect; that is what knocks us out of the server voice map
+      // while leaving WebRTC audio running.
+      console.warn(`[wake-detect] no pong in ${probeMs}ms on ${reason} while in voice (probe ${Date.now()-probeStart}ms), light resync, not disconnect`);
+      this._lightVoiceResync(`${reason}-zombie-in-voice`);
+      return;
+    }
+    console.log(`[wake-detect] no pong in ${probeMs}ms on ${reason} (probe ${Date.now()-probeStart}ms), zombie socket, forcing resync`);
+    this._forceFullResync(`${reason}-zombie`);
+  }, probeMs);
+},
+
 // ── Force a full socket resync ────────────────────────
 // Cycles the socket and lets the existing 'connect' handler do the full
 // re-fetch (enter-channel, get-messages, get-channel-members,
 // request-voice-users). Used by the wake-from-sleep detector and the
-// window-focus zombie probe. Debounced via _lastForcedResync so multiple
+// zombie-socket probe. Debounced via _lastForcedResync so multiple
 // triggers within a few seconds collapse to one cycle.
 _forceFullResync(reason) {
   const now = Date.now();
