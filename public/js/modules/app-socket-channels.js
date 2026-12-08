@@ -581,13 +581,16 @@ _listenChannelsAndMessages() {
     // Update latestMessageId for dynamic sort
     const msgChannel = this.channels.find(c => c.code === data.channelCode);
     if (msgChannel && data.message.id > (msgChannel.latestMessageId || 0)) {
+      const wasNewestDm = msgChannel.is_dm && this.channels.every(c =>
+        c === msgChannel || !c.is_dm || (c.latestMessageId || 0) < (msgChannel.latestMessageId || 0));
       msgChannel.latestMessageId = data.message.id;
       // Re-sort sidebar if this channel's parent uses dynamic sort, or it
-      // is a DM and your DMs show the latest message first (app-dm-sort.js)
+      // is a DM and your DMs show the latest message first (app-dm-sort.js).
+      // A DM that already had the newest message stays where it is.
       const parent = msgChannel.parent_channel_id
         ? this.channels.find(c => c.id === msgChannel.parent_channel_id)
         : null;
-      if ((msgChannel.is_dm && this._dmSortMode() === 'recent') ||
+      if ((msgChannel.is_dm && this._dmSortMode() === 'recent' && !wasNewestDm) ||
           (parent && parent.sort_alphabetical === 4) ||
           (!msgChannel.parent_channel_id && (localStorage.getItem('haven_server_sort_mode') === 'dynamic' ||
             (!localStorage.getItem('haven_server_sort_mode') && this.serverSettings?.channel_sort_mode === 'dynamic')))) {

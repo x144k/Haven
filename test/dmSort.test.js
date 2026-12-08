@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 
 const { DM_SORT_MODES: SERVER_MODES, cleanDmOrder, MAX_DM_ORDER } = require('../src/pinnedDms');
@@ -135,6 +136,69 @@ test('Recent Activity in Organize DMs sorts by the newest message too', () => {
 test('a new DM message redraws the list when the latest is shown first', () => {
   const src = read('public/js/modules/app-socket-channels.js');
   assert.match(src, /msgChannel\.is_dm && this\._dmSortMode\(\) === 'recent'/);
+});
+
+// The new-message listener on an app with the latest message shown first.
+// The messages are your own, in a DM that is not open, so the listener goes
+// straight to the sort.
+function listenNewMessage(channels) {
+  const context = vm.createContext({
+    module: { exports: {} }, console, setTimeout, clearTimeout, URLSearchParams, t: (key) => key,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: { hidden: false, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
+  });
+  vm.runInContext(read('public/js/modules/app-socket-channels.js').replace(/^export default/m, 'module.exports ='), context);
+  const handlers = {};
+  const renders = { count: 0 };
+  const base = {
+    ...context.module.exports,
+    socket: { on: (ev, h) => { handlers[ev] = h; }, emit() {}, off() {} },
+    channels,
+    user: { id: 1 },
+    currentChannel: 'open0000',
+    unreadCounts: {},
+    _activeDMPip: null,
+    _mutedChannelList: () => [],
+    _dmSortMode: () => 'recent',
+    _renderChannels: () => { renders.count++; },
+  };
+  const app = new Proxy(base, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('_') ? () => {} : undefined)) });
+  base._listenChannelsAndMessages.call(app);
+  const send = (channelCode, id) => handlers['new-message']({ channelCode, message: { id, user_id: 1, content: 'hi' } });
+  return { send, renders };
+}
+
+test('a message in the DM that already has the newest message leaves the list alone', async () => {
+  const { send, renders } = listenNewMessage([
+    { code: 'dmnewest', is_dm: 1, latestMessageId: 90 },
+    { code: 'dmolder0', is_dm: 1, latestMessageId: 40 },
+    { code: 'lounge00', is_dm: 0, latestMessageId: 95 },
+  ]);
+  await send('dmnewest', 100);
+  await send('dmnewest', 101);
+  assert.equal(renders.count, 0, 'the order is the same, so the sidebar is not rebuilt');
+});
+
+test('a message in any other DM moves it up and redraws the list', async () => {
+  const { send, renders } = listenNewMessage([
+    { code: 'dmnewest', is_dm: 1, latestMessageId: 90 },
+    { code: 'dmolder0', is_dm: 1, latestMessageId: 40 },
+  ]);
+  await send('dmolder0', 100);
+  assert.equal(renders.count, 1);
+  await send('dmolder0', 101);
+  assert.equal(renders.count, 1, 'now it is the newest, so the next one leaves the list alone');
+  await send('dmnewest', 102);
+  assert.equal(renders.count, 2);
+});
+
+test('the first message in DMs that have none yet redraws the list', async () => {
+  const { send, renders } = listenNewMessage([
+    { code: 'dmbob000', is_dm: 1 },
+    { code: 'dmzed000', is_dm: 1 },
+  ]);
+  await send('dmzed000', 5);
+  assert.equal(renders.count, 1, 'DMs with no messages sit by name, so the first one can move up');
 });
 
 test('dragging a DM and the Organize DMs picker save the sort on the account', () => {
