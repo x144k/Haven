@@ -1,7 +1,8 @@
 'use strict';
 // Escape in a channel jumps to the newest message only when nothing on the
 // handler's list of open UI is showing and no soundboard hotkey is being
-// recorded.
+// recorded. A reply in progress takes it after those checks and before the
+// jump, as in the pop-out DM window.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -24,14 +25,16 @@ async function setup(state = {}) {
   const calls = [];
   const app = new Proxy({
     currentChannel: 'general',
+    replyingTo: state.replying ? { id: 1 } : null,
     _recordingHotkeyFor: state.recording || null,
+    _clearReply() { calls.push('reply'); this.replyingTo = null; },
     _jumpToLatest: () => calls.push('jump'),
   }, { get: (t, k) => (k in t ? t[k] : () => {}) });
   ui._bindAppChrome.call(app);
   delete global.localStorage;
   delete global.window;
   delete global.t;
-  const press = () => listeners.forEach(fn => fn({ key: 'Escape' }));
+  const press = (extra = {}) => listeners.forEach(fn => fn({ key: 'Escape', ...extra }));
   return { calls, press };
 }
 
@@ -50,4 +53,22 @@ test('a reaction picker, the quick emoji editor, a voice recording or a hotkey b
   const { calls, press } = await setup({ recording: 'airhorn' });
   press();
   assert.deepEqual(calls, []);
+});
+
+test('a reply in progress takes Escape after open UI on the list and before the jump', async () => {
+  const state = { visible: '#mention-dropdown', replying: true };
+  const { calls, press } = await setup(state);
+  press();
+  assert.deepEqual(calls, []);
+  state.visible = null;
+  press();
+  assert.deepEqual(calls, ['reply']);
+  press();
+  assert.deepEqual(calls, ['reply', 'jump']);
+});
+
+test('an Escape that is part of IME composition leaves the reply alone', async () => {
+  const { calls, press } = await setup({ replying: true });
+  press({ isComposing: true });
+  assert.deepEqual(calls, ['jump']);
 });

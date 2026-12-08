@@ -322,6 +322,10 @@ _bindAppChrome() {
     // Recording a soundboard hotkey opens no menu or panel to find, but its
     // listener takes this Escape to cancel the recording.
     if (somethingOpen || this._recordingHotkeyFor) return;
+    // A reply in progress is something to close too, so it goes before the
+    // jump, as in the pop-out DM window. An Escape that is part of IME
+    // composition belongs to the input method and leaves the reply alone.
+    if (this.replyingTo && !e.isComposing) { this._clearReply(); return; }
     this._jumpToLatest();
   }, true);
 
