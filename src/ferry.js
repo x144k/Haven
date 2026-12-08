@@ -1358,7 +1358,7 @@ function buildHavenContent(msg) {
   const fwd = forwardedMessage(msg);
   if (fwd && !msg.content && !(msg.attachments || []).length) {
     const inner = buildHavenContent({ ...fwd, guild_id: msg.guild_id, mention_everyone: false, message_snapshots: null, _files: msg._files });
-    return inner ? quoteForwarded(inner).replace(/^> (\/uploads\/\S+|\[file:[^\n]*\]\(\/uploads\/[^\n]*\))$/gm, '$1').slice(0, 4000) : '';
+    return inner ? cutToLimit(quoteForwarded(inner).replace(/^> (\/uploads\/\S+|\[file:[^\n]*\]\(\/uploads\/[^\n]*\))$/gm, '$1')) : '';
   }
 
   // What the Discord author actually typed, and what Discord itself attached,
@@ -1494,12 +1494,28 @@ function buildHavenContent(msg) {
   // The authored half is sanitized already. A second pass is not safe, since
   // one pass can leave a tag behind that the next removes.
   const uniqueMedia = [...new Set(media.filter(Boolean).map(url => msg._files?.get(importFiles.fileKey(url)) || url))];
-  return [...authored, ...uniqueMedia.map(cleanOf)].join('\n').slice(0, 4000);
+  return cutToLimit([...authored, ...uniqueMedia.map(cleanOf)].join('\n'));
 }
 
 // Haven's sanitizeText, once the server has passed it in.
 function cleanOf(str) {
   return deps?.sanitizeText ? deps.sanitizeText(str) : str;
+}
+
+// Cuts text already checked for pings to at most 4,000 characters. Every
+// ping check, here and in the client, needs the name followed by the end
+// of the text or a character that is not an ASCII letter, digit or
+// underscore. The cut goes in front of such a character, so whatever ends
+// there ended the same way when it was checked. Cut anywhere else,
+// "@heree" could end in a live "@here". The run of letters, digits and
+// underscores the cut would split goes whole, however long it is. With no
+// such character in reach, the text kept has no @ in it. With the u flag,
+// a character made of two UTF-16 units, as many emoji are, counts as one,
+// so the cut never keeps only the first unit.
+function cutToLimit(text) {
+  if (text.length <= 4000) return text;
+  const end = text.slice(0, 4001).search(/\W\w*$/u);
+  return text.slice(0, end === -1 ? 4000 : end);
 }
 
 function discordHttpUrl(obj) {
@@ -1543,20 +1559,24 @@ function collectComponentLinks(node, into, depth = 0) {
  * than a lookup, and an unresolved id is left as-is rather than guessed at.
  */
 function translateDiscordMentions(text, msg) {
-  // Anything typed as plain text that would ping a group on Haven is
-  // defused first: @everyone and @here unless Discord itself says the
-  // message pinged everyone (it only does when the author was allowed to),
-  // and a Haven role's name typed out. A real Discord role mention,
-  // translated below and only when pings are allowed, is the one way a
-  // Discord message pings a Haven role. The text comes in sanitized, as it
-  // is stored, and each name put in below is sanitized on its own.
-  let out = neutralizeLiteralPings(String(text || ''), msg && msg.mention_everyone === true);
+  // The text comes in sanitized, as it is stored, and each name put in
+  // below is sanitized on its own.
+  let out = String(text || '');
   for (const u of (msg && msg.mentions) || []) {
     if (!u || !u.id) continue;
     const name = cleanOf(u.global_name || u.username);
     if (!name) continue;
     out = out.split(`<@${u.id}>`).join(`@${name}`).split(`<@!${u.id}>`).join(`@${name}`);
   }
+  // Anything that would ping a group on Haven is defused next: @everyone
+  // and @here unless Discord itself says the message pinged everyone (it
+  // only does when the author was allowed to), and a Haven role's name.
+  // The user names are in by then, as a Discord user can be called
+  // "everyone" or a Haven role's name, or make one out of their name and
+  // the text typed after the mention. A real Discord role mention,
+  // translated below and only when pings are allowed, is the one way a
+  // Discord message pings a Haven role.
+  out = neutralizeLiteralPings(out, msg && msg.mention_everyone === true);
   const guild = msg && msg.guild_id ? guilds.get(String(msg.guild_id)) : null;
   return translateDiscordRefs(out, guild, {
     pingRoles: deps ? boolSetting('ferry_allow_mentions', false) : false,

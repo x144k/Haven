@@ -105,3 +105,39 @@ test('pings Discord vouches for, mentions, emotes and files come through', () =>
   assert.match(buildHavenContent(msg), /^@​hunters /);
   assert.equal(buildHavenContent({ content: '@everyone meeting now', mention_everyone: true }), '@everyone meeting now');
 });
+
+test('a Discord name cannot ping everyone or a role', () => {
+  const id = '111111111111111111';
+  const named = (name, content = `<@${id}> hi`) =>
+    buildHavenContent({ guild_id: GUILD_ID, content, mentions: [{ id, global_name: name }] });
+  assert.equal(named('everyone'), '@​everyone hi');
+  assert.equal(named('here', `<@!${id}> hi`), '@​here hi');
+  assert.equal(named('Mod'), '@​Mod hi');
+  // Nor together with the text typed right after the mention.
+  assert.equal(named('e', `<@${id}>veryone`), '@​everyone');
+  // A role ping Discord allows still pings, next to a name that looks like it.
+  setting('ferry_allow_mentions', '1');
+  assert.equal(named('hunters', `<@&222222222222222222> <@${id}>`), '@hunters @​hunters');
+  setting('ferry_allow_mentions', '0');
+});
+
+test('the cut to 4,000 characters cannot make a ping', () => {
+  const pad = (n, ch = 'x') => ch.repeat(n);
+  // Cut through "@heree", the text would end in a live "@here".
+  assert.equal(buildHavenContent({ content: `${pad(3994)} @heree` }), `${pad(3994)} `);
+  // The same goes for text that only grows past 4,000 after it was typed:
+  // quoted as a forward, with a name put in for a mention, or with an embed.
+  assert.equal(buildHavenContent({ content: '', message_snapshots: [{ message: { content: `${pad(3978)} @heree` } }] }),
+    `> *Forwarded*\n> ${pad(3978)} `, 'in a forward');
+  const id = '111111111111111111';
+  const name = pad(32, 'A');
+  assert.equal(buildHavenContent({ content: `<@${id}> ${pad(3960)} @heree`, mentions: [{ id, global_name: name }] }),
+    `@${name} ${pad(3960)} `, 'after a name');
+  assert.equal(buildHavenContent({ content: pad(3500), embeds: [{ type: 'rich', description: `${pad(493, 'y')} @heree` }] }),
+    `${pad(3500)}\n${pad(493, 'y')} `, 'in an embed');
+  // In front of a space, all 4,000 characters are kept.
+  assert.equal(buildHavenContent({ content: `${pad(4000)} more` }), pad(4000));
+  // This emoji is two UTF-16 units, and the cut never keeps only the first.
+  assert.equal(buildHavenContent({ content: `${pad(3990)} hi 😀abcdefghij` }), `${pad(3990)} hi `);
+  assert.equal(buildHavenContent({ content: `${pad(3999)}😀yy` }), pad(3999));
+});
