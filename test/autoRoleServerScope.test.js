@@ -46,6 +46,7 @@ function handlersFor(userId, username) {
     getUserEffectiveLevel: () => 1,
     getEnrichedChannels: () => [],
     roleGateAllows: () => true,
+    memberView: { canSeeMember: () => true },
     automod: {},
   });
   return handlers;

@@ -1808,6 +1808,12 @@ module.exports = function register(socket, ctx) {
       const isMod = userHasPermission(socket.user.id, 'kick_user', channelId);
       if (!isCreator && !isMod) return socket.emit('error-msg', 'Only the channel creator or moderators can invite people to private channels');
     }
+    // An invite reaches that person like a new DM does, so the same check on
+    // who the inviter may see applies (#5931), before any answer says whether
+    // they exist or are already in the channel.
+    if (!ctx.memberView.canSeeMember(socket.user, targetUserId)) {
+      return socket.emit('error-msg', 'You cannot invite this person yet.');
+    }
     const targetUser = db.prepare(`
       SELECT u.id, u.username, u.is_guest, (b.id IS NOT NULL) AS banned
       FROM users u LEFT JOIN bans b ON b.user_id = u.id WHERE u.id = ?
