@@ -414,7 +414,7 @@ _bindSettings() {
           const newWrap = await HavenE2E.deriveWrappingKey(np);
           await this.e2e.reWrapKey(this.socket, newWrap);
           // Re-encrypt server list blob with the new wrapping key
-          this._e2eWrappingKey = newWrap;
+          this._useE2EWrappingKey(newWrap);
           this._pushServerListToServer();
         } catch (err) {
           console.warn('[E2E] Failed to re-wrap key:', err);
@@ -948,11 +948,7 @@ _setupE2EPassphraseSection() {
     await this.e2e.reWrapKey(this.socket, wrapKey, { separatePassphrase: own });
     this.user.e2ePassphrase = own;
     try { localStorage.setItem('haven_user', JSON.stringify(this.user)); } catch { /* private mode */ }
-    this._e2eWrappingKey = wrapKey;
-    try { localStorage.setItem('haven_sync_key', wrapKey); } catch { /* private mode */ }
-    // Unlocking from the password prompt leaves the old key here, and a
-    // reload would bring it back.
-    try { if (sessionStorage.getItem('haven_e2e_wrap')) sessionStorage.setItem('haven_e2e_wrap', wrapKey); } catch { /* storage blocked */ }
+    this._useE2EWrappingKey(wrapKey);
     this._pushServerListToServer?.();
     render();
   };
@@ -1004,6 +1000,17 @@ _setupE2EPassphraseSection() {
       }
     });
   });
+},
+
+// The E2E key backup is locked with wrapKey from now on, so this tab and a
+// reload of it use that key: an auto-login reads haven_sync_key, and a tab
+// unlocked from the password prompt keeps the key in session storage, which
+// a reload reads first. _initE2E removes that copy after reading it, so a tab
+// without one is not given one.
+_useE2EWrappingKey(wrapKey) {
+  this._e2eWrappingKey = wrapKey;
+  try { localStorage.setItem('haven_sync_key', wrapKey); } catch { /* private mode */ }
+  try { if (sessionStorage.getItem('haven_e2e_wrap')) sessionStorage.setItem('haven_e2e_wrap', wrapKey); } catch { /* storage blocked */ }
 },
 
 };
