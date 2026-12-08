@@ -1376,9 +1376,12 @@ module.exports = function register(socket, ctx) {
     // toward the original semantics.
     const mode = data.mode === 'clear' ? 'clear' : 'delete';
     // A timer that deletes the channel is deleting it: it takes the delete
-    // permission, and a channel exempt from cleanup is the admin's to time.
-    if (data.hours && data.hours > 0 && mode === 'delete' && !socket.user.isAdmin) {
-      if (!userHasPermission(socket.user.id, 'delete_channel', channel.id)) return socket.emit('error-msg', 'You don\'t have permission to delete this channel');
+    // permission. One that clears it deletes other people's messages, so it
+    // takes delete_message. Either way a channel exempt from cleanup is the
+    // admin's to time.
+    if (data.hours && data.hours > 0 && !socket.user.isAdmin) {
+      if (mode === 'delete' && !userHasPermission(socket.user.id, 'delete_channel', channel.id)) return socket.emit('error-msg', 'You don\'t have permission to delete this channel');
+      if (mode === 'clear' && !userHasPermission(socket.user.id, 'delete_message', channel.id)) return socket.emit('error-msg', 'You don\'t have permission to delete messages');
       if (db.prepare('SELECT cleanup_exempt FROM channels WHERE id = ?').get(channel.id)?.cleanup_exempt) {
         return socket.emit('error-msg', 'This channel is exempt from cleanup. Only the admin can set a deletion timer on it.');
       }
