@@ -976,7 +976,21 @@ async _initE2E() {
     this.e2e = new HavenE2E();
     // Read the password-derived wrapping key from sessionStorage (set during login).
     // On auto-login (JWT, no password) this will be null (IndexedDB-only mode).
-    const wrappingKey = sessionStorage.getItem('haven_e2e_wrap') || null;
+    let wrappingKey = sessionStorage.getItem('haven_e2e_wrap') || null;
+    // A passphrase typed at sign-in is checked by nothing there, since the
+    // server never sees it, and init() opens the backup only when this device
+    // has no keys. The key a prompt unlock keeps for a reload stops opening
+    // it once the passphrase is changed elsewhere, a reset under a new one
+    // included. One that does not open the backup is dropped, with the copy
+    // saved for auto-logins when that is the same key, and this loads as an
+    // auto-login would.
+    if (wrappingKey && this._e2eUsesPassphrase()
+        && await this.e2e.checkWrappingKey(this.socket, wrappingKey) === 'bad-password') {
+      sessionStorage.removeItem('haven_e2e_wrap');
+      try { if (localStorage.getItem('haven_sync_key') === wrappingKey) localStorage.removeItem('haven_sync_key'); } catch { /* storage blocked */ }
+      wrappingKey = null;
+      this._showToast(t('platform.e2e.earlier_passphrase_wrong'), 'error', null, 8000);
+    }
     const ok = await this.e2e.init(this.socket, wrappingKey);
     // Keep wrapping key in memory for cross-device sync (conflict resolution).
     // Clear from sessionStorage but retain privately for backup restoration.

@@ -4793,6 +4793,7 @@
       "incorrect_passphrase_one": "Incorrect passphrase. {{count}} attempt remaining.",
       "incorrect_passphrase_other": "Incorrect passphrase. {{count}} attempts remaining.",
       "locked_out_passphrase": "Incorrect passphrase. Locked out for 60s.",
+      "earlier_passphrase_wrong": "The encryption passphrase entered earlier does not open your key backup, so it was not kept.",
       "unlocking": "Unlocking…",
       "unlocked": "Encryption unlocked",
       "init_failed": "Failed to initialize encryption. Please try again.",
