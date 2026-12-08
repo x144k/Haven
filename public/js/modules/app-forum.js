@@ -897,7 +897,7 @@ _forumQueueBlogParts(code, parts) {
 // body at the cursor, on a line of its own: the picture's link, or a file line
 // in the same form the message box sends (#5689, #5690).
 async _forumUploadIntoBody(fileList, textarea, code) {
-  const files = Array.from(fileList || []);
+  const files = this._pluginFiles(fileList);
   if (!files.length || !textarea) return;
   const ch = this.channels?.find(c => c.code === code);
   if (ch && ch.media_enabled === 0) { this._showToast(t('media.uploads_disabled'), 'error'); return; }

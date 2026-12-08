@@ -39,7 +39,7 @@ _wireScheduleFiles() {
 
 _addScheduleFiles(files) {
   const max = this._maxAttachments();
-  for (const file of Array.from(files || [])) {
+  for (const file of this._pluginFiles(files)) {
     if (this._scheduleFiles.length >= max) {
       this._showToast(t('media.max_attachments_n', { n: max }), 'error');
       break;

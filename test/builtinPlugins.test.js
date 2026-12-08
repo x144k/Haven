@@ -13,6 +13,13 @@ const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'public/js/plugins');
 const load = (file) => import(path.join(DIR, file));
 
+// One of the app's mixins from public/js/modules, run with the given globals.
+function appModule(name, globals) {
+  const context = vm.createContext({ module: { exports: {} }, console, ...globals });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'public/js/modules', name), 'utf8').replace(/^export default/m, 'module.exports ='), context, { filename: name });
+  return context.module.exports;
+}
+
 function catalog() {
   const context = vm.createContext({
     console, localStorage: { getItem: () => null, setItem() {} },
@@ -150,6 +157,29 @@ test('Anonymise File Names keeps a plain extension and nothing of the name', asy
   assert.equal(newName({ name: 'holiday.png', type: 'image/png' }, 'generic'), 'image.png');
   assert.equal(newName({ name: 'notes', type: 'text/plain' }, 'generic'), 'file');
   assert.match(newName({ name: 'x.<script>' }, 'random', 6), /^[A-Za-z0-9]{6}$/, 'an odd extension is dropped');
+});
+
+test('Anonymise File Names also renames files put in a forum post or a scheduled message', async () => {
+  const def = (await load('anonymise-file-names.js')).default;
+  const HavenPlugins = { transformFiles: (files) => Array.from(files).map(file => def.transformFile(file, { settings: { method: 'generic' } })) };
+  const globals = { HavenPlugins, File, FormData, Event, t: key => key };
+  const app = Object.assign({}, ...['app-attachments.js', 'app-forum.js', 'app-schedule-files.js'].map(name => appModule(name, globals)));
+  const picked = () => new File(['%PDF'], 'Jane_Doe_passport.pdf', { type: 'application/pdf' });
+  const uploaded = [];
+  Object.assign(app, {
+    channels: [], _scheduleFiles: [], _showToast() {}, _renderScheduleFiles() {}, _uploadCapMb: () => 25, _formatFileSize: () => '4 B',
+    _uploadWithProgress: async (url, fd) => {
+      const file = fd.get('file');
+      uploaded.push(file.name);
+      return { url: '/uploads/a.pdf', originalName: file.name, fileSize: file.size };
+    },
+  });
+  const body = { value: '', dataset: {}, isConnected: true, selectionStart: 0, setSelectionRange() {}, focus() {}, dispatchEvent() {} };
+  await app._forumUploadIntoBody([picked()], body, 'ffffffff');
+  assert.deepEqual(uploaded, ['file.pdf'], 'the forum upload sends the new name');
+  assert.equal(body.value, '[file:file.pdf](/uploads/a.pdf|4 B)\n');
+  app._addScheduleFiles([picked()]);
+  assert.deepEqual(app._scheduleFiles.map(file => file.name), ['file.pdf'], 'Send later queues the renamed file');
 });
 
 test('Call Timer and Voice Narrator format what they show and say', async () => {
