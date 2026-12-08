@@ -122,7 +122,7 @@ test('a plugin that is on by default starts at boot until the member switches it
   assert.equal(saved(env).on.LastChannel, false);
   const later = load({ stored: saved(env), modules: { 'last-channel.js': lastChannel } });
   await settle(); await settle();
-  assert.deepEqual(later.imported, [], 'switched off, its code is not even loaded');
+  assert.deepEqual(later.imported, onByDefault(later).filter(url => !url.endsWith('/last-channel.js')), 'switched off, its code is not even loaded');
   assert.equal(later.plugins.isRunning('LastChannel'), false);
 });
 
