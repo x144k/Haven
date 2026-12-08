@@ -28,7 +28,7 @@ class MessageTimestamps {
 
   _updateTimestamps() {
     document.querySelectorAll('.message').forEach(msg => {
-      const timeEl = msg.querySelector('.msg-time');
+      const timeEl = msg.querySelector('.message-time');
       if (!timeEl) return;
       // Don't duplicate
       let badge = msg.querySelector('.msg-relative-time');
@@ -37,9 +37,8 @@ class MessageTimestamps {
         badge.className = 'msg-relative-time';
         timeEl.parentNode.insertBefore(badge, timeEl.nextSibling);
       }
-      // Parse the timestamp text (format varies, try ISO or displayed text)
-      const raw = timeEl.getAttribute('title') || timeEl.textContent;
-      const date = new Date(raw);
+      // The label reads "Today at 5:37 PM"; the timestamp itself is in data-ftime
+      const date = new Date(timeEl.dataset.ftime);
       if (isNaN(date)) return;
       badge.textContent = this._relative(date);
     });
