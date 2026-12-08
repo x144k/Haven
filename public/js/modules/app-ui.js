@@ -265,13 +265,18 @@ _bindAppChrome() {
       this._aimEmojiAtComposer();
       this._toggleEmojiPicker();
     }
-    // Alt+ArrowUp/Down = navigate channels
-    if (e.altKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    // Alt+ArrowUp/Down = navigate channels. Neither this nor the unread
+    // switch below runs while a modal (the encryption prompt, say) or the
+    // quick switcher is open, or the channel changes behind it. Hidden ones
+    // have no client rects, as in the type-to-focus check above.
+    const altArrow = e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+      ![...document.querySelectorAll('.modal-overlay, #quick-switcher-overlay')].some(el => el.getClientRects().length > 0);
+    if (altArrow && !e.shiftKey) {
       e.preventDefault();
       this._navigateChannel(e.key === 'ArrowUp' ? -1 : 1);
     }
     // Alt+Shift+ArrowUp/Down = navigate to next/prev unread channel
-    if (e.altKey && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    if (altArrow && e.shiftKey) {
       e.preventDefault();
       this._navigateUnreadChannel(e.key === 'ArrowUp' ? -1 : 1);
     }
