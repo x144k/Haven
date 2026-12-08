@@ -107,6 +107,8 @@ test('a key reset drops what the check opened', async () => {
   const e2e = new HavenE2E();
   e2e._keyPair = await webcrypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey', 'deriveBits']);
   const backup = { ...(await e2e._wrap(right)), state: 'present' };
+  // A device that has no keys of its own yet.
+  e2e._keyPair = null;
   e2e._openDB = async () => {};
   e2e._saveLocal = async () => {};
   const socket = {
@@ -117,8 +119,22 @@ test('a key reset drops what the check opened', async () => {
     emit() {},
   };
   assert.equal(await e2e.checkWrappingKey(socket, right), 'ok');
+  assert.ok(e2e._checked);
   assert.equal(await e2e.resetKeys(socket, right), true);
   assert.ok(!e2e._checked, 'the private key the reset replaced is still held');
+});
+
+// The check of a key saved for auto-logins runs after init() has loaded
+// this device's keys, and no init() follows it to drop what it opened.
+test('a check on a device whose keys are loaded holds nothing it opened', async () => {
+  const HavenE2E = loadE2E();
+  const right = await HavenE2E.deriveWrappingKey('correct horse');
+  const e2e = new HavenE2E();
+  e2e._keyPair = await webcrypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey', 'deriveBits']);
+  const backup = { ...(await e2e._wrap(right)), state: 'present' };
+  const socket = { once: (ev, handler) => { if (ev === 'encrypted-key-result') setImmediate(() => handler(backup)); }, emit() {} };
+  assert.equal(await e2e.checkWrappingKey(socket, right), 'ok');
+  assert.ok(!e2e._checked, 'the unwrapped private key is held');
 });
 
 test('init() without a key, as at auto-login, still loads the keys on this device', async () => {

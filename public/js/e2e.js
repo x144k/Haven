@@ -703,10 +703,11 @@ class HavenE2E {
    * never sees it. Returns 'ok' if it does, else 'bad-password', 'no-backup'
    * or 'network' as syncFromServer names them, or 'error' when the backup
    * does not even decode (syncFromServer counts that as 'bad-password'):
-   * only a failed AES-GCM decrypt says the key is wrong. On 'ok' the private
-   * key it unwrapped is held for the next init(), which uses it if given the
-   * same key, so a device without keys of its own does not fetch and unwrap
-   * the backup a second time.
+   * only a failed AES-GCM decrypt says the key is wrong. On 'ok', when no
+   * keys are loaded yet, the private key it unwrapped is held for the next
+   * init(), which uses it if given the same key, so a device without keys of
+   * its own does not fetch and unwrap the backup a second time. Once keys
+   * are loaded nothing is held: no init() may follow to drop it.
    */
   async checkWrappingKey(socket, wrappingKey) {
     this._checked = null;
@@ -715,7 +716,7 @@ class HavenE2E {
     if (probe.status === 'none') return 'no-backup';
     try {
       const jwk = await this._unwrap(wrappingKey, probe.data.encryptedKey, probe.data.salt);
-      this._checked = { wrappingKey, jwk };
+      if (!this._keyPair) this._checked = { wrappingKey, jwk };
       return 'ok';
     } catch (err) {
       return err?.name === 'OperationError' ? 'bad-password' : 'error';
