@@ -14,9 +14,11 @@ _setupUI() {
   this._bindVoiceControls();
   this._bindSearchAndPins();
   this._bindMediaGallery();
+  // Before _bindAppChrome, so the pop-out DM window's Escape runs ahead of
+  // the docked thread's and one press closes only one of them.
+  this._bindThreadAndDmPanels();
   this._bindAppChrome();
   this._bindMessageClicks();
-  this._bindThreadAndDmPanels();
   this._bindComposerPickers();
   this._bindMessageActions();
   this._bindComposerModals();
