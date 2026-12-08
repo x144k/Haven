@@ -17,13 +17,17 @@ async function setup() {
     const on = {};
     const kids = {};
     const node = {
-      id, style: {}, value: '', textContent: '', className: '', innerHTML: '',
+      id, style: {}, value: '', textContent: '', className: '', innerHTML: '', attrs: {}, dataset: {},
       classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      setAttribute: (k, v) => { node.attrs[k] = String(v); },
       addEventListener: (type, fn) => { (on[type] ||= []).push(fn); },
       dispatchEvent: (ev) => {
-        (on[ev.type] || []).forEach((fn) => fn({ type: ev.type, target: node, currentTarget: node }));
+        (on[ev.type] || []).forEach((fn) => fn({
+          type: ev.type, target: node, currentTarget: node, preventDefault() {}, stopPropagation() {},
+        }));
         return true;
       },
+      click: () => node.dispatchEvent({ type: 'click' }),
       querySelector: (sel) => (kids[sel] ||= el(sel)),
       appendChild() {},
       focus() {},
@@ -43,12 +47,16 @@ async function setup() {
   global.window = { parent: { postMessage: (msg) => posted.push(msg) } };
   global.t = (k) => k;
   // .modal-overlay's z-index in the stylesheet; the dialogs set their own.
-  global.getComputedStyle = (n) => ({ zIndex: n.style.zIndex || '100001' });
+  // The display is the inline one.
+  global.getComputedStyle = (n) => ({ zIndex: n.style.zIndex || '100001', display: n.style.display });
   global.document = {
     body: { appendChild: (n) => { body.push(n); } },
     createElement: () => el(''),
     getElementById: (id) => (els[id] ||= el(id)),
-    querySelector: () => null,
+    // What the code added to the page, by id or class, and the menus that
+    // app.html always has.
+    querySelector: (sel) => body.find((n) => sel === '#' + n.id || sel === '.' + n.className) ||
+      (['#channel-ctx-menu', '#dm-ctx-menu', '#dm-sort-menu'].includes(sel) ? els[sel.slice(1)] : null),
     querySelectorAll: (sel) => (sel === '.modal-overlay'
       ? [...page.map((id) => els[id]), ...body.filter((n) => n.className === 'modal-overlay')]
       : []),
@@ -56,11 +64,23 @@ async function setup() {
     removeEventListener: (type, fn) => { if (keydown.includes(fn)) keydown.splice(keydown.indexOf(fn), 1); },
   };
   for (const id of page) els[id] = el(id);
-  // What Back checks after the modals, hidden as app.html starts them.
-  for (const id of ['search-container', 'theme-popup', 'voice-settings-panel', 'gif-picker', 'emoji-picker']) {
+  // What Back checks besides the modals, hidden as app.html starts them.
+  for (const id of ['search-container', 'theme-popup', 'voice-settings-panel', 'gif-picker', 'emoji-picker',
+    'channel-ctx-menu', 'dm-ctx-menu', 'dm-sort-menu', 'image-lightbox', 'thread-panel']) {
     els[id] = el(id);
     els[id].style.display = 'none';
   }
+  // No reply in the thread is being edited.
+  els['thread-panel'].querySelector = () => null;
+  // A menu, the quick switcher or a tool modal, which the code adds to the
+  // page while open.
+  const add = (id, className = '') => {
+    const n = el(id);
+    n.className = className;
+    if (id) els[id] = n;
+    body.push(n);
+    return n;
+  };
   const app = new Proxy({
     ...(await load('app-ui.js')),
     ...(await load('app-platform.js')),
@@ -70,9 +90,28 @@ async function setup() {
     ...(await load('app-perm-draft.js')),
     ...(await load('app-gif-picker.js')),
     ...(await load('app-emoji-picker.js')),
+    ...(await load('app-channel-context.js')),
+    ...(await load('app-context.js')),
+    ...(await load('app-message-tools.js')),
+    ...(await load('app-message-content.js')),
+    ...(await load('app-search.js')),
+    ...(await load('app-media.js')),
+    ...(await load('app-users.js')),
+    ...(await load('app-threads.js')),
+    ...(await load('app-thread-dock.js')),
     _isMobileApp: true,
     currentChannel: null,
     socket: { on() {} },
+    _ctxMenuEl: els['channel-ctx-menu'],
+    _dmCtxMenuEl: els['dm-ctx-menu'],
+    _msgCtxCloser: null,
+    _searchCtxCloser: null,
+    _voiceUserMenuHandler: null,
+    _lightboxSeq: 0,
+    _lightboxBlobUrl: null,
+    _activeThreadParent: null,
+    _moveSourceThread: null,
+    _forumBlogThread: null,
     _e2ePwPendingAction: null,
     _e2eResetPending: false,
     _e2ePwPrompt: 1,
@@ -83,7 +122,7 @@ async function setup() {
   app._bindAppChrome();
   app._initPermMatrix();
   const press = () => [...keydown].forEach((fn) => fn({ key: 'Escape', preventDefault() {}, stopPropagation() {} }));
-  return { app, els, body, press, posted };
+  return { app, els, body, press, posted, add };
 }
 
 test.afterEach(() => {
@@ -282,4 +321,214 @@ test('Back in the mobile app puts the emoji picker back where it came from', asy
   assert.equal(picker.style.display, 'none');
   assert.deepEqual(home, [picker]);
   assert.equal(picker._havenOrigParent, null);
+});
+
+// Back in the mobile app checked neither the quick switcher nor any context
+// menu. With one open and nothing under it, Back told the shell that nothing
+// was left to close. These are added to the page while open.
+for (const [name, id, className] of [
+  ['quick switcher', 'quick-switcher-overlay', ''],
+  ['member menu', 'user-context-menu', 'user-context-menu'],
+  ['message menu', 'message-context-menu', 'channel-ctx-menu'],
+  ['search result menu', 'search-context-menu', 'channel-ctx-menu'],
+  ['picture menu', 'image-context-menu', 'image-context-menu'],
+  ['voice member menu', '', 'voice-user-menu'],
+  ['server menu', 'server-mute-menu', 'channel-ctx-menu'],
+]) {
+  test(`Back in the mobile app closes the ${name}`, async () => {
+    const { app, body, add, posted } = await setup();
+    const menu = add(id, className);
+    app._handleMobileBack();
+    assert.ok(!body.includes(menu));
+    assert.deepEqual(posted, []);
+    app._handleMobileBack();
+    assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+  });
+}
+
+// These are in app.html and shown with an inline display.
+test('Back in the mobile app closes the channel menu and its Channel Functions panel', async () => {
+  const { app, els, posted } = await setup();
+  els['channel-ctx-menu'].style.display = 'block';
+  document.getElementById('channel-functions-panel').style.display = 'block';
+  app._handleMobileBack();
+  assert.equal(els['channel-ctx-menu'].style.display, 'none');
+  assert.equal(els['channel-functions-panel'].style.display, 'none');
+  assert.deepEqual(posted, []);
+  app._handleMobileBack();
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+test('Back in the mobile app closes the DM menu', async () => {
+  const { app, els, posted } = await setup();
+  els['dm-ctx-menu'].style.display = 'block';
+  app._handleMobileBack();
+  assert.equal(els['dm-ctx-menu'].style.display, 'none');
+  assert.deepEqual(posted, []);
+});
+
+test('Back in the mobile app closes the DM sort menu and marks its button closed', async () => {
+  const { app, els, posted } = await setup();
+  els['dm-sort-menu'].style.display = 'block';
+  document.getElementById('dm-sort-btn').setAttribute('aria-expanded', 'true');
+  app._handleMobileBack();
+  assert.equal(els['dm-sort-menu'].style.display, 'none');
+  assert.equal(els['dm-sort-btn'].attrs['aria-expanded'], 'false');
+  assert.deepEqual(posted, []);
+});
+
+// A long press on a picture in the viewer opens its menu over it.
+test('Back in the mobile app closes the picture menu, then the picture viewer', async () => {
+  const { app, els, body, add, posted } = await setup();
+  els['image-lightbox'].style.display = 'flex';
+  const menu = add('image-context-menu', 'image-context-menu');
+  app._handleMobileBack();
+  assert.ok(!body.includes(menu));
+  assert.equal(els['image-lightbox'].style.display, 'flex');
+  app._handleMobileBack();
+  assert.equal(els['image-lightbox'].style.display, 'none');
+  assert.deepEqual(posted, []);
+  app._handleMobileBack();
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+// The viewer sits above the modals, the media gallery among them, which open
+// it. Back closed the modal under it and left the picture on screen.
+test('Back in the mobile app closes the picture viewer before the modal under it', async () => {
+  const { app, els } = await setup();
+  const dismissed = [];
+  els['all-members-modal'].style.display = 'flex';
+  els['all-members-modal'].addEventListener('modal-dismiss', () => dismissed.push('all-members-modal'));
+  els['image-lightbox'].style.display = 'flex';
+  app._handleMobileBack();
+  assert.equal(els['image-lightbox'].style.display, 'none');
+  assert.equal(els['all-members-modal'].style.display, 'flex');
+  assert.deepEqual(dismissed, []);
+  app._handleMobileBack();
+  assert.equal(els['all-members-modal'].style.display, 'none');
+});
+
+// The channel menu and the menus styled like it sit under the modals. A
+// Channel Functions row such as Role Gate opens a modal over the channel
+// menu and leaves the menu open.
+test('Back in the mobile app closes a modal before the channel menu under it', async () => {
+  const { app, els, add, posted } = await setup();
+  els['channel-ctx-menu'].style.display = 'block';
+  const modal = add('', 'modal-overlay');
+  modal.style.display = 'flex';
+  app._handleMobileBack();
+  assert.equal(modal.style.display, 'none');
+  assert.equal(els['channel-ctx-menu'].style.display, 'block');
+  app._handleMobileBack();
+  assert.equal(els['channel-ctx-menu'].style.display, 'none');
+  assert.deepEqual(posted, []);
+});
+
+// On a phone the drawers cover an open thread, and a picker opened from the
+// thread floats over it. Back closed those and then told the shell nothing
+// was left, with the thread still open.
+test('Back in the mobile app closes a drawer and a picker over a thread, then the thread', async () => {
+  const { app, els, posted } = await setup();
+  window.innerWidth = 390;
+  const open = new Set(['mobile-sidebar-open']);
+  document.getElementById('app-body').classList = {
+    contains: (c) => open.has(c),
+    remove: (...c) => c.forEach((n) => open.delete(n)),
+  };
+  els['gif-picker'].style.display = 'flex';
+  els['thread-panel'].style.display = 'flex';
+  document.getElementById('thread-input').value = 'half a reply';
+  app._activeThreadParent = 42;
+  app._handleMobileBack();
+  assert.deepEqual([...open], []);
+  app._handleMobileBack();
+  assert.equal(els['gif-picker'].style.display, 'none');
+  assert.equal(els['thread-panel'].style.display, 'flex');
+  app._handleMobileBack();
+  assert.equal(els['thread-panel'].style.display, 'none');
+  assert.equal(app._activeThreadParent, null);
+  assert.equal(els['thread-input'].value, 'half a reply');
+  assert.deepEqual(posted, []);
+  app._handleMobileBack();
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+// Editing a reply puts an edit box with Save and Cancel in place of its
+// text. Back closed the thread, which empties its replies, and the edit
+// went with neither. Escape in the box cancels the edit and leaves the
+// thread for the next press.
+test('Back in the mobile app cancels a reply being edited in a thread, then closes the thread', async () => {
+  const { app, els, posted } = await setup();
+  els['thread-panel'].style.display = 'flex';
+  app._activeThreadParent = 42;
+  const marks = new Set();
+  const text = document.createElement('div');
+  text.innerHTML = 'my reply';
+  const reply = {
+    dataset: { rawContent: 'my reply' },
+    classList: { contains: (c) => marks.has(c), add: (c) => marks.add(c), remove: (c) => marks.delete(c) },
+    querySelector: () => text,
+  };
+  // The edit box and its buttons, in the thread while they are in the reply.
+  const box = [];
+  text.appendChild = (n) => box.push(n);
+  els['thread-panel'].querySelector = (sel) => (marks.has('editing')
+    ? box.find((n) => n.className === 'edit-actions').querySelector(sel)
+    : null);
+  app._startEditMessage(reply, 7);
+  assert.equal(text.innerHTML, '');
+
+  app._handleMobileBack();
+  assert.equal(text.innerHTML, 'my reply');
+  assert.ok(!marks.has('editing'));
+  assert.equal(app._activeEditTextarea, null);
+  assert.equal(els['thread-panel'].style.display, 'flex');
+  assert.equal(app._activeThreadParent, 42);
+  app._handleMobileBack();
+  assert.equal(els['thread-panel'].style.display, 'none');
+  assert.deepEqual(posted, []);
+  app._handleMobileBack();
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+// Wider than 900px the right sidebar's collapse button hides the sidebar,
+// voice settings included, and leaves them open in it. Back spent a press
+// hiding them again.
+test('Back in the mobile app passes over the voice settings in a collapsed right sidebar', async () => {
+  const { app, els, posted } = await setup();
+  window.innerWidth = 1280;
+  document.getElementById('right-sidebar').classList = { contains: (c) => c === 'collapsed' };
+  els['voice-settings-panel'].style.display = '';
+  app._handleMobileBack();
+  assert.equal(els['voice-settings-panel'].style.display, '');
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+// Wider than 900px a thread in the side panel sits over the member list,
+// voice settings included. Back hid the voice settings out of sight, then
+// told the shell nothing was left, with the thread still open.
+test('Back in the mobile app closes a thread in the side panel before the voice settings under it', async () => {
+  const { app, els, posted } = await setup();
+  window.innerWidth = 1280;
+  els['voice-settings-panel'].style.display = '';
+  els['thread-panel'].style.display = 'flex';
+  app._handleMobileBack();
+  assert.equal(els['thread-panel'].style.display, 'none');
+  assert.equal(els['voice-settings-panel'].style.display, '');
+  app._handleMobileBack();
+  assert.equal(els['voice-settings-panel'].style.display, 'none');
+  assert.deepEqual(posted, []);
+});
+
+// A forum topic opened full width covers the chat column only, so the voice
+// settings beside it go first.
+test('Back in the mobile app closes the voice settings beside a full-width forum topic first', async () => {
+  const { app, els } = await setup();
+  window.innerWidth = 1280;
+  els['voice-settings-panel'].style.display = '';
+  els['thread-panel'].style.display = 'flex';
+  els['thread-panel'].classList = { contains: (c) => c === 'thread-panel-forum' };
+  app._handleMobileBack();
+  assert.equal(els['voice-settings-panel'].style.display, 'none');
+  assert.equal(els['thread-panel'].style.display, 'flex');
 });

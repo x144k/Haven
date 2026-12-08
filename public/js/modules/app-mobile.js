@@ -567,7 +567,37 @@ _postToShell(msg) {
 _handleMobileBack() {
   // Priority order: close the most "on-top" UI element first
 
-  // 1. The open modal on top: the highest z-index, then the last in the page,
+  // The first of these that is showing closes, as Escape or a tap beside it
+  // closes it.
+  const closeFirst = (list) => {
+    for (const [sel, close] of list) {
+      const el = document.querySelector(sel);
+      if (el && el.style.display !== 'none') {
+        close(el);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // 1. The quick switcher (Ctrl+K), drawn over everything else, then the
+  // member and picture menus, which the stylesheet raises to the picture
+  // viewer's level, above the modals.
+  if (closeFirst([
+    ['#quick-switcher-overlay', (el) => el.remove()],
+    ['#user-context-menu', () => this._hideUserContextMenu()],
+    ['#image-context-menu', () => this._hideImageContextMenu()],
+  ])) return;
+
+  // 2. The picture viewer. The stylesheet raises it above the modals and the
+  // profile card, both of which open it.
+  const lightbox = document.getElementById('image-lightbox');
+  if (lightbox && lightbox.style.display === 'flex') {
+    this._closeLightbox();
+    return;
+  }
+
+  // 3. The open modal on top: the highest z-index, then the last in the page,
   // as the browser stacks them. Like Escape and the ✕, Back sends it
   // modal-dismiss, so it can drop unsaved state or close as Cancel. With
   // changes waiting, the permission matrix comes back to ask instead, and its
@@ -585,7 +615,25 @@ _handleMobileBack() {
     return;
   }
 
-  // 2. Search container / results
+  // 4. The other context menus, which the stylesheet keeps under the
+  // modals. A Channel Functions row can open a modal over the channel menu
+  // and leave the menu open. The DM sort and server menus close in code
+  // nothing else can call, so Back hides the sort menu as that code does
+  // and removes the server menu; its click listener goes with the next tap.
+  if (closeFirst([
+    ['#channel-ctx-menu', () => this._closeChannelCtxMenu()],
+    ['#dm-ctx-menu', () => this._closeDmCtxMenu()],
+    ['#dm-sort-menu', (el) => {
+      el.style.display = 'none';
+      document.getElementById('dm-sort-btn')?.setAttribute('aria-expanded', 'false');
+    }],
+    ['#message-context-menu', () => this._hideMessageContextMenu()],
+    ['#search-context-menu', () => this._searchHideContextMenu()],
+    ['.voice-user-menu', () => this._closeVoiceUserMenu()],
+    ['#server-mute-menu', (el) => el.remove()],
+  ])) return;
+
+  // 5. Search container / results
   const search = document.getElementById('search-container');
   if (search && search.style.display !== 'none' && search.style.display !== '') {
     search.style.display = 'none';
@@ -593,32 +641,39 @@ _handleMobileBack() {
     return;
   }
 
-  // 3. Theme popup
+  // 6. Theme popup
   const themePopup = document.getElementById('theme-popup');
   if (themePopup && themePopup.style.display !== 'none' && themePopup.style.display !== '') {
     themePopup.style.display = 'none';
     return;
   }
 
-  // 4. Voice settings panel. Its ⚙️ button shows it by clearing the inline
+  // 7. Voice settings panel. Its ⚙️ button shows it by clearing the inline
   // display and is marked active while it is open. On a phone the panel is
-  // in the right drawer, so it counts only while the drawer is open.
+  // in the right drawer, so it counts only while the drawer is open. The
+  // right sidebar's collapse button hides it with the rest of the sidebar.
+  // Wider than 900px a thread open in the side panel covers it, so the
+  // thread closes first.
   const appBody = document.getElementById('app-body');
   const voicePanel = document.getElementById('voice-settings-panel');
+  const thread = document.getElementById('thread-panel');
   if (voicePanel && voicePanel.style.display !== 'none' &&
-      (window.innerWidth > 900 || appBody.classList.contains('mobile-right-open'))) {
+      !document.getElementById('right-sidebar').classList.contains('collapsed') &&
+      (window.innerWidth > 900
+        ? !(thread && this._threadDocked(thread))
+        : appBody.classList.contains('mobile-right-open'))) {
     voicePanel.style.display = 'none';
     document.getElementById('voice-settings-toggle')?.classList.remove('active');
     return;
   }
 
-  // 5. Mobile sidebars (left or right)
+  // 8. Mobile sidebars (left or right)
   if (appBody.classList.contains('mobile-sidebar-open') || appBody.classList.contains('mobile-right-open')) {
     this._closeMobilePanels();
     return;
   }
 
-  // 6. GIF picker. Its own close also puts back one floated over a thread or
+  // 9. GIF picker. Its own close also puts back one floated over a thread or
   // the DM pop-out.
   const gifPicker = document.getElementById('gif-picker');
   if (gifPicker && gifPicker.style.display === 'flex') {
@@ -626,12 +681,25 @@ _handleMobileBack() {
     return;
   }
 
-  // 7. Emoji picker. Its toggle closes it and puts it back where it came
+  // 10. Emoji picker. Its toggle closes it and puts it back where it came
   // from. Like Escape, Back calls it only while the picker is open, since
   // it would open the picker otherwise.
   const emojiPicker = document.getElementById('emoji-picker');
   if (emojiPicker && emojiPicker.style.display === 'flex') {
     this._toggleEmojiPicker();
+    return;
+  }
+
+  // 11. The open thread or forum topic. On a phone the drawers cover it,
+  // and a picker opened from it floats over it. It closes through
+  // _closeThread, as its ✕ and Escape close it; a reply typed in its box
+  // stays there. _closeThread empties the replies, so a reply being edited
+  // there goes first: its Cancel button cancels the edit, as Escape in the
+  // edit box does, and the next Back closes the thread.
+  if (thread && thread.style.display === 'flex') {
+    const editCancel = thread.querySelector('.edit-cancel-btn');
+    if (editCancel) editCancel.click();
+    else this._closeThread();
     return;
   }
 
