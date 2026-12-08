@@ -457,6 +457,30 @@ test('a Discord forum and a Haven forum carry posts and replies both ways', asyn
     await until(async () => (await threadOf(A, root.id)).messages.some((m) => m.content === 'second'));
     const roots = (await history(A, chat.code)).messages.filter((m) => m.content === '🧵 Side chat');
     assert.strictEqual(roots.length, 1, 'the next reply reuses the same line');
+
+    // The name is cleaned like a forum post's title. Sanitized a second time
+    // after the ping check, "@javasjavascript:cript:here" would become
+    // "@here", and cut to 100 characters after it, a full-length name would
+    // lose the last "e" of "@heree".
+    let last = root.id;
+    const lineNamed = async (name) => {
+      const id = discord.newId();
+      discord.dispatch('THREAD_CREATE', { id, guild_id: GUILD_ID, parent_id: TEXT_ID, type: 11, name,
+        thread_metadata: { archived: false, locked: false } });
+      await wait(200);
+      discord.dispatch('MESSAGE_CREATE', discordMessage(discord.newId(), id, BOB, 'hello'));
+      const line = await until(async () => (await history(A, chat.code)).messages.find((m) => m.id > last && m.content.startsWith('🧵 ')));
+      assert.ok(line, `a line for "${name}"`);
+      last = line.id;
+      return line.content;
+    };
+    assert.strictEqual(await lineNamed('@everyone @javasjavascript:cript:here @Mod'), '🧵 @\u200Beveryone @javascript:here @\u200BMod',
+      'the name pings nobody');
+    const long = `@everyone ${'x'.repeat(83)} @heree`;
+    assert.strictEqual(await lineNamed(long), `🧵 @\u200Beveryone ${'x'.repeat(83)} @heree`,
+      'a 100-character name is kept whole and pings nobody');
+    assert.strictEqual(await lineNamed('free nitro at https://nitro-gift.example/claim'), '🧵 Thread',
+      'a name the link policy refuses is not shown');
   });
 
   // A picture or file sent in Haven goes to Discord as an upload, not as a

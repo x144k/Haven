@@ -3387,6 +3387,9 @@ initFerry({
   // The Haven message a Discord thread hangs from (#5773): the copy of the
   // message it was started from, or, for a thread started on its own (or
   // whose first message never came across), a line with its name.
+  // Ferry cleans and caps the name as it does a forum post's title, and it
+  // is neither sanitized again nor cut here: either can make a ping out of
+  // text the ping check let through.
   findOrCreateThreadRoot({ channelId, channelCode, discordThreadId, name, username, avatarUrl }) {
     const found = db.prepare(
       'SELECT id FROM messages WHERE channel_id = ? AND discord_message_id = ? AND thread_id IS NULL'
@@ -3394,7 +3397,7 @@ initFerry({
     if (found) return found.id;
     return this.insertHavenMessage({
       channelId, channelCode, username, avatarUrl,
-      content: `🧵 ${sanitizeText(String(name || '').slice(0, 100)) || 'Thread'}`,
+      content: `🧵 ${name || 'Thread'}`,
       discordMessageId: discordThreadId,
     });
   },

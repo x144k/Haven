@@ -1121,11 +1121,13 @@ function relayChatThreadReply(msg, thread) {
   if (!content) return;
   const username = discordAuthorName(msg);
   const avatarUrl = discordAvatarUrl(msg.author);
+  // The thread's name is cleaned like a forum post's title, pings included.
+  const name = havenTopicTitle(thread.name);
   const targets = [];
   for (const link of links) {
     const parentId = deps.findOrCreateThreadRoot({
       channelId: link.channel_id, channelCode: link.channel_code,
-      discordThreadId: thread.id, name: thread.name, username, avatarUrl,
+      discordThreadId: thread.id, name, username, avatarUrl,
     });
     if (!parentId) continue;
     const id = deps.insertHavenThreadReply({
