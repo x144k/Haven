@@ -1216,9 +1216,17 @@ app.get('/api/donors', (req, res) => {
 require('./src/routes/health')({ app });
 
 // ── Version endpoint (for update checker, authenticated users only) ──
-app.get('/api/version', (req, res) => {
+// latest is the release the update banner offers, looked up by the server
+// (src/releaseChannel.js) so members' browsers never contact GitHub.
+app.get('/api/version', async (req, res) => {
   const pkg = require('./package.json');
-  res.json({ version: pkg.version });
+  let early = false;
+  try {
+    const { getDb } = require('./src/database');
+    const row = await getDb().async.prepare("SELECT value FROM server_settings WHERE key = 'update_channel_early'").get();
+    early = row?.value === 'true';
+  } catch { /* setting unreadable: offer the stable channel, as earlyAccessOn does */ }
+  res.json({ version: pkg.version, latest: await require('./src/releaseChannel').bannerRelease({ early }) });
 });
 
 // ── Public config (unauthenticated: safe, read-only aesthetics) ──

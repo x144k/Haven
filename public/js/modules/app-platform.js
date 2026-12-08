@@ -35,22 +35,19 @@ async _checkForUpdates() {
     // Get local version from the server
     const localRes = await fetch('/api/version');
     if (!localRes.ok) return;
-    const { version: localVersion } = await localRes.json();
+    const { version: localVersion, latest } = await localRes.json();
 
-    // Check GitHub for the latest release on this server's update channel
-    const release = await this._latestHavenRelease();
-    if (!release) return;
-
-    const remoteVersion = (release.tag_name || '').replace(/^v/, '');
+    // The latest release on this server's update channel. The server asks
+    // GitHub for it, so this browser never contacts GitHub itself.
+    const remoteVersion = latest?.version;
     if (!remoteVersion || !localVersion) return;
 
     if (this._isNewerVersion(remoteVersion, localVersion)) {
       // Cache the update info so visibility can be toggled without re-fetching
-      const zipAsset = (release.assets || []).find(a => a.name && a.name.endsWith('.zip'));
       this._pendingUpdate = {
         text: t('header.update_text', { version: remoteVersion }),
         title: t('header.update_title', { remote: remoteVersion, local: localVersion }),
-        href: zipAsset ? zipAsset.browser_download_url : release.html_url
+        href: latest.url
       };
     } else {
       // Already current. This has to clear, because the check re-runs every 30
@@ -64,10 +61,13 @@ async _checkForUpdates() {
     this._applyUpdateBanner();
   } catch (e) {
     // Silently fail; update check is non-critical
+  } finally {
+    // Re-check every 30 minutes, after an early return too: latest is null
+    // while the server cannot reach GitHub, and an open page has to ask again
+    // rather than stop until it is reloaded. One timer, however often this runs.
+    clearTimeout(this._updateCheckTimer);
+    this._updateCheckTimer = setTimeout(() => this._checkForUpdates(), 30 * 60 * 1000);
   }
-
-  // Re-check every 30 minutes
-  setTimeout(() => this._checkForUpdates(), 30 * 60 * 1000);
 },
 
 /**
@@ -122,20 +122,6 @@ _isNewerVersion(remote, local) {
     if (!an && a !== b) return a > b;
   }
   return false;
-},
-
-// The release the banner offers: GitHub's latest (never a pre-release), or
-// with early access on the newest of all of them (Settings > Admin).
-async _latestHavenRelease() {
-  const headers = { Accept: 'application/vnd.github.v3+json' };
-  if (this.serverSettings?.update_channel_early !== 'true') {
-    const res = await fetch('https://api.github.com/repos/ancsemi/Haven/releases/latest', { headers });
-    return res.ok ? res.json() : null;
-  }
-  const res = await fetch('https://api.github.com/repos/ancsemi/Haven/releases?per_page=20', { headers });
-  if (!res.ok) return null;
-  const list = (await res.json()).filter(rel => rel && !rel.draft && rel.tag_name);
-  return list.reduce((best, rel) => (!best || this._isNewerVersion(rel.tag_name.replace(/^v/, ''), best.tag_name.replace(/^v/, '')) ? rel : best), null);
 },
 
 // ── Desktop App Banner (top bar only) ──────────────────

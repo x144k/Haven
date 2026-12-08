@@ -62,6 +62,28 @@ async function latestRelease({ early = false, headers = {} } = {}) {
   return list.reduce((best, rel) => (compareVersions(rel.tag_name, best.tag_name) > 0 ? rel : best));
 }
 
+// What the update banner offers (GET /api/version): { version, url } or null.
+// This asks GitHub at most once per channel every three hours, and every
+// member's page shares that answer, so browsers never contact GitHub
+// themselves. A failed check is kept just as long, so a server without
+// internet access does not try again on every page load.
+const BANNER_TTL_MS = 3 * 60 * 60 * 1000;
+const bannerCache = new Map(); // early → { offer, at }
+
+function bannerRelease({ early = false } = {}) {
+  const hit = bannerCache.get(early);
+  if (hit && Date.now() - hit.at < BANNER_TTL_MS) return hit.offer;
+  const offer = latestRelease({
+    early, headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'haven-update-check' },
+  }).then((rel) => {
+    // The server zip when the release has one, else the release page.
+    const zip = (rel.assets || []).find(a => a.name && a.name.endsWith('.zip'));
+    return { version: String(rel.tag_name || '').replace(/^v/, ''), url: zip ? zip.browser_download_url : rel.html_url };
+  }).catch(() => null);
+  bannerCache.set(early, { offer, at: Date.now() });
+  return offer;
+}
+
 function earlyAccessOn(db) {
   try {
     return db.prepare("SELECT value FROM server_settings WHERE key = 'update_channel_early'").get()?.value === 'true';
@@ -71,4 +93,4 @@ function earlyAccessOn(db) {
   }
 }
 
-module.exports = { compareVersions, parseVersion, latestRelease, earlyAccessOn };
+module.exports = { compareVersions, parseVersion, latestRelease, bannerRelease, earlyAccessOn };
