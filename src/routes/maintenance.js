@@ -344,6 +344,17 @@ module.exports = function registerMaintenance(deps) {
       console.error('[AutoBackup] Prune failed:', err);
     }
   }
+  // A restart mid-backup leaves its .partial zip behind, hidden from the
+  // backup list and from pruning. No backup has started yet, so clear them.
+  try {
+    if (fs.existsSync(AUTO_BACKUP_DIR)) {
+      for (const f of fs.readdirSync(AUTO_BACKUP_DIR)) {
+        if (/^\.partial-\d+-[0-9a-z]*\.zip$/.test(f)) fs.unlinkSync(path.join(AUTO_BACKUP_DIR, f));
+      }
+    }
+  } catch (err) {
+    console.warn('[AutoBackup] Could not remove an unfinished backup:', err.message);
+  }
 
   async function runAutoBackup() {
     try {

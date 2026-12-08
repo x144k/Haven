@@ -203,6 +203,16 @@ module.exports = function registerBackup(deps) {
       }
     });
   }
+  // The database copy (and its journal, if a write on it was cut off) goes
+  // only when its backup ends, so a restart mid-backup leaves it in the data
+  // folder. No backup has started yet, so clear them.
+  try {
+    for (const f of fs.readdirSync(DATA_DIR)) {
+      if (/^\.backup-\d+-[0-9a-z]*\.db(-journal)?$/.test(f)) fs.unlinkSync(path.join(DATA_DIR, f));
+    }
+  } catch (err) {
+    console.warn('[Backup] Could not remove temporary database copy:', err.message);
+  }
 
   // A bucket has no folder to walk: the live files the media index lists go in
   // one after another, each read only once the one before is in the zip, so
