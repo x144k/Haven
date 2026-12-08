@@ -2716,6 +2716,15 @@ module.exports = function register(socket, ctx) {
         return socket.emit('error-msg', 'Reactions are disabled in this channel');
       }
 
+      // Every reaction sends the message's whole list to the channel, and a
+      // run of digits passes for an emoji, so a message takes up to 20
+      // different ones, as many as a full role menu seeds. Anyone may still
+      // add one that is already there.
+      const emojis = db.prepare('SELECT DISTINCT emoji FROM reactions WHERE message_id = ?').all(data.messageId);
+      if (emojis.length >= 20 && !emojis.some(r => r.emoji === data.emoji)) {
+        return socket.emit('error-msg', 'Messages are limited to 20 different reactions');
+      }
+
       addReaction(db, data.messageId, socket.user.id, data.emoji);
       ctx.applySelfRoleReaction?.(socket, data.messageId, data.emoji, true);
       // On a message Ferry carried, the Discord copy gets the bot's reaction.
