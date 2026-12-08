@@ -1794,7 +1794,7 @@ module.exports = function register(socket, ctx) {
 
     try {
       const adminUser = db.prepare(
-        'SELECT username, password_hash, oidc_subject, totp_secret, totp_enabled FROM users WHERE id = ?'
+        'SELECT id, username, password_hash, oidc_subject, totp_secret, totp_enabled FROM users WHERE id = ?'
       ).get(socket.user.id);
       if (!adminUser) { transferAdminRef.value = false; return cb({ error: 'Admin user not found' }); }
 
