@@ -1400,6 +1400,9 @@ async _submitE2EPassword() {
 
   try {
     const usesPassphrase = this._e2eUsesPassphrase();
+    // The passphrase check and init() below run on one instance, so init()
+    // can use the backup the check opened.
+    const e2e = this.e2e || new HavenE2E();
     let wrappingKey = null;
     let valid;
     // Checked by the backup (or, for a password, by the server), not only
@@ -1411,7 +1414,7 @@ async _submitE2EPassword() {
       // made before anything is kept or run: with keys already on this
       // device, init() does not open the backup and would take any passphrase.
       wrappingKey = await HavenE2E.deriveWrappingKey(password);
-      const verdict = await this._checkE2EPassphrase(wrappingKey, password, prompt);
+      const verdict = await this._checkE2EPassphrase(e2e, wrappingKey, password, prompt);
       if (verdict === 'gone') return;
       if (verdict === 'again' || verdict === 'retry') {
         submitBtn.disabled = false;
@@ -1468,7 +1471,7 @@ async _submitE2EPassword() {
     this._e2eWrappingKey = wrappingKey;
 
     // Re-initialize E2E with the wrapping key
-    if (!this.e2e) this.e2e = new HavenE2E();
+    if (!this.e2e) this.e2e = e2e;
     const ok = await this.e2e.init(this.socket, wrappingKey);
 
     if (ok) {
@@ -1505,12 +1508,12 @@ async _submitE2EPassword() {
  *  the lock instead, 'wrong' for an incorrect one, 'again' or 'retry' once a
  *  message asks for it again (with the entry cleared or kept), or 'gone'
  *  when the prompt was closed or opened again meanwhile. */
-async _checkE2EPassphrase(wrappingKey, passphrase, prompt) {
+async _checkE2EPassphrase(e2e, wrappingKey, passphrase, prompt) {
   const errorEl = document.getElementById('e2e-pw-error');
   const say = (key) => { errorEl.textContent = t(key); errorEl.style.display = 'block'; };
   // The second of two matching entries.
   if (this._e2ePwFirstKey === wrappingKey) return 'confirmed';
-  const result = await (this.e2e || new HavenE2E()).checkWrappingKey(this.socket, wrappingKey);
+  const result = await e2e.checkWrappingKey(this.socket, wrappingKey);
   if (prompt !== this._e2ePwPrompt) return 'gone';
   const typedBefore = !!this._e2ePwFirstKey;
   this._e2ePwFirstKey = null;

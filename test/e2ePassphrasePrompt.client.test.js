@@ -104,6 +104,22 @@ test('with keys on this device, a passphrase that does not open the backup is re
   assert.equal(session.get('haven_e2e_wrap'), 'wrap:correct horse');
 });
 
+test('on a device without keys, init() runs on the instance that checked the passphrase, which opened the backup', async () => {
+  const { app, log, enter } = await makeApp();
+  // An auto-login with no keys here leaves no instance (_initE2E).
+  app.e2e = null;
+  const ran = [];
+  const { checkWrappingKey, init } = HavenE2E.prototype;
+  HavenE2E.prototype.checkWrappingKey = function (...args) { ran.push(this); return checkWrappingKey.apply(this, args); };
+  HavenE2E.prototype.init = function (...args) { ran.push(this); return init.apply(this, args); };
+  openForSync(app, log);
+  await enter('correct horse');
+  assert.deepEqual(log, ['check', 'init wrap:correct horse', 'sync']);
+  assert.equal(ran.length, 2);
+  assert.equal(ran[0], ran[1]);
+  assert.equal(app.e2e, ran[0]);
+});
+
 test('a reset asks for the passphrase though one is held, and goes ahead at once with one that opens the backup', async () => {
   const { app, session, log, enter, parts } = await makeApp({ held: 'wrap:held from sign-in' });
   await app._performE2EKeyReset();

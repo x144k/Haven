@@ -28,6 +28,7 @@ class HavenE2E {
     this._keysWereReset = false; // true when init generated fresh keys over existing server data
     this._serverBackupExists = false; // true if server has an encrypted backup (even if unwrap failed)
     this._freshlyGenerated = false; // true when init just generated new keys (triggers backup upload)
+    this._checked = null;      // { wrappingKey, jwk } checkWrappingKey opened, for the next init
   }
 
   /* ─── Public getters ──────────────────────────────── */
@@ -64,6 +65,11 @@ class HavenE2E {
    *                                    Null on auto-login (IndexedDB-only mode).
    */
   async init(socket, wrappingKey) {
+    // A private key checkWrappingKey unwrapped with this same key spares
+    // step 2 a second fetch and unwrap. It is dropped either way.
+    const checked = this._checked;
+    this._checked = null;
+    const checkedJwk = checked && checked.wrappingKey === wrappingKey ? checked.jwk : null;
     try {
       await this._openDB();
       this._keysWereReset = false;
@@ -105,7 +111,7 @@ class HavenE2E {
 
       /* 2. Cross-device: try server backup (only if we have a wrapping key) */
       if (!this._keyPair && socket && wrappingKey) {
-        const restored = await this._restoreFromServerWithState(socket, wrappingKey);
+        const restored = await this._restoreFromServerWithState(socket, wrappingKey, checkedJwk);
         this._keyPair = restored.pair;
         this._serverBackupState = restored.status;
         if (restored.status === 'present') this._serverBackupExists = true;
@@ -198,6 +204,7 @@ class HavenE2E {
       await this._saveLocal(pair);
       this._sharedKeys = {};
       this._signingPair = null;
+      this._checked = null;
       this._keyPair = pair;
       this._publicKeyJwk = publicKeyJwk;
       this._ready = true;
@@ -634,13 +641,15 @@ class HavenE2E {
    *   status = 'present': backup found (pair may still be null if unwrap failed)
    *   status = 'none':    server confirmed empty; caller may generate fresh keys
    *   status = 'unknown': network issue; caller MUST NOT overwrite server state
+   * checkedJwk is a private key checkWrappingKey just unwrapped with secret,
+   * which stands in for fetching and unwrapping the backup.
    */
-  async _restoreFromServerWithState(socket, secret) {
-    const probe = await this._fetchBackupWithState(socket);
+  async _restoreFromServerWithState(socket, secret, checkedJwk = null) {
+    const probe = checkedJwk ? { status: 'present' } : await this._fetchBackupWithState(socket);
     if (probe.status !== 'present') return { pair: null, status: probe.status };
     this._serverBackupExists = true;
     try {
-      const jwk = await this._unwrap(secret, probe.data.encryptedKey, probe.data.salt);
+      const jwk = checkedJwk || await this._unwrap(secret, probe.data.encryptedKey, probe.data.salt);
       const pair = await this._importPair(jwk);
       await this._saveLocal(pair);
       console.log('[E2E] Restored from server backup');
@@ -689,19 +698,24 @@ class HavenE2E {
   async clearGenerateCooldown() { await this._cooldownSet(null); }
 
   /**
-   * Whether wrappingKey opens the server backup, changing nothing here or on
-   * the server. A passphrase can only be checked this way: the server never
-   * sees it. Returns 'ok' if it does, else 'bad-password', 'no-backup' or
-   * 'network' as syncFromServer names them, or 'error' when the backup does
-   * not even decode (syncFromServer counts that as 'bad-password'): only a
-   * failed AES-GCM decrypt says the key is wrong.
+   * Whether wrappingKey opens the server backup, changing nothing stored here
+   * or on the server. A passphrase can only be checked this way: the server
+   * never sees it. Returns 'ok' if it does, else 'bad-password', 'no-backup'
+   * or 'network' as syncFromServer names them, or 'error' when the backup
+   * does not even decode (syncFromServer counts that as 'bad-password'):
+   * only a failed AES-GCM decrypt says the key is wrong. On 'ok' the private
+   * key it unwrapped is held for the next init(), which uses it if given the
+   * same key, so a device without keys of its own does not fetch and unwrap
+   * the backup a second time.
    */
   async checkWrappingKey(socket, wrappingKey) {
+    this._checked = null;
     const probe = await this._fetchBackupWithState(socket);
     if (probe.status === 'unknown') return 'network';
     if (probe.status === 'none') return 'no-backup';
     try {
-      await this._unwrap(wrappingKey, probe.data.encryptedKey, probe.data.salt);
+      const jwk = await this._unwrap(wrappingKey, probe.data.encryptedKey, probe.data.salt);
+      this._checked = { wrappingKey, jwk };
       return 'ok';
     } catch (err) {
       return err?.name === 'OperationError' ? 'bad-password' : 'error';
