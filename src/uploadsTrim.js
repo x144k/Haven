@@ -67,7 +67,7 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
 
     const pick = db.prepare(`
       SELECT m.id, m.content, m.e2e_files, m.poll_data, m.created_at FROM messages m
-      WHERE (m.content LIKE '%/uploads/%' OR m.e2e_files IS NOT NULL)
+      WHERE (m.content LIKE '%/uploads/%' OR m.e2e_files IS NOT NULL OR m.poll_data LIKE '%/uploads/%')
         AND ${deletableSql('m')}
         AND m.id NOT IN (SELECT message_id FROM pinned_messages)
         AND channel_id NOT IN (SELECT id FROM channels WHERE cleanup_exempt = 1)

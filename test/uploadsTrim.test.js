@@ -183,8 +183,7 @@ test('a poll the limit removes takes its pictures with it', async () => {
   const t = setup();
   t.file('q.png', 10);
   t.file('pic.png', 50);
-  // The question names a file, so the poll is picked; its picture is named
-  // only in poll_data.
+  // The question names a file too; its picture is named only in poll_data.
   const poll = t.msg('📊 Poll: which? /uploads/q.png', {
     poll: JSON.stringify({ question: 'which? /uploads/q.png', options: ['a', 'b'], images: ['/uploads/pic.png', null] }),
   });
@@ -192,6 +191,19 @@ test('a poll the limit removes takes its pictures with it', async () => {
   assert.equal(r.deleted, 1);
   assert.ok(!t.ids().includes(poll));
   assert.deepEqual(t.moved.sort(), ['pic.png', 'q.png']);
+  assert.ok(await uploadsSizeBytes(t.db) <= 20 * KB);
+});
+
+test('a poll whose question names no file is still picked for its pictures', async () => {
+  const t = setup();
+  t.file('pic.png', 50);
+  const poll = t.msg('📊 Poll: which?', {
+    poll: JSON.stringify({ question: 'which?', options: ['a', 'b'], images: ['/uploads/pic.png', null] }),
+  });
+  const r = await trimUploadsToLimit({ db: t.db, maxBytes: 20 * KB, extractPaths, move: t.move });
+  assert.equal(r.deleted, 1);
+  assert.ok(!t.ids().includes(poll));
+  assert.deepEqual(t.moved, ['pic.png']);
   assert.ok(await uploadsSizeBytes(t.db) <= 20 * KB);
 });
 
