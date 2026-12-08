@@ -2502,7 +2502,7 @@ app.post('/api/moderation/kick', modLimiter, express.json({ limit: '16kb' }), (r
   if (!userId || !Number.isInteger(userId)) return res.status(400).json({ error: 'userId required (integer)' });
   if (!channelCode || typeof channelCode !== 'string') return res.status(400).json({ error: 'channelCode required' });
 
-  const channel = db.prepare('SELECT id FROM channels WHERE code = ? AND is_dm = 0').get(channelCode);
+  const channel = db.prepare('SELECT id, code, name FROM channels WHERE code = ? AND is_dm = 0').get(channelCode);
   if (!channel) return res.status(404).json({ error: 'Channel not found' });
 
   const target = db.prepare('SELECT id, COALESCE(display_name, username) as username FROM users WHERE id = ?').get(userId);
@@ -2510,17 +2510,18 @@ app.post('/api/moderation/kick', modLimiter, express.json({ limit: '16kb' }), (r
   if (!modOutranks(auth, userId)) return res.status(403).json({ error: 'You can only kick people ranked below you' });
   httpModAudit(auth, 'user_kick', userId, target.username, { channel: channelCode });
 
-  db.prepare('DELETE FROM channel_members WHERE channel_id = ? AND user_id = ?').run(channel.id, userId);
-
+  // Told first, while their app still lists the channel and can name it.
   if (io) {
     const safeReason = typeof reason === 'string' ? reason.trim().slice(0, 200) : '';
     for (const [, s] of io.sockets.sockets) {
       if (s.user && s.user.id === userId) {
         s.emit('kicked', { channelCode, reason: safeReason });
-        s.leave(`channel:${channelCode}`);
       }
     }
   }
+  // Then the steps of an in-app removal: sub-channels, roles held there,
+  // the call and a fresh channel list go with the membership.
+  socketRuntime.removeChannelMember(channel, userId, { toast: false });
   socketRuntime?.rotatePrivateCodesAfterRemoval?.(channel.id);
 
   res.json({ success: true, message: `Kicked ${target.username}` });
@@ -2785,7 +2786,7 @@ app.post('/api/webhooks/:token/moderation/kick', webhookLimiter, express.json({ 
   if (!channelCode || typeof channelCode !== 'string') return res.status(400).json({ error: 'channelCode required' });
 
   // Only from the bot's own channel.
-  const channel = db.prepare('SELECT id FROM channels WHERE code = ? AND id = ? AND is_dm = 0').get(channelCode, webhook.channel_id);
+  const channel = db.prepare('SELECT id, code, name FROM channels WHERE code = ? AND id = ? AND is_dm = 0').get(channelCode, webhook.channel_id);
   if (!channel) return res.status(404).json({ error: 'Channel not found' });
   const target = db.prepare('SELECT id, COALESCE(display_name, username) as username, is_admin FROM users WHERE id = ?').get(userId);
   if (!target) return res.status(404).json({ error: 'User not found' });
@@ -2795,17 +2796,17 @@ app.post('/api/webhooks/:token/moderation/kick', webhookLimiter, express.json({ 
   if (!modOutranks(botAuth, userId)) return res.status(403).json({ error: 'This bot can only act on people ranked below the person who made it' });
   httpModAudit(botAuth, 'user_kick', userId, target.username, { channel: channelCode });
 
-  db.prepare('DELETE FROM channel_members WHERE channel_id = ? AND user_id = ?').run(channel.id, userId);
-
+  // Told first, while their app still lists the channel and can name it.
   if (io) {
     const safeReason = typeof reason === 'string' ? reason.trim().slice(0, 200) : '';
     for (const [, s] of io.sockets.sockets) {
       if (s.user && s.user.id === userId) {
         s.emit('kicked', { channelCode, reason: safeReason });
-        s.leave(`channel:${channelCode}`);
       }
     }
   }
+  // Then the steps of an in-app removal, as /api/moderation/kick does.
+  socketRuntime.removeChannelMember(channel, userId, { toast: false });
   socketRuntime?.rotatePrivateCodesAfterRemoval?.(channel.id);
   res.json({ success: true, message: `Kicked ${target.username}` });
 });

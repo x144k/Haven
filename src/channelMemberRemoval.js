@@ -6,12 +6,13 @@
 // the member list change. The caller has already checked that the remover
 // may do this, and rotates private codes afterwards.
 //
-//   removeChannelMember(ctx, channel, targetUserId, { quiet })
+//   removeChannelMember(ctx, channel, targetUserId, { quiet, toast })
 //
 // quiet leaves the member list for the caller to redraw, once, after
-// removing several people.
+// removing several people. toast: false leaves telling the member to the
+// caller, as a kick does with its own notice and reason.
 
-function removeChannelMember(ctx, channel, targetUserId, { quiet = false } = {}) {
+function removeChannelMember(ctx, channel, targetUserId, { quiet = false, toast = true } = {}) {
   const { io, db, state, getEnrichedChannels, emitOnlineUsers } = ctx;
   const { channelUsers } = state;
   const channelId = channel.id;
@@ -31,7 +32,7 @@ function removeChannelMember(ctx, channel, targetUserId, { quiet = false } = {})
     ts.leave(`channel:${channel.code}`);
     subs.forEach(sub => ts.leave(`channel:${sub.code}`));
     ts.emit('channels-list', getEnrichedChannels(targetUserId, ts.user.isAdmin, (room) => ts.join(room)));
-    ts.emit('toast', { message: `You were removed from #${channel.name}`, type: 'warning' });
+    if (toast) ts.emit('toast', { message: `You were removed from #${channel.name}`, type: 'warning' });
   }
   const channelRoom = channelUsers.get(channel.code);
   if (channelRoom) {
