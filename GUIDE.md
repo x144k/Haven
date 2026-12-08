@@ -1457,6 +1457,7 @@ the timestamp generators people already use work here too.
 
 | Key | Action |
 |-----|--------|
+| `Ctrl+/` (`Cmd+/` on a Mac) | List the keyboard shortcuts, also under **Settings → Shortcuts & desktop app** |
 | `Shift+Enter` | New line (on a phone or tablet, plain `Enter` is a new line and the Send button sends) |
 | `Ctrl+F` | Search messages |
 | `@` | Mention autocomplete |

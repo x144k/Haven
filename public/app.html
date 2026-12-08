@@ -1570,6 +1570,7 @@
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_advanced">Advanced</div>
           <div class="settings-nav-item" data-target="section-plugins">🧩 <span data-i18n="settings.nav.plugins">Plugins &amp; Themes</span></div>
+          <div class="settings-nav-item" data-target="section-keyboard-shortcuts">⌨️ <span data-i18n="settings.nav.keyboard_shortcuts">Keyboard Shortcuts</span></div>
           <div class="settings-nav-item" data-target="section-desktop-shortcuts" id="desktop-shortcuts-nav" style="display:none">⌨️ <span data-i18n="settings.nav.shortcuts">Shortcuts</span></div>
           <div class="settings-nav-item" data-target="section-desktop-app" id="desktop-app-nav" style="display:none">🖥️ <span data-i18n="settings.nav.desktop_app">Desktop App</span></div>
           <div class="settings-nav-item" data-target="section-debug">🐞 <span data-i18n="settings.nav.debug">Debug</span></div>
@@ -2647,6 +2648,13 @@
         <div id="plugin-list" class="plugin-list"></div>
         <h6 style="margin:14px 0 6px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted)" data-i18n="settings.plugins_section.themes_label">Themes</h6>
         <div id="theme-list" class="plugin-list"></div>
+      </div>
+
+      <!-- Keyboard Shortcuts: the list Ctrl+/ opens (app-ui.js) -->
+      <div class="settings-section" id="section-keyboard-shortcuts">
+        <h5 class="settings-section-title">⌨️ <span data-i18n="settings.keyboard_shortcuts_section.title">Keyboard Shortcuts</span></h5>
+        <p class="settings-desc" data-i18n="settings.keyboard_shortcuts_section.desc">The keys Haven answers to while its window is in front. Ctrl+/ (Cmd+/ on a Mac) opens the same list.</p>
+        <button type="button" class="btn-sm" id="shortcuts-show-btn" data-i18n="settings.keyboard_shortcuts_section.show_btn">Show keyboard shortcuts</button>
       </div>
 
       <!-- Desktop Shortcuts Section (only shown in Haven Desktop) -->
@@ -5742,6 +5750,16 @@
       <div class="media-gallery-body" id="threads-list-body">
         <div class="media-gallery-empty muted-text" data-i18n="thread_list.loading">Loading…</div>
       </div>
+    </div>
+  </div>
+  <!-- Keyboard shortcuts: Ctrl+/, or its button in Settings. The rows are
+       filled in on opening by _toggleShortcutsList (app-ui.js), which
+       focuses the box so the arrow keys scroll it. Above the picture viewer
+       (100020), as it lists the viewer's keys and opens over it. -->
+  <div class="modal-overlay" id="shortcuts-modal" style="display:none;z-index:100021">
+    <div class="modal" role="dialog" aria-modal="true" tabindex="-1" style="width:520px;outline:none">
+      <h3>⌨️ <span data-i18n="modals.keyboard_shortcuts.title">Keyboard Shortcuts</span></h3>
+      <div id="shortcuts-list"></div>
     </div>
   </div>
   <script src="/js/theme.js?v=4.29.56"></script>

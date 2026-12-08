@@ -5,6 +5,58 @@
 
 import { keepInColumn } from './keep-in-column.js?v=4.29.18';
 
+// What the list Ctrl+/ opens shows: each group's rows, as the keys (a space
+// between alternatives, + between keys pressed together) and what they do.
+// "mod" is Ctrl, or Cmd on a Mac, as the handlers take either; "ctrl" is
+// Ctrl everywhere. Kept by hand, so a key bound or dropped in a handler
+// (here, the message boxes, the message edit, the delete button, the
+// picture viewer) is added or dropped here too. A key that does nothing
+// for some members is left out for them by _toggleShortcutsList.
+const SHORTCUTS = {
+  navigate: [
+    ['mod+k', 'quick_switcher'],
+    ['alt+up alt+down', 'channel'],
+    ['alt+shift+up alt+shift+down', 'unread_channel'],
+    ['shift+esc', 'mark_all_read'],
+    ['mod+f', 'search'],
+    ['esc', 'close'],
+    ['esc', 'jump_latest'],
+    ['mod+slash', 'this_list'],
+  ],
+  write: [
+    ['enter', 'send'],
+    ['shift+enter', 'new_line'],
+    ['ctrl+enter', 'send_later'],
+    ['up', 'edit_last'],
+    ['tab enter', 'pick_suggestion'],
+    ['tab shift+tab', 'indent'],
+    ['mod+e', 'emoji'],
+    ['mod+g', 'gif'],
+    ['esc', 'cancel_voice'],
+  ],
+  format: [
+    ['mod+b', 'bold'],
+    ['mod+i', 'italic'],
+    ['mod+u', 'underline'],
+    ['mod+shift+x', 'strike'],
+    ['mod+shift+c', 'code'],
+    ['mod+shift+p', 'spoiler'],
+    ['mod+shift+f', 'color'],
+  ],
+  messages: [
+    ['shift+click', 'delete_now'],
+    ['esc', 'cancel_edit'],
+  ],
+  pictures: [
+    ['left right', 'picture'],
+    ['plus minus', 'zoom'],
+    ['0', 'zoom_reset'],
+  ],
+};
+// Keys shown as a sign; the other named keys have a translated name.
+const KEY_SIGNS = { up: '↑', down: '↓', left: '←', right: '→', plus: '+', minus: '-', slash: '/' };
+const KEY_NAMES = ['mod', 'ctrl', 'alt', 'shift', 'enter', 'esc', 'tab', 'click'];
+
 export default {
 
 _setupUI() {
@@ -256,7 +308,17 @@ _bindAppChrome() {
     // Ctrl+K = quick channel switcher
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && this._shortcutKey(e) === 'k') {
       e.preventDefault();
+      // It opens above the keyboard shortcuts list, which would take the
+      // next Escape from it, so the list closes, as Ctrl+/ closes the
+      // quick switcher.
+      if (document.getElementById('shortcuts-modal')?.style.display === 'flex') this._closeShortcutsList();
       this._openQuickSwitcher();
+    }
+    // Ctrl+/ = the list of keyboard shortcuts, open or closed. Shift is let
+    // through, as some layouts need it to type the slash. Once per press.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === '/') {
+      e.preventDefault();
+      if (!e.repeat) this._toggleShortcutsList();
     }
     // Ctrl+E = toggle emoji picker (open/close)
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && this._shortcutKey(e) === 'e' && this.currentChannel) {
@@ -406,6 +468,25 @@ _bindAppChrome() {
     const inFront = [...document.querySelectorAll(escapeOwners)].some(el => el.getClientRects().length > 0);
     if (inFront || inputTakesEscape(e.target) || this._recordingHotkeyFor) return;
     this._closeThread?.();
+  }, true);
+
+  // The keyboard shortcuts list also opens from its button in Settings. A
+  // click outside it closes it. It takes Escape for itself, or the rule
+  // above would close every modal, Settings among them, and the Escape
+  // listeners added later on the document, such as the voice recording
+  // bar's, would act on the same press. The two Escape rules before this
+  // one leave the key alone while a modal is open.
+  document.getElementById('shortcuts-show-btn')?.addEventListener('click', () => this._toggleShortcutsList());
+  const shortcuts = document.getElementById('shortcuts-modal');
+  shortcuts?.addEventListener('click', (e) => { if (e.target === shortcuts) this._closeShortcutsList(); });
+  // Back in the mobile app and the ✕ hide it themselves.
+  shortcuts?.addEventListener('modal-dismiss', () => this._closeShortcutsList());
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (shortcuts?.style.display !== 'flex') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    this._closeShortcutsList();
   }, true);
 
   // Theme popup toggle
@@ -660,6 +741,54 @@ _pasteIsLinkWithPreview(e) {
 },
 _shortcutKey(e) {
   return /^[a-z]$/i.test(e.key || '') ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : (e.key || '').toLowerCase();
+},
+// Opens the keyboard shortcuts list, or closes it when it is open. The rows
+// are drawn on opening, in the language and with the keys of this device:
+// Cmd and Option on a Mac, Ctrl and Alt elsewhere. Left out are keys that
+// do nothing for this member here, as their handlers check the same: Up
+// with its setting off, Ctrl+G on a server without GIF search they cannot
+// set up, and Enter on a touch screen, where it starts a new line unless
+// the Send button is hidden.
+_toggleShortcutsList() {
+  const modal = document.getElementById('shortcuts-modal');
+  if (!modal) return;
+  if (modal.style.display === 'flex') { this._closeShortcutsList(); return; }
+  const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
+  const own = { mod: mac ? 'cmd' : 'ctrl', alt: mac ? 'option' : 'alt' };
+  const keyName = (k) => KEY_SIGNS[k] || (KEY_NAMES.includes(k) ? t(`modals.keyboard_shortcuts.keys.${own[k] || k}`) : k.toUpperCase());
+  const off = new Set([
+    localStorage.getItem('haven_up_arrow_edit') === 'false' && 'edit_last',
+    document.documentElement.hasAttribute('data-no-gif') && 'gif',
+    !this._enterSends({}) && 'send',
+  ]);
+  const parts = Object.entries(SHORTCUTS).flatMap(([group, rows]) => {
+    const label = Object.assign(document.createElement('small'), { className: 'settings-group-label', textContent: t(`modals.keyboard_shortcuts.group_${group}`) });
+    label.style.marginTop = '0.875rem';
+    const table = Object.assign(document.createElement('div'), { className: 'shortcut-table' });
+    for (const [keys, what] of rows) {
+      if (off.has(what)) continue;
+      const row = Object.assign(document.createElement('div'), { className: 'shortcut-row' });
+      row.append(
+        Object.assign(document.createElement('span'), { className: 'shortcut-label', textContent: t(`modals.keyboard_shortcuts.${what}`) }),
+        Object.assign(document.createElement('span'), { className: 'shortcut-key', textContent: keys.split(' ').map(c => c.split('+').map(keyName).join('+')).join(' / ') }),
+      );
+      table.append(row);
+    }
+    return [label, table];
+  });
+  document.getElementById('shortcuts-list').replaceChildren(...parts);
+  // The quick switcher would sit above the list, so it closes, as on Escape.
+  document.getElementById('quick-switcher-overlay')?.remove();
+  // Focus goes into the list, so the arrow keys scroll it and what is typed
+  // stays out of the message box behind it. Closing gives it back.
+  this._shortcutsFocusBack = document.activeElement;
+  modal.style.display = 'flex';
+  modal.querySelector('.modal').focus();
+},
+_closeShortcutsList() {
+  document.getElementById('shortcuts-modal').style.display = 'none';
+  this._shortcutsFocusBack?.focus?.();
+  this._shortcutsFocusBack = null;
 },
 _pasteIfKeyMissed() {
   const at = Date.now();
