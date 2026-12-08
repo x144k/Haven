@@ -227,3 +227,44 @@ test('wrong passwords from other addresses do not stop the owner behind a sessio
   const check = await post('/verify-password', { password: PW }, { token: revoke.body.token, ip: owner });
   assert.equal(check.status, 200, JSON.stringify(check.body));
 });
+
+// Twenty wrong passwords sent at once from one address. Each check read the
+// count before bcrypt ran and noted a wrong password after it, so all twenty
+// passed the count before the first was noted.
+const bursts = [
+  ['/change-password', (user, ip) => (password) => post('/change-password', { currentPassword: password, newPassword: 'brand-new-pass-1' }, { token: user.token, ip })],
+  ['/login', (user, ip) => (password) => post('/login', { username: user.username, password, eulaVersion: '2.0', ageVerified: true }, { ip })],
+  ['self-purge-messages', (user, ip) => {
+    const emit = socketEvents(user, { ip });
+    return (password) => emit('self-purge-messages', { password });
+  }],
+];
+
+bursts.forEach(([check, sender], i) => {
+  test(`${check} lets ten of twenty wrong passwords sent together reach bcrypt`, async (t) => {
+    db.prepare("INSERT OR REPLACE INTO server_settings (key, value) VALUES ('allow_self_purge', 'true')").run();
+    const send = sender(account(), `203.0.113.${70 + i}`);
+    const compare = t.mock.method(require('../src/bcryptWorkers'), 'compare');
+    const replies = await Promise.all(Array.from({ length: 20 }, () => send('wrong-guess')));
+    assert.equal(compare.mock.callCount(), 10);
+    const held = replies.filter(r => /Too many wrong passwords/.test((r.body || r).error || ''));
+    assert.equal(held.length, 10, JSON.stringify(replies));
+  });
+});
+
+test('a password check that passes or throws does not count toward the ten', async (t) => {
+  const { token } = account();
+  for (let k = 0; k < 11; k++) {
+    const r = await post('/verify-password', { password: PW }, { token, ip: '203.0.113.81' });
+    assert.equal(r.status, 200, `right password ${k}: ${JSON.stringify(r.body)}`);
+  }
+  t.mock.method(console, 'error', () => {});
+  const compare = t.mock.method(require('../src/bcryptWorkers'), 'compare', async () => { throw new Error('The bcrypt worker stopped'); });
+  for (let k = 0; k < 10; k++) {
+    const r = await post('/verify-password', { password: 'wrong-guess' }, { token, ip: '203.0.113.82' });
+    assert.equal(r.status, 500, JSON.stringify(r.body));
+  }
+  compare.mock.restore();
+  const right = await post('/verify-password', { password: PW }, { token, ip: '203.0.113.82' });
+  assert.equal(right.status, 200, JSON.stringify(right.body));
+});

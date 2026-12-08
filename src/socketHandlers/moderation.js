@@ -6,7 +6,7 @@ const { clearChannelRuntimeState } = require('../channelRotation');
 const { ipBanRefusal } = require('../ipBanGuard');
 const { deletableSql } = require('../protectedMessages');
 const { scrubUserMessages } = require('../scrubMessages');
-const { revokeSessions, forgetSession, sessionPwBlocked, notePwFail } = require('../auth');
+const { revokeSessions, forgetSession, sessionPwBlocked, pwAttempt } = require('../auth');
 const { notifyStaffOfTimeout } = require('../staffTimeoutNotice');
 
 // A scrub or purge leaves protected messages, and thread heads holding one,
@@ -817,9 +817,8 @@ module.exports = function register(socket, ctx) {
     if (sessionPwBlocked(uid, ip)) return cb({ error: 'Too many wrong passwords for this account. Wait a few minutes and try again.' });
     let validPw;
     try {
-      validPw = await bcrypt.compare(password, userRow.password_hash);
+      validPw = await pwAttempt(uid, ip, () => bcrypt.compare(password, userRow.password_hash));
       if (!validPw) {
-        notePwFail(uid, ip);
         return cb({ error: 'Incorrect password' });
       }
     } catch (err) {

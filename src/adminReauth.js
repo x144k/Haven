@@ -35,8 +35,7 @@ async function checkAdminReauth(db, userId, { password, code, ip } = {}) {
   if (hasLocalPassword(user)) {
     if (typeof password !== 'string' || !password) return 'Enter your password';
     if (auth.sessionPwBlocked(user.id, ip)) return 'Too many wrong passwords for this account. Wait a few minutes and try again.';
-    if (!(await bcrypt.compare(password, user.password_hash))) {
-      auth.notePwFail(user.id, ip);
+    if (!(await auth.pwAttempt(user.id, ip, () => bcrypt.compare(password, user.password_hash)))) {
       return 'Incorrect password';
     }
   }

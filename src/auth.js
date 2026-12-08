@@ -139,6 +139,25 @@ function _clearPwFails(userId, ip) {
   const rest = _pwFailsRecent(userId).filter(f => f.ip !== ip);
   if (rest.length) _pwFails.set(userId, rest); else _pwFails.delete(userId);
 }
+// Counts a password from `ip` as a wrong one while `check`, the bcrypt
+// compare, runs, and keeps it counted only if it was wrong. When a wrong
+// password was noted only after bcrypt answered, passwords sent together all
+// passed the limit before the first was noted. Call this straight after the
+// limit check, with no await between the two. If `check` throws, nothing is
+// counted.
+async function _pwAttempt(userId, ip, check) {
+  const attempt = { t: Date.now(), ip };
+  _pwFails.set(userId, [..._pwFailsRecent(userId), attempt]);
+  let ok;
+  try {
+    ok = await check();
+  } finally {
+    const rest = _pwFailsRecent(userId).filter(f => f !== attempt);
+    if (rest.length) _pwFails.set(userId, rest); else _pwFails.delete(userId);
+  }
+  if (!ok) _notePwFail(userId, ip);
+  return ok;
+}
 const PW_BLOCKED_MSG = 'Too many wrong passwords for this account. Wait a few minutes and try again.';
 // For code checks outside login (transfer-admin): the same per-account limit
 // as the login code prompt, so a stolen session cannot guess its way past.
@@ -814,7 +833,7 @@ router.post('/login', authLimiter, async (req, res) => {
     // Per account, whatever address the attempts come from: the address
     // limit alone can be stepped around behind a proxy that is trusted.
     if (_pwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     // (#5300 DM-preservation) If the original password didn't match, fall
     // back to the temp hash set by an admin reset. Tracking which one matched
     // controls two downstream behaviors:
@@ -830,7 +849,6 @@ router.post('/login', authLimiter, async (req, res) => {
       } catch { usedTemp = false; }
     }
     if (!okWithOriginal && !usedTemp) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     _clearPwFails(user.id, req.ip);
@@ -946,12 +964,14 @@ router.post('/ban-appeal', authLimiter, async (req, res) => {
     if (_pwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
 
     let ok = false;
-    try { ok = await bcrypt.compare(password, user.password_hash); } catch { ok = false; }
-    if (!ok && user.temp_password_hash) {
-      try { ok = await bcrypt.compare(password, user.temp_password_hash); } catch { ok = false; }
-    }
+    await _pwAttempt(user.id, req.ip, async () => {
+      try { ok = await bcrypt.compare(password, user.password_hash); } catch { ok = false; }
+      if (!ok && user.temp_password_hash) {
+        try { ok = await bcrypt.compare(password, user.temp_password_hash); } catch { ok = false; }
+      }
+      return ok;
+    });
     if (!ok) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
@@ -1029,11 +1049,10 @@ router.post('/change-password-required', authLimiter, async (req, res) => {
     if (oldPassword) {
       if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
       let matchesOriginal = false;
-      try { matchesOriginal = await bcrypt.compare(oldPassword, user.password_hash); } catch { /* unusable stored hash counts as no match, so this fails closed */ }
+      try { matchesOriginal = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(oldPassword, user.password_hash)); } catch { /* unusable stored hash counts as no match, so this fails closed */ }
       if (matchesOriginal) {
         preserved = true;
       } else {
-        _notePwFail(user.id, req.ip);
         return res.status(401).json({ error: 'Old password did not match', code: 'old_password_invalid' });
       }
     }
@@ -1266,8 +1285,7 @@ router.post('/totp/verify-setup', authLimiter, async (req, res) => {
       const password = typeof req.body.password === 'string' ? req.body.password : '';
       if (!password) return res.status(400).json({ error: 'Enter your password to turn on 2FA' });
       if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-      if (!(await bcrypt.compare(password, user.password_hash))) {
-        _notePwFail(user.id, req.ip);
+      if (!(await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash)))) {
         return res.status(401).json({ error: 'Incorrect password' });
       }
     }
@@ -1351,9 +1369,8 @@ router.post('/totp/disable', authLimiter, async (req, res) => {
     }
 
     if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Incorrect password' });
     }
 
@@ -1410,9 +1427,8 @@ router.post('/totp/regenerate-backup', authLimiter, async (req, res) => {
     }
 
     if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Incorrect password' });
     }
 
@@ -1464,9 +1480,8 @@ router.post('/change-password', authLimiter, async (req, res) => {
     }
 
     if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(currentPassword, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(currentPassword, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Current password is incorrect' });
     }
 
@@ -1534,9 +1549,8 @@ router.post('/revoke-sessions', authLimiter, async (req, res) => {
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!password) return res.status(400).json({ error: 'Password required' });
     if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Password is incorrect' });
     }
 
@@ -1586,9 +1600,8 @@ router.post('/verify-password', authLimiter, async (req, res) => {
     const user = await getAsyncDb().prepare('SELECT id, password_hash FROM users WHERE id = ?').get(session.id);
     if (!user || !hasLocalPassword(user)) return res.status(401).json({ valid: false, error: 'Invalid credentials' });
     if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ valid: false, error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ valid: false, error: 'Invalid credentials' });
     }
     res.json({ valid: true });
@@ -1737,9 +1750,8 @@ router.post('/recovery-codes/generate', authLimiter, async (req, res) => {
     if (!user) return res.status(401).json({ error: 'User not found' });
 
     if (_sessionPwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Incorrect password' });
     }
 
@@ -1864,9 +1876,8 @@ router.post('/admin-recover', authLimiter, async (req, res) => {
     // Without it this route was a second door to guess the admin's password
     // at, held back only by a limit per address.
     if (_pwBlocked(user.id, req.ip)) return res.status(429).json({ error: PW_BLOCKED_MSG });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await _pwAttempt(user.id, req.ip, () => bcrypt.compare(password, user.password_hash));
     if (!valid) {
-      _notePwFail(user.id, req.ip);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     // The password alone is not enough when the account has two-factor on:
@@ -2609,4 +2620,4 @@ router.get('/oidc/callback', authLimiter, async (req, res) => {
   }
 });
 
-module.exports = { router, verifyToken, verifyTokenAsync, issueBotToken, forgetSession: _forgetPwv, revokeSessions, provisionNewUser, generateChannelCode, generateToken, generateTokenAsync, generateConnectToken, authLimiter, acceptTotpCode, totpLimited, noteTotpFail, sessionPwBlocked: _sessionPwBlocked, notePwFail: _notePwFail };
+module.exports = { router, verifyToken, verifyTokenAsync, issueBotToken, forgetSession: _forgetPwv, revokeSessions, provisionNewUser, generateChannelCode, generateToken, generateTokenAsync, generateConnectToken, authLimiter, acceptTotpCode, totpLimited, noteTotpFail, sessionPwBlocked: _sessionPwBlocked, pwAttempt: _pwAttempt };

@@ -1245,8 +1245,7 @@ module.exports = function register(socket, ctx) {
     const ip = require('../clientIp').socketClientIp(socket);
     if (auth.sessionPwBlocked(uid, ip)) return cb({ error: 'Too many wrong passwords for this account. Wait a few minutes and try again.' });
     try {
-      if (!(await bcrypt.compare(password, userRow.password_hash))) {
-        auth.notePwFail(uid, ip);
+      if (!(await auth.pwAttempt(uid, ip, () => bcrypt.compare(password, userRow.password_hash)))) {
         return cb({ error: 'Incorrect password' });
       }
     } catch (err) {
