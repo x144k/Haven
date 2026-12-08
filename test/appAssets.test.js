@@ -138,6 +138,16 @@ test('a file that vanishes mid-walk sends the page unprefixed instead of failing
 test('server.js mounts the handler and stamps the app page with it', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(src, /app\.use\('\/v\/:id', appAssets\.serve\)/);
-  assert.match(src, /app\.get\('\/app',[\s\S]*?appAssets\.stampPage\(html\)[\s\S]*?\n\}\);/);
-  assert.ok(src.indexOf("app.use('/v/:id'") < src.indexOf("app.get('/app'"));
+  assert.match(src, /app\.get\(\['\/app', '\/app\.html'\],[\s\S]*?appAssets\.stampPage\(html\)[\s\S]*?\n\}\);/);
+  assert.ok(src.indexOf("app.use('/v/:id'") < src.indexOf("app.get(['/app'"));
+});
+
+test('/app.html, the address Copy link shares, gets the stamped page too', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const route = src.indexOf("app.get(['/app', '/app.html'],");
+  assert.ok(route > 0);
+  // Behind the static files it would never run for /app.html: they would
+  // send public/app.html as it is on disk, linking each file at its plain
+  // path, so the browser would fetch and keep a second copy of each.
+  assert.ok(route < src.indexOf("app.use(express.static(path.join(__dirname, 'public')"));
 });

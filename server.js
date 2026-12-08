@@ -710,6 +710,19 @@ app.use('/games/roms', express.static(GAMES_ROMS_DIR, { dotfiles: 'deny', maxAge
 const appAssets = require('./src/appAssets').createAppAssets(path.join(__dirname, 'public'));
 app.use('/v/:id', appAssets.serve);
 
+// ── App page ─────────────────────────────────────────────
+// Ahead of the static files, so /app.html (the address Copy link shares)
+// gets this stamped page too instead of the file as it is on disk.
+app.get(['/app', '/app.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  // Inject current version into cache-busting query strings so client
+  // assets are never served stale after an update (especially in Electron).
+  const ver = require('./package.json').version;
+  let html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
+  html = html.replace(/(\?v=)[^"']*/g, `$1${ver}`);
+  res.type('html').send(appAssets.stampPage(html));
+});
+
 // ── Static files with caching ────────────────────────────
 app.use(express.static(path.join(__dirname, 'public'), {
   dotfiles: 'deny',       // block .env, .git, etc.
@@ -1169,16 +1182,6 @@ app.post('/api/tunnel/sync', express.json(), async (req, res) => {
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-app.get('/app', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
-  // Inject current version into cache-busting query strings so client
-  // assets are never served stale after an update (especially in Electron).
-  const ver = require('./package.json').version;
-  let html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
-  html = html.replace(/(\?v=)[^"']*/g, `$1${ver}`);
-  res.type('html').send(appAssets.stampPage(html));
 });
 
 // ── Vanity invite link (/invite/:code) ────────────────
