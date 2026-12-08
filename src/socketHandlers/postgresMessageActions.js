@@ -11,7 +11,7 @@ const { messageChannel, messageChannelMember, messageForAction, messageAuthor,
 const protectedMessages = require('../protectedMessages');
 const createPermissions = require('./asyncPermissions');
 const { editChannelCode, isString, sanitizeText, utcStamp } = require('./helpers');
-const { postingSettings, checkText } = require('./postgresPosting');
+const { postingSettings, checkText, pingSafe } = require('./postgresPosting');
 
 const unavailable = 'This message feature is not available on this server yet';
 
@@ -135,7 +135,7 @@ function createPostgresMessageActions(io, db, channelMembers) {
       } else {
         const mute = muteNotice(await getActiveMute(tx, user.id));
         if (mute) throw new Error(mute);
-        content = sanitizeText(content);
+        content = sanitizeText(await pingSafe(tx, content, user, channel.id, permissions));
         if (!content) return;
         if (editNeedsOriginalImage(content) && !message.original_name) {
           throw new Error('Cannot change a text message into an image');

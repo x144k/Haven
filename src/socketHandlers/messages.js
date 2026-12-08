@@ -73,7 +73,7 @@ module.exports = function register(socket, ctx) {
   // @everyone, @here and @Role reach whole groups, so only people allowed
   // mention_everyone may send them; for anyone else a zero-width space after
   // the @ keeps the text and stops the ping. send-message has always done
-  // this; threads, polls and scheduled messages skipped it.
+  // this; threads, polls, scheduled messages and edits skipped it.
   function pingSafe(content, userId, channelId) {
     if (typeof content !== 'string' || !content.includes('@')) return content;
     const u = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId);
@@ -2310,7 +2310,7 @@ module.exports = function register(socket, ctx) {
     const editMute = channel.is_dm ? null : activeMuteNotice(socket.user.id);
     if (editMute) return socket.emit('error-msg', editMute);
 
-    const newContent = sanitizeText(data.content.trim());
+    const newContent = sanitizeText(pingSafe(data.content.trim(), socket.user.id, channel.id));
     if (!newContent) return;
 
     // Edits get the same link policy as sends. Without this the filter is

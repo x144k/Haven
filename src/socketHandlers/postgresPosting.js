@@ -31,6 +31,14 @@ async function checkText(db, text, user, saved, { surface, effectiveLevel, markd
   if (!verdict.ok) throw new Error(verdict.message);
 }
 
+// @everyone, @here and @Role need mention_everyone, when sent and when edited in.
+async function pingSafe(db, content, user, channelId, permissions) {
+  if (!content.includes('@') || user.isAdmin ||
+      await permissions.userHasPermission(user.id, 'mention_everyone', channelId)) return content;
+  const roles = await db.prepare('SELECT name FROM roles').all();
+  return stripRoleMentions(content.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1'), roles.map(role => role.name));
+}
+
 function refuseYoungAccount(socket, saved, effectiveLevel) {
   const { isAdmin, createdAt } = socket.user;
   const minutes = automod.newAccountWaitMinutes({ isAdmin, createdAt, effectiveLevel }, saved);
@@ -131,11 +139,7 @@ function createPostgresPosting(io, db, readPositions, channelMembers) {
     // Thread composers send text directly. The main composer also parses
     // slash commands before a message can reach the database.
     if ((!thread && parseSlash(content)) || needsUnmigratedSend(data, content)) throw new Error(unavailable);
-    if (content.includes('@') && !user.isAdmin &&
-        !await permissions.userHasPermission(user.id, 'mention_everyone', channel.id)) {
-      const roles = await tx.prepare('SELECT name FROM roles').all();
-      content = stripRoleMentions(content.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1'), roles.map(role => role.name));
-    }
+    content = await pingSafe(tx, content, user, channel.id, permissions);
     const cleaned = sanitizeText(content.trim());
     await checkText(tx, cleaned, user, saved, { surface: 'message', effectiveLevel: level, markdown: true });
     return cleaned;
@@ -293,4 +297,4 @@ function createPostgresPosting(io, db, readPositions, channelMembers) {
   };
 }
 
-module.exports = { createPostgresPosting, postingSettings, checkText };
+module.exports = { createPostgresPosting, postingSettings, checkText, pingSafe };
