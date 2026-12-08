@@ -477,7 +477,8 @@ _listenChannelsAndMessages() {
         // Server mute and members muted for you are decided below, once it is
         // known whether this is a DM or mentions you (app-server-mute.js).
         const _isMuted = _mutedChs.includes(data.channelCode);
-        if (!_isMuted) {
+        // A muted channel can let a ping through (app-server-mute.js).
+        if (!_isMuted || this._muteLetsThrough(data.channelCode, this._pingsMe(data.message))) {
           // Check if message contains @mention of current user.
           // Escape regex chars and use non-word lookahead so usernames
           // containing spaces or symbols still match. (#5273)
@@ -548,8 +549,9 @@ _listenChannelsAndMessages() {
           this._updateBadge(data.channelCode);
         }
       }
-      // Don't play notification sounds for your own messages in other channels
-      if (data.message.user_id !== this.user.id && !_isMuted2) {
+      // Don't play notification sounds for your own messages in other channels.
+      // A muted channel can let a ping through (app-server-mute.js).
+      if (data.message.user_id !== this.user.id && (!_isMuted2 || this._muteLetsThrough(data.channelCode, this._pingsMe(data.message)))) {
         // Check @mention even in other channels (escape username, no \b so spaces work). (#5273)
         const _meEsc2 = (this.user.username || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const mentionRegex = new RegExp(`@${_meEsc2}(?!\\w)`, 'i');

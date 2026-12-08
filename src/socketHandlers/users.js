@@ -736,7 +736,8 @@ module.exports = function register(socket, ctx) {
       'channel_order',
       // Muting, for yourself (app-server-mute.js): this server ('all' or
       // 'mentions') and members muted for you (a JSON list of user ids).
-      'server_mute', 'muted_users',
+      // mentions_through_mute: 'true' lets pings through muted channels.
+      'server_mute', 'muted_users', 'mentions_through_mute',
       // How pictures sent together show for you (#5799): 'grid' or
       // 'stacked'. No row follows the server's media_group_layout.
       'media_group_layout',
@@ -771,6 +772,7 @@ module.exports = function register(socket, ctx) {
       if (!stored) return;
     }
     if (key === 'server_mute' && value !== 'all' && value !== 'mentions') return;
+    if (key === 'mentions_through_mute' && value !== 'true' && value !== 'false') return;
     if (key === 'media_group_layout' && !MEDIA_GROUP_LAYOUTS.includes(value)) return;
     if (key === 'dm_sort' && !DM_SORT_MODES.includes(value)) return;
     // Members pick from Haven's own themes and the published theme files. A

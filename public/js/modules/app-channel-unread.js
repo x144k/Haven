@@ -619,8 +619,9 @@ _fireNativeNotification(message, channelCode, opts) {
   // Per-channel mute: client-side muted channels list (defense-in-depth; callers
   // should also check, but bots / webhooks have user_id=null which can slip through
   // edge cases such as channels-list re-seeding or future notification paths).
+  // A ping can still come through (app-server-mute.js).
   const _mutedChsNotif = this._mutedChannelList();
-  if (_mutedChsNotif.includes(channelCode)) return;
+  if (_mutedChsNotif.includes(channelCode) && !this._muteLetsThrough(channelCode, !!(opts?.isMention || opts?.isReply))) return;
   // Check per-type notification toggles
   const n = this.notifications;
   if (opts && opts.isMention && n.mentionsEnabled) { /* allowed */ }

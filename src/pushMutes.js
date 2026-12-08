@@ -69,13 +69,26 @@ function pingedRecipients(db, { channelId, messageContent, replyToUserId, userId
   return pinged;
 }
 
+// A muted channel still pushes those who let @mentions through muted
+// channels (Settings > Sounds, preference mentions_through_mute) when the
+// message pings them, as pingedRecipients counts it. A muted DM stays
+// quiet. Returns the Set of the given user ids it still pushes.
+function pingedThroughMute(db, { channelId, messageContent, replyToUserId, userIds }) {
+  const ids = [...new Set((userIds || []).map(Number).filter(Number.isInteger))];
+  if (!ids.length) return new Set();
+  const ph = ids.map(() => '?').join(',');
+  const on = db.prepare(`SELECT user_id FROM user_preferences WHERE key = 'mentions_through_mute' AND value = 'true' AND user_id IN (${ph})`).all(...ids).map(r => r.user_id);
+  if (!on.length || (db.prepare('SELECT is_dm FROM channels WHERE id = ?').get(channelId) || {}).is_dm) return new Set();
+  return pingedRecipients(db, { channelId, messageContent, replyToUserId, userIds: on });
+}
+
 function defaultQuietRecipients(db, { channelId, messageContent, replyToUserId }) {
   const ch = db.prepare('SELECT code, is_dm, default_notify FROM channels WHERE id = ?').get(channelId) || {};
   if (ch.is_dm || !['muted', 'mentions'].includes(ch.default_notify)) return new Set();
   const chosen = new Set(db.prepare('SELECT user_id FROM user_channel_prefs WHERE channel_code = ?').all(ch.code).map(r => r.user_id));
   const members = db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ?').all(channelId).map(r => r.user_id).filter(id => !chosen.has(id));
-  const pinged = ch.default_notify === 'mentions' ? pingedRecipients(db, { channelId, messageContent, replyToUserId, userIds: members }) : new Set();
+  const pinged = (ch.default_notify === 'mentions' ? pingedRecipients : pingedThroughMute)(db, { channelId, messageContent, replyToUserId, userIds: members });
   return new Set(members.filter(id => !pinged.has(id)));
 }
 
-module.exports = { quietRecipients, pingedRecipients, defaultQuietRecipients };
+module.exports = { quietRecipients, pingedRecipients, pingedThroughMute, defaultQuietRecipients };

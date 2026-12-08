@@ -83,7 +83,7 @@ const registerNameColor = require('./nameColor');
 const registerModCases = require('./modCases');
 const registerPermExceptions = require('./permExceptions');
 const modCases = require('../modCases');
-const { quietRecipients, pingedRecipients, defaultQuietRecipients } = require('../pushMutes');
+const { quietRecipients, pingedRecipients, pingedThroughMute, defaultQuietRecipients } = require('../pushMutes');
 const registerForumUnread = require('./forumUnread');
 const registerThreadReadState = require('./threadReadState');
 const registerForumVotes = require('./forumVotes');
@@ -1417,12 +1417,18 @@ function setupSocketHandlers(io, db, opts = {}) {
       // channel up front so we can skip both web-push AND FCM for anyone
       // who's muted it. Was previously localStorage-only, which the mobile
       // app had no visibility into, so muted users still got pushed.
+      // Those who let @mentions through muted channels still get a push
+      // for a message that pings them (src/pushMutes.js).
       let mutedUserIds = new Set();
       try {
         const mutedRows = db.prepare(
           'SELECT user_id FROM user_channel_prefs WHERE channel_code = ? AND muted = 1'
         ).all(channelCode);
-        mutedUserIds = new Set(mutedRows.map(r => r.user_id));
+        const pingedThrough = pingedThroughMute(db, {
+          channelId, userIds: mutedRows.map(r => r.user_id), replyToUserId: pushOpts.replyToUserId,
+          messageContent: pushOpts.pingText != null ? pushOpts.pingText : messageContent,
+        });
+        mutedUserIds = new Set(mutedRows.map(r => r.user_id).filter(id => !pingedThrough.has(id)));
       } catch (err) {
         // Runs per message. Pushes still go out, but people who muted this
         // channel get them too, so say so (throttled).

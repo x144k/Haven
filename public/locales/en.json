@@ -2006,6 +2006,8 @@
       "notifications_hint": "Sounds, pop-ups and push notifications for every message on this device (off by default). @Mentions, replies, and DMs always notify.",
       "mute_server": "Mute this server",
       "mute_server_hint": "Silences sounds, pop-ups, push notifications and the taskbar badge from this server. DMs still come through. Saved on your account, so it applies on every device. You can also right-click the server's icon.",
+      "mentions_through_mute": "Let @mentions through muted channels",
+      "mentions_through_mute_hint": "A channel you muted still notifies you, push included, when someone @mentions you, a role you hold, @everyone or @here, or replies to you. Muted DMs stay quiet. Saved on your account, so it applies on every device.",
       "direct_messages": "Direct Messages",
       "popup_limit": "Limit pop-up notifications",
       "popup_off": "Off (show every one)",

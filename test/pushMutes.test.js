@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const Database = require('better-sqlite3');
 
-const { quietRecipients, pingedRecipients } = require('../src/pushMutes');
+const { quietRecipients, pingedRecipients, pingedThroughMute } = require('../src/pushMutes');
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -90,4 +90,20 @@ test('Do Not Disturb sends no push, even for a DM or a mention', () => {
   assert.ok(dm.has(5) && !dm.has(6));
   const mention = quietRecipients(db, { channelId: 10, senderUserId: 1, messageContent: 'hey @dee' });
   assert.ok(mention.has(5));
+});
+
+test('a muted channel still pushes a ping to those who let @mentions through, and nothing else', () => {
+  const db = freshDb();
+  db.prepare("INSERT INTO user_preferences (user_id, key, value) VALUES (2, 'mentions_through_mute', 'true'), (3, 'mentions_through_mute', 'false')").run();
+  db.prepare("INSERT INTO roles (id, name) VALUES (1, 'Mods')").run();
+  db.prepare('INSERT INTO user_roles (user_id, role_id, channel_id) VALUES (2, 1, NULL)').run();
+  const through = (messageContent, extra = {}) =>
+    [...pingedThroughMute(db, { channelId: 10, messageContent, userIds: [2, 3, 4], ...extra })].sort();
+  assert.deepEqual(through('hey @ann'), [2]);
+  assert.deepEqual(through('@here standup'), [2], 'only those who chose it');
+  assert.deepEqual(through('ping @mods'), [2], 'a role you hold');
+  assert.deepEqual(through('sounds good', { replyToUserId: 2 }), [2], 'a reply to you');
+  assert.deepEqual(through('hey @Bobby'), [], 'switched off');
+  assert.deepEqual(through('just chatting'), [], 'an ordinary message');
+  assert.deepEqual([...pingedThroughMute(db, { channelId: 20, messageContent: 'psst @ann', userIds: [2] })], [], 'a muted DM stays quiet');
 });

@@ -12,6 +12,7 @@ function freshDb(level) {
     CREATE TABLE user_channel_prefs (user_id INTEGER, channel_code TEXT, muted INTEGER DEFAULT 0, PRIMARY KEY (user_id, channel_code));
     CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT, mentionable INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE user_roles (user_id INTEGER, role_id INTEGER, channel_id INTEGER);
+    CREATE TABLE user_preferences (user_id INTEGER, key TEXT, value TEXT, PRIMARY KEY (user_id, key));
   `);
   db.prepare('INSERT INTO users (id, username, display_name) VALUES (1, ?, ?), (2, ?, ?), (3, ?, ?), (4, ?, ?)').run('sender', 'Sender', 'ann', 'Ann', 'bob', 'Bob', 'cat', 'Cat');
   db.prepare('INSERT INTO channels (id, code, is_dm, default_notify) VALUES (10, ?, 0, ?), (20, ?, 1, ?)').run('aaaaaaaa', level, 'bbbbbbbb', level);
@@ -33,6 +34,15 @@ test('a Mentions default lets mentions, replies and everyone pings through', () 
   assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: 'hi @ann' })), []);
   assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: 'ok', replyToUserId: 2 })), []);
   assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: '@everyone hi' })), []);
+});
+test('a Muted default lets a ping through for those who let @mentions through muted channels', () => {
+  const db = freshDb('muted');
+  db.prepare("INSERT INTO user_preferences (user_id, key, value) VALUES (2, 'mentions_through_mute', 'true')").run();
+  assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: 'hi @ann' })), []);
+  assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: 'ok', replyToUserId: 2 })), []);
+  assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: 'hello' })), [2], 'an ordinary message stays quiet');
+  db.prepare("UPDATE user_preferences SET value = 'false' WHERE user_id = 2").run();
+  assert.deepEqual(ids(defaultQuietRecipients(db, { channelId: 10, messageContent: 'hi @ann' })), [2], 'switched off, the ping stays quiet');
 });
 test('a person who chose All or Muted for themselves is left to their own choice', () => {
   const db = freshDb('muted');

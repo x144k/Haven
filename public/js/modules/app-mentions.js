@@ -44,7 +44,9 @@ _mentionsMerge(channels) {
   const upTo = this._mentionsSeenUpTo();
   const list = this._unseenMentions || (this._unseenMentions = []);
   const viewing = document.visibilityState === 'visible' ? this.currentChannel : null;
-  const muted = this._mutedChannels();
+  // Every one counted is a ping, so letting @mentions through muted channels
+  // (app-server-mute.js) counts muted channels too.
+  const muted = this._mentionsThroughMute?.() ? new Set() : this._mutedChannels();
   const fresh = (channels || []).filter(ch => !ch.is_dm && ch.code !== viewing && !muted.has(ch.code) && Array.isArray(ch.unreadMentionIds))
     .flatMap(ch => ch.unreadMentionIds.filter(id => id > upTo && !list.some(m => m.id === id)).map(id => ({ c: ch.code, id })));
   if (!fresh.length) return;

@@ -14,6 +14,12 @@
 // stop making sounds, pop-ups and push notifications for you, mentions and
 // DMs included. Only you are affected (preference muted_users). The
 // moderator action that stops someone posting is Timeout.
+//
+// Let @mentions through muted channels (Settings > Sounds, preference
+// mentions_through_mute, off by default): a channel you muted still sounds,
+// pops up and pushes for a message that pings you, and counts @yourname or
+// a reply to you on the @ button. A muted DM stays quiet, and so does a
+// server set to Mute all.
 
 const MODES = ['all', 'mentions'];
 
@@ -46,6 +52,29 @@ _notifyBlockedByMutes({ senderId, isDm, isMention, isReply, channelCode }) {
   if (mode === 'all') return !isDm;
   if (mode === 'mentions' && !isDm && !isMention) return true;
   return !isDm && !isMention && !isReply && !!channelCode && this._channelNotifyLevel(channelCode) === 'mentions';
+},
+
+_mentionsThroughMute() {
+  return this._userPrefs?.mentions_through_mute === 'true';
+},
+
+// True when a muted channel still lets this message through: it pings you
+// and you let @mentions through muted channels. Never for a DM.
+_muteLetsThrough(code, pinged) {
+  if (!pinged || !this._mentionsThroughMute()) return false;
+  return !(this.channels || []).find(c => c.code === code)?.is_dm;
+},
+
+// A ping as the new-message sounds count it: @yourname, @everyone or
+// @here, a role you hold, or a reply to you.
+_pingsMe(message) {
+  if (!message || !this.user) return false;
+  if (message.replyContext && message.replyContext.user_id === this.user.id) return true;
+  const content = message.content || '';
+  const me = (this.user.username || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (!!me && new RegExp(`@${me}(?!\\w)`, 'i').test(content))
+    || /(?<![\w@])@(everyone|here)\b/i.test(content)
+    || !!this._mentionsMyRole?.(content);
 },
 
 _readChannelList(key) {
@@ -140,10 +169,20 @@ _setupServerMute() {
   // Settings > Sounds.
   const sel = document.getElementById('notif-server-mute-mode');
   sel?.addEventListener('change', () => this._setServerMute(sel.value));
+  const through = document.getElementById('notif-mentions-through-mute');
+  through?.addEventListener('change', () => {
+    if (!this._userPrefs) this._userPrefs = {};
+    this._userPrefs.mentions_through_mute = String(through.checked);
+    this.socket.emit('set-preference', { key: 'mentions_through_mute', value: String(through.checked) });
+  });
 
   // Account preferences arrive after load. The older device switch moves
   // onto the account the first time.
   this.socket.on('preferences', () => {
+    if (through) through.checked = this._mentionsThroughMute();
+    // The channel list usually lands first, with the mentions in muted
+    // channels left off the @ button; count them now.
+    if (this._mentionsThroughMute()) this._mentionsMerge?.(this.channels);
     let legacy = false;
     try { legacy = localStorage.getItem('haven_server_muted') === '1'; } catch { /* storage blocked: nothing to move */ }
     if (legacy && !MODES.includes(this._userPrefs?.server_mute)) this._setServerMute('all');

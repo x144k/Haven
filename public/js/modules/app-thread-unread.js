@@ -60,7 +60,6 @@ _onThreadReply(data) {
   if (mine) return;
   let mutedChs = [];
   try { mutedChs = this._mutedChannelList(); } catch (err) { console.warn('[Thread] could not read muted channels', err); }
-  const channelMuted = mutedChs.includes(code);
   const content = msg.content || '';
   const meEsc = (this.user.username || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const isMention = (!!meEsc && new RegExp(`@${meEsc}(?!\\w)`, 'i').test(content))
@@ -69,6 +68,8 @@ _onThreadReply(data) {
   // Someone starting a thread on your message counts as a reply to you.
   const isReplyToMe = !!(msg.replyContext && msg.replyContext.user_id === this.user.id)
     || data.threadStartedFor === this.user.id;
+  // A muted channel can let a ping through (app-server-mute.js).
+  const channelMuted = mutedChs.includes(code) && !this._muteLetsThrough?.(code, isMention || isReplyToMe);
   const followed = Array.isArray(data.followerIds) && data.followerIds.includes(this.user.id);
   const open = this._threadIsOpen(parentId);
   // A silent reply (app-silent.js) still marks the thread, but makes no sound.
