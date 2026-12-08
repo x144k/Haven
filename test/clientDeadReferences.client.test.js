@@ -16,9 +16,7 @@ const JS = path.join(PUBLIC, 'js');
 // Known wrong lookups and calls that are not fixed yet. Drop a name once its
 // code is fixed.
 const KNOWN_MISSING_IDS = new Set([]);
-const KNOWN_DEAD_CALLS = new Set([
-  '_updateUsers', // role display picker meant to redraw the member list
-]);
+const KNOWN_DEAD_CALLS = new Set([]);
 
 const jsFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const p = path.join(dir, e.name);

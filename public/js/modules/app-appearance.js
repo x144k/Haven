@@ -726,7 +726,7 @@ _setupRoleDisplayPicker() {
   const dataKey = 'roledisplay';
   const onChange = () => {
     // Re-render member list to reflect the change
-    if (this._updateUsers) this._updateUsers();
+    if (this._lastOnlineUsers) this._renderOnlineUsers(this._lastOnlineUsers);
   };
 
   this._setupPicker(pickerId, storageKey, allowedValues, defaultValue, dataKey, onChange);
