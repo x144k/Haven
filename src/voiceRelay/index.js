@@ -100,9 +100,19 @@ function createVoiceRelay({ getSetting, onRoomLost, onRelayEnded = () => {} }) {
     callEnded(code) { callKinds.delete(code); },
 
     // The relayed-call operations, passed straight to the running relay.
-    join: (...a) => {
+    join: (code, ...a) => {
       if (mode() !== 'builtin') return Promise.reject(new Error('The voice relay is off'));
-      return builtin.join(...a);
+      return builtin.join(code, ...a).catch((err) => {
+        // The relay could not start for this call: carry on directly, as
+        // when it is turned off. The next new call tries it again. A worker
+        // that died during the join is not that: the next join starts the
+        // relay again.
+        if (err && err.relayStartFailed && callKinds.get(code) === 'relay') {
+          callKinds.set(code, 'direct');
+          onRelayEnded(code);
+        }
+        throw err;
+      });
     },
     connect: (...a) => builtin.connect(...a),
     produce: (...a) => builtin.produce(...a),

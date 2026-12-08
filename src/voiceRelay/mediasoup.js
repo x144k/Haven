@@ -160,7 +160,7 @@ class MediasoupRelay {
   async _room(code) {
     let room = this.rooms.get(code);
     if (room) return room;
-    if (!(await this.start())) throw new Error(this.error || 'Voice relay is not running');
+    if (!(await this.start())) throw Object.assign(new Error(this.error || 'Voice relay is not running'), { relayStartFailed: true });
     // The worker carrying the fewest calls takes the new one.
     const slot = [...this.workers].sort((a, b) => a.rooms.size - b.rooms.size)[0];
     const router = await slot.worker.createRouter({ mediaCodecs: MEDIA_CODECS });
