@@ -13,6 +13,7 @@ function setup() {
   addChannel('Crew', 'aaaaaaaa', 1, [1, 2, 3]);
   addChannel('DM', 'bbbbbbbb', 1, [1, 2]);
   addChannel('general', 'cccccccc', 0, [1, 2, 3]);
+  addChannel('Pair', 'dddddddd', 1, [1, 2]);
   const got = [];
   const mkSocket = (userId, sid) => ({ id: sid, user: { id: userId, username: `u${userId}` }, emit: (ev, data) => got.push({ to: `user${userId}`, sid, ev, data }) });
   const sockets = new Map([['s1', mkSocket(1, 's1')], ['s2', mkSocket(2, 's2')], ['s2b', mkSocket(2, 's2b')], ['s3', mkSocket(3, 's3')]]);
@@ -162,4 +163,13 @@ test('a group call nobody answered leaves one message for the whole group', (ctx
   t.leave('aaaaaaaa', 1);
   assert.equal(t.rows().length, 1);
   assert.equal(t.rows()[0].channel_id, 1);
+});
+test('a call is pushed under the conversation\'s own name, which the push titles it by', () => {
+  // A group DM down to two members looks like a 1:1 here; the push tells
+  // them apart by the channel, so it gets the group's name either way.
+  const t = setup();
+  t.enter('dddddddd', 1);
+  t.calls.joined('dddddddd', { id: 1, username: 'u1' });
+  assert.deepEqual(t.pushes.map(p => p[2]), ['Pair']);
+  t.leave('dddddddd', 1);
 });

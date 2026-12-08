@@ -1469,7 +1469,11 @@ function setupSocketHandlers(io, db, opts = {}) {
 
       displayContent = maskSpoilers(displayContent);
       const body = pushBody(displayContent);
-      const title = `${senderUsername} in #${channelName}`;
+      // Every 1:1 DM is named "DM", so its push is titled by the sender
+      // alone. A group DM keeps its name, without a channel's #.
+      const channel = db.prepare('SELECT is_dm, is_group FROM channels WHERE id = ?').get(channelId);
+      const title = !channel?.is_dm ? `${senderUsername} in #${channelName}`
+        : channel.is_group ? `${senderUsername} in ${channelName}` : senderUsername;
       // public/sw.js opens url when a tap finds no app window open, and the
       // bare /app shows no channel, so it links to the channel.
       const payload = JSON.stringify({
