@@ -520,7 +520,8 @@ window.HavenPlugins = (function () {
       return Promise.resolve(on ? rec.adapter.enable() : rec.adapter.disable())
         .then(() => { refreshUI(); return isEnabled(id) === !!on; });
     }
-    if (suppressed()) return Promise.resolve(false);
+    // Safe mode starts nothing, but a plugin can still be switched off.
+    if (on && suppressed()) return Promise.resolve(false);
     state.on[id] = !!on;
     commit();
     refreshUI();

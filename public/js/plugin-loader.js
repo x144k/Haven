@@ -633,6 +633,10 @@ window.HavenPluginLoader = (function () {
     document.querySelectorAll('link[id^="haven-theme-"]').forEach(link => link.remove());
     document.documentElement.setAttribute('data-theme', 'haven');
     loadedPlugins.forEach(plugin => { plugin.enabled = false; });
+    // Built-in plugins keep their own choices (plugin-runtime.js).
+    window.HavenPlugins?.list().forEach(p => {
+      if (p.source === 'builtin' && p.enabled) window.HavenPlugins.setEnabled(p.id, false);
+    });
     loadedThemes.forEach(theme => {
       theme.enabled = false;
       theme.suppressed = false;

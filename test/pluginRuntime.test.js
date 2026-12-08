@@ -312,6 +312,17 @@ test('safe mode starts nothing and refuses to switch plugins on', async () => {
   assert.equal(env.plugins.list().find(item => item.id === 'ClearURLs').suppressed, true);
 });
 
+test('safe mode still switches a plugin off, and the choice reaches the account', async () => {
+  const env = load({ suppressed: true, stored: { v: 1, at: 2, on: { KeywordNotify: true }, cfg: {} } });
+  env.socket.fire('preferences', {});
+  assert.equal(await env.plugins.setEnabled('KeywordNotify', false), true);
+  assert.equal(saved(env).on.KeywordNotify, false);
+  assert.equal(env.plugins.list().find(item => item.id === 'KeywordNotify').enabled, false);
+  env.flushTimers();
+  const pushes = env.socket.emitted.filter(([event]) => event === 'set-preference');
+  assert.equal(JSON.parse(pushes.at(-1)[1].value).on.KeywordNotify, false);
+});
+
 test('server plugins share the list and switch through their adapter', async () => {
   const env = load();
   let on = false;

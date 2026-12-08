@@ -185,6 +185,9 @@ async function runPluginLoader({
   // 'admin' or 'member' puts the app on the page with that viewer; without
   // one the app has not started yet.
   viewer = null,
+  // Page elements by id, and a stand-in for plugin-runtime.js.
+  elements = {},
+  havenPlugins = null,
 } = {}) {
   const localStorage = new MemoryStorage({
     haven_theme: theme,
@@ -196,6 +199,7 @@ async function runPluginLoader({
     ...(recoveryPending ? { haven_customizations_reset_pending: '1' } : {}),
   });
   const { document, documentElement, links } = createDocument();
+  document.getElementById = id => elements[id] || null;
   const fetches = [];
   const location = { search, href: `https://haven.test/app.html${search}`, assign() {} };
   const window = {
@@ -205,6 +209,7 @@ async function runPluginLoader({
     havenSocket: socket,
   };
   if (viewer) window.app = { _canPublishThemes: () => viewer === 'admin' };
+  if (havenPlugins) window.HavenPlugins = havenPlugins;
   if (withCompat) window.HavenThemeCompat = browserCompat(localStorage, sessionStorage);
   let themeFetchCount = 0;
   const fetch = async url => {
@@ -873,6 +878,28 @@ test('safe mode refuses a theme picked in the theme picker', async () => {
   assert.equal(result.loader.selectFileTheme('neon.theme.css'), false);
   assert.equal(result.loader.suppressed, true);
   assert.equal(result.links.length, 0);
+});
+
+test('Reset themes and plugins also switches off the built-in plugins that are on', async () => {
+  let reset = null;
+  const switched = [];
+  const builtins = [
+    { id: 'KeywordNotify', source: 'builtin', enabled: true },
+    { id: 'ClearURLs', source: 'builtin', enabled: false },
+  ];
+  await runPluginLoader({
+    safe: true,
+    elements: {
+      'extension-safe-mode-notice': { style: {}, dataset: {} },
+      'extension-reset-btn': { addEventListener: (type, fn) => { reset = fn; } },
+    },
+    havenPlugins: {
+      list: () => builtins,
+      setEnabled: (id, on) => { switched.push([id, on]); return Promise.resolve(true); },
+    },
+  });
+  await reset();
+  assert.deepEqual(switched, [['KeywordNotify', false]]);
 });
 
 test('a palette theme left in the enabled list is shown off while a built-in theme is active', async () => {
