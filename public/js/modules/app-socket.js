@@ -31,6 +31,7 @@ _migrateChannelCodeState(oldCode, newCode) {
   if (this.voice?.currentChannel === oldCode) this.voice.currentChannel = newCode;
   if (this.voice?._softLeftChannel === oldCode) this.voice._softLeftChannel = newCode;
   if (this.voice?._joiningChannelCode === oldCode) this.voice._joiningChannelCode = newCode;
+  if (this.voice?._relay?.code === oldCode) this.voice._relay.code = newCode;
   for (const channel of this.channels || []) {
     if (channel.afk_sub_code === oldCode) channel.afk_sub_code = newCode;
   }

@@ -98,6 +98,15 @@ function createVoiceRelay({ getSetting, onRoomLost, onRelayEnded = () => {} }) {
     },
     currentKind: (code) => callKinds.get(code) || null,
     callEnded(code) { callKinds.delete(code); },
+    /** The channel's code changed mid-call: the call carries on under the new one. */
+    renameCall(oldCode, newCode) {
+      if (oldCode === newCode) return;
+      if (callKinds.has(oldCode)) {
+        callKinds.set(newCode, callKinds.get(oldCode));
+        callKinds.delete(oldCode);
+      }
+      builtin.renameRoom(oldCode, newCode);
+    },
 
     // The relayed-call operations, passed straight to the running relay.
     join: (code, ...a) => {

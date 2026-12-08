@@ -3776,6 +3776,9 @@ class VoiceManager {
     }
     this._closeRelay();
     const generation = this._voiceSessionGeneration || 0;
+    // session.code, not code: a channel code change moves the session to the
+    // new code (_migrateChannelCodeState), and so must its checks and restarts,
+    // a restart that is already waiting included.
     const session = new window.HavenRelaySession(this.socket, code, {
       iceServers: this.rtcConfig.iceServers,
       iceTransportPolicy: this.rtcConfig.iceTransportPolicy,
@@ -3783,26 +3786,27 @@ class VoiceManager {
       onTrackEnded: (t) => this._onRelayTrackEnded(t),
       onLost: (why) => {
         console.warn('[Relay] Session lost:', why);
-        if (this._relay === session) this._restartRelaySoon(code, generation);
+        if (this._relay === session) this._restartRelaySoon(session, generation);
       },
     });
     this._relay = session;
     try {
       await session.start();
-      if (this._relay !== session || !this.inVoice || this.currentChannel !== code) { session.close(); return; }
+      if (this._relay !== session || !this.inVoice || this.currentChannel !== session.code) { session.close(); return; }
       this._relayRetry = 0;
       await this._publishRelayTracks();
     } catch (err) {
       console.warn('[Relay] Could not start:', err.message);
-      if (this._relay === session) this._restartRelaySoon(code, generation);
+      if (this._relay === session) this._restartRelaySoon(session, generation);
     }
   }
 
-  _restartRelaySoon(code, generation) {
+  _restartRelaySoon(session, generation) {
     clearTimeout(this._relayRetryTimer);
     const attempt = (this._relayRetry = (this._relayRetry || 0) + 1);
     const delay = Math.min(15000, 1000 * 2 ** Math.min(attempt, 4));
     this._relayRetryTimer = setTimeout(() => {
+      const code = session.code;
       if (!this.inVoice || this.currentChannel !== code || this._callTransport !== 'relay') return;
       if ((this._voiceSessionGeneration || 0) !== generation) return;
       this._closeRelay();

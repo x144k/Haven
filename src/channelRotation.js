@@ -230,6 +230,7 @@ function rotateLiveChannelState(io, state, channelId, oldCode, newCode) {
     state.pendingTempDelete.set(newCode, timer);
   }
   state.botAudioManager?.renameChannel(oldCode, newCode);
+  state.voiceRelay?.renameCall(oldCode, newCode);
   io.to(newRoom).to(newVoiceRoom).emit('channel-code-rotated', rotation);
 }
 

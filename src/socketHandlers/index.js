@@ -277,7 +277,9 @@ function setupSocketHandlers(io, db, opts = {}) {
   // and nothing more is sent to them. Every way out of a call comes here.
   function dropRelayUser(code, userId) {
     const relay = state.voiceRelay;
-    if (relay.currentKind(code) === 'relay') {
+    // Whatever kind the call has now: a join still setting up when the call
+    // ended or changed code leaves a session that only this can close.
+    if (relay.inCall(code, `u${userId}`)) {
       for (const producerId of relay.leave(code, `u${userId}`)) {
         io.to(`voice:${code}`).emit('relay:producer-closed', { channelCode: code, producerId, userId });
       }

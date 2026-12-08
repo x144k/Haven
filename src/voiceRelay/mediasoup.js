@@ -368,6 +368,16 @@ class MediasoupRelay {
     return out;
   }
 
+  /** The call's channel got a new code: it keeps its router and everyone in it. */
+  renameRoom(oldCode, newCode) {
+    const room = this.rooms.get(oldCode);
+    if (!room) return;
+    this.rooms.delete(oldCode);
+    this.rooms.set(newCode, room);
+    room.slot.rooms.delete(oldCode);
+    room.slot.rooms.add(newCode);
+  }
+
   /** Leaves a call. Returns the ids of the tracks that stopped. */
   leave(code, peerId) {
     const room = this.rooms.get(code);
