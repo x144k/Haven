@@ -74,12 +74,19 @@ module.exports = function registerBackup(deps) {
       // again; the caller closes the destination), aborted to drop the queued
       // entries, and resumed so the entry in progress drains and closes its
       // file. After an archive error or a warning it is stopped the same way.
+      // abort() ends the archive at once if archiver's queue is idle, and
+      // otherwise once the entry being read is in. Just after archiver adds
+      // an entry, or reports one failed, its queue stays busy until the next
+      // setImmediate with no entry being read, so neither happens; the archive
+      // is then ended here the way abort() would (archiver has no public call
+      // for it).
       const finish = (err) => {
         if (settled) return;
         settled = true;
         if (archive && !archive.readableEnded) {
           archive.unpipe(destStream);
           archive.abort();
+          if (!archive.writableEnded && !archive._task) archive._shutdown();
           archive.resume();
         }
         if (!cloning) cleanup();
@@ -239,29 +246,27 @@ module.exports = function registerBackup(deps) {
   // one after another, each read only once the one before is in the zip, so
   // a single download is open at a time. On a large bucket this is slow, and
   // the bucket is the better backup of the files themselves.
-  // If the backup ends early (`stopped`), no more files are fetched. The
-  // aborted archive drops the entries still queued and sends no more 'entry'
-  // events, so the wait ends instead when the archive ends, once the entry in
-  // progress is in, or when it reports an error. The downloads it never
-  // finished reading are closed then, as the loop may already have returned
-  // with some still in the archive. They are closed again when the loop
-  // stops, which catches a download fetched after the stop; if the archive is
-  // still reading a bucket file then, that download is closed too and the
-  // archive never ends, though it holds nothing open.
+  // If the backup ends early (`stopped`), no more files are fetched, and a
+  // download fetched after the stop is closed. The aborted archive drops the
+  // entries still queued and sends no more 'entry' events, so the wait ends
+  // instead when the archive ends, once the entry in progress is in, or when
+  // it reports an error. The downloads it never finished reading are closed
+  // when it ends, as the loop may already have returned with some still in
+  // the archive. A bucket file it is still reading is left for it to finish:
+  // a closed download never ends its entry, and the archive would never end.
   async function addBucketFiles(archive, stopped) {
     const rows = require('../database').getDb()
       .prepare("SELECT rel_path FROM media_objects WHERE state = 'live' ORDER BY rel_path").all();
     const unread = new Set();
     const closeUnread = () => { if (stopped()) for (const stream of unread) stream.destroy(); };
     archive.once('end', closeUnread);
-    archive.once('error', closeUnread);
     for (const { rel_path: rel } of rows) {
       if (stopped()) break;
       try {
         const body = await storage.getStream(rel);
         if (!body) continue;
+        if (stopped()) { body.stream.destroy(); break; }
         unread.add(body.stream);
-        if (stopped()) break;
         body.stream.once('end', () => unread.delete(body.stream));
         const added = new Promise((resolve) => {
           const done = () => { archive.off('entry', done); archive.off('end', done); archive.off('error', done); resolve(); };
@@ -275,7 +280,6 @@ module.exports = function registerBackup(deps) {
         console.warn(`[Backup] Skipped uploads/${rel}:`, err.message);
       }
     }
-    closeUnread();
   }
 
   // A restored database's media index describes the files of the server the

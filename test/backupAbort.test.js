@@ -3,7 +3,7 @@
 // A backup download closed part-way, or an auto-backup whose disk fills
 // part-way, stops the zip archive: it ends, closes the file it was reading,
 // and closes the bucket downloads it had not finished reading. An archive
-// error stops the bucket copy the same way.
+// error stops the archive and the bucket copy the same way.
 //
 //   node --test test/backupAbort.test.js
 
@@ -52,10 +52,11 @@ async function eventually(check) {
   return check();
 }
 
-// A backup download, which the browser closes after `closeAfter` bytes, or
-// at the first bytes after the archive has added `closeAfterEntries` entries.
+// A backup download, which the browser closes after `closeAfter` bytes, at
+// the first bytes after the archive has added `closeAfterEntries` entries, or
+// just as it adds entry number `closeAtEntry`, before archiver starts the next.
 // Returns the archive the backup piped into it; `onClose` runs as it closes.
-async function download(include, { closeAfter = Infinity, closeAfterEntries = Infinity, onClose = () => {} } = {}) {
+async function download(include, { closeAfter = Infinity, closeAfterEntries = Infinity, closeAtEntry = Infinity, onClose = () => {} } = {}) {
   let got = 0;
   let entries = 0;
   const res = new Writable({
@@ -66,7 +67,7 @@ async function download(include, { closeAfter = Infinity, closeAfterEntries = In
   });
   res.on('pipe', (src) => {
     res.archive = src;
-    src.on('entry', () => { entries++; });
+    src.on('entry', () => { if (++entries === closeAtEntry) { onClose(); res.destroy(); } });
   });
   Object.assign(res, { setTimeout() {}, setHeader() {}, headersSent: true });
   await routes['/api/admin/backup']({ query: { ticket: issueTicket(1, 'backup', { include }) }, setTimeout() {} }, res);
@@ -74,15 +75,17 @@ async function download(include, { closeAfter = Infinity, closeAfterEntries = In
 }
 
 // A bucket of five files. Like a bucket response, each body hands out its
-// bytes only as they are read. Returns the bodies fetched so far.
-function fakeBucket() {
+// bytes only as they are read. A fetch waits for `fetching(rel)`, if that
+// returns a promise. Returns the bodies fetched so far.
+function fakeBucket(fetching = () => {}) {
   for (const rel of ['a.bin', 'b.bin', 'c.bin', 'd.bin', 'e.bin']) {
     db.prepare("INSERT OR IGNORE INTO media_objects (rel_path, bytes, state) VALUES (?, 1, 'live')").run(rel);
   }
   const bodies = [];
   storage.setStorage({
     kind: 's3',
-    async getStream() {
+    async getStream(rel) {
+      await fetching(rel);
       const stream = Readable.from((function* () { for (let i = 0; i < 16; i++) yield crypto.randomBytes(64 << 10); })());
       bodies.push(stream);
       return { stream };
@@ -191,7 +194,46 @@ test('a download closed after the bucket copy has appended every file closes the
   }
 });
 
-test('an archive error stops the bucket copy and closes its unread downloads', async (t) => {
+test('a download closed just as the archive adds an entry ends the archive and closes the downloads still queued', async () => {
+  // archiver starts its next entry one setImmediate after it adds one, so
+  // this download closes while its queue is busy with no entry being read.
+  // The bucket copy has returned at the fifth entry (see above), so at the
+  // sixth the last bucket file is still queued. Messages are left out, as in
+  // the tests above.
+  const bodies = fakeBucket();
+  try {
+    const archive = await download('channels,users,settings,files', { closeAtEntry: 6 });
+    assert.ok(await eventually(() => archive.readableEnded), 'the archive ended');
+    assert.equal(bodies.length, 5, 'every bucket file was fetched');
+    assert.ok(bodies.some((b) => !b.readableEnded), 'a bucket download was left unread');
+    assert.ok(await eventually(() => bodies.every((b) => b.destroyed)), 'every bucket download is closed');
+  } finally {
+    storage.setStorage(null);
+  }
+});
+
+test('a download closed while the bucket copy fetches its next file ends the archive', async () => {
+  // The third fetch, which starts once the manifest and structure are in,
+  // comes back only after the download has closed during the first bucket
+  // file, so the copy stops while the archive is still reading that file.
+  // Messages are left out, as in the tests above.
+  let closed;
+  const close = new Promise((resolve) => { closed = resolve; });
+  let firstReadAtStop = null;
+  const bodies = fakeBucket((rel) => rel === 'c.bin' && close
+    .then(() => new Promise((resolve) => setImmediate(resolve)))
+    .then(() => { firstReadAtStop = bodies[0].readableEnded; }));
+  try {
+    const archive = await download('channels,users,settings,files', { closeAfter: 1 << 18, onClose: () => closed() });
+    assert.ok(await eventually(() => archive.readableEnded), 'the archive ended');
+    assert.equal(firstReadAtStop, false, 'the archive was still reading the first bucket file');
+    assert.ok(await eventually(() => bodies.every((b) => b.destroyed)), 'every bucket download is closed');
+  } finally {
+    storage.setStorage(null);
+  }
+});
+
+test('an archive error ends the archive, stops the bucket copy and closes its unread downloads', async (t) => {
   // Reading the temporary database copy fails, as on a disk error. archiver
   // opens files with archiver-utils, which uses graceful-fs.
   const gracefulFs = require(require.resolve('graceful-fs', { paths: [path.dirname(require.resolve('archiver-utils'))] }));
@@ -205,10 +247,11 @@ test('an archive error stops the bucket copy and closes its unread downloads', a
   t.mock.method(console, 'error', () => {});
   const bodies = fakeBucket();
   try {
-    await download('channels,users,settings,messages,files');
+    const archive = await download('channels,users,settings,messages,files');
     const fetchedAtError = bodies.length;
     await wait(100);
     assert.equal(console.error.mock.calls[0]?.arguments[1]?.code, 'EIO');
+    assert.ok(await eventually(() => archive.readableEnded), 'the archive ended');
     assert.equal(bodies.length, fetchedAtError, 'no bucket file was fetched after the error');
     assert.ok(bodies.some((b) => !b.readableEnded), 'a bucket download was left unread');
     assert.ok(await eventually(() => bodies.every((b) => b.destroyed)), 'every bucket download is closed');
