@@ -2894,7 +2894,7 @@ app.post('/api/webhooks/:token/moderation/mute', webhookLimiter, express.json({ 
 
   if (io) {
     for (const [, s] of io.sockets.sockets) {
-      if (s.user && s.user.id === userId) s.emit('muted', { reason: safeReason, expiresAt });
+      if (s.user && s.user.id === userId) s.emit('muted', { duration: Math.round(durationMs / 60000), reason: safeReason, expiresAt });
     }
   }
   res.json({ success: true, message: `Muted ${target.username} until ${expiresAt}` });
