@@ -303,6 +303,20 @@ _bindAppChrome() {
   // the message-input dropdown handlers) close them. If any closeable UI is
   // open we bail and let those handlers run, so Escape never both dismisses a
   // popup and jumps. Gated on an active channel with the message view visible.
+  // Menus, pickers and windows that close on Escape themselves, and inputs
+  // that take an Escape typed into them. The member search (clearing its
+  // text) and the screen share bitrate box (dropping what was typed) stay on
+  // screen when not in use, so for them it is where the key went that counts,
+  // not what is showing. Both Escape rules below leave the key to these.
+  const escapeOwners =
+    '.modal-overlay, #quick-switcher-overlay, #theme-popup, #search-container, ' +
+    '#search-panel, #image-lightbox, .image-lightbox, #emoji-picker, ' +
+    '#gif-picker, .channel-ctx-menu, #emoji-dropdown, #slash-dropdown, ' +
+    '#mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown, #gif-slash-picker, ' +
+    '.reaction-picker, .reaction-full-picker, .quick-emoji-editor, #voice-record-bar, ' +
+    '#tag-popup, #message-tag-editor, .lp-size-menu';
+  const inputTakesEscape = (target) => (target.id === 'user-search' && target.value) ||
+    target.classList.contains('bitrate-value');
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (!this.currentChannel) return;
@@ -320,22 +334,11 @@ _bindAppChrome() {
     // jumping the main channel behind them is never what was meant. Haven's
     // context menu is .channel-ctx-menu; there is no .context-menu element.
     const somethingOpen = [...document.querySelectorAll(
-      '.modal-overlay, #quick-switcher-overlay, #theme-popup, #search-container, ' +
-      '#search-panel, #image-lightbox, .image-lightbox, #emoji-picker, ' +
-      '#gif-picker, .channel-ctx-menu, #emoji-dropdown, #slash-dropdown, ' +
-      '#mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown, #gif-slash-picker, ' +
-      '#dm-pip-panel, #thread-panel, #pins-pip-panel, ' +
-      '.reaction-picker, .reaction-full-picker, .quick-emoji-editor, #voice-record-bar, ' +
-      '#tag-popup, #message-tag-editor, .lp-size-menu'
+      escapeOwners + ', #dm-pip-panel, #thread-panel, #pins-pip-panel'
     )].some(el => el.getClientRects().length > 0);
-    // The member search (clearing its text) and the screen share bitrate box
-    // (dropping what was typed) take an Escape typed into them. Both stay on
-    // screen when not in use, so check where the key went, not what is showing.
-    const inputTakesIt = (e.target.id === 'user-search' && e.target.value) ||
-      e.target.classList.contains('bitrate-value');
     // Recording a soundboard hotkey opens no menu or panel to find, but its
     // listener takes this Escape to cancel the recording.
-    if (somethingOpen || inputTakesIt || this._recordingHotkeyFor) return;
+    if (somethingOpen || inputTakesEscape(e.target) || this._recordingHotkeyFor) return;
     // A reply in progress is something to close too, so it goes before the
     // jump, as in the pop-out DM window. An Escape that is part of IME
     // composition belongs to the input method and leaves the reply alone.
@@ -354,13 +357,8 @@ _bindAppChrome() {
     if (document.querySelector('.edit-textarea')) return;
     const draft = document.getElementById('thread-input');
     if (draft && draft.value.trim()) return;
-    const inFront = [...document.querySelectorAll(
-      '.modal-overlay, #quick-switcher-overlay, #theme-popup, #search-container, ' +
-      '#search-panel, #image-lightbox, .image-lightbox, #emoji-picker, ' +
-      '#gif-picker, .channel-ctx-menu, #emoji-dropdown, #slash-dropdown, ' +
-      '#mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown, #gif-slash-picker'
-    )].some(el => el.getClientRects().length > 0);
-    if (inFront) return;
+    const inFront = [...document.querySelectorAll(escapeOwners)].some(el => el.getClientRects().length > 0);
+    if (inFront || inputTakesEscape(e.target) || this._recordingHotkeyFor) return;
     this._closeThread?.();
   }, true);
 

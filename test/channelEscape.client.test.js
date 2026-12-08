@@ -13,8 +13,9 @@ const target = ({ id = '', className = '', value = '' } = {}) => ({ id, value, c
 
 async function setup(state = {}) {
   const { default: ui } = await import(pathToFileURL(path.join(__dirname, '..', 'public/js/modules/app-ui.js')).href);
-  const el = (on) => ({ style: {}, classList: { toggle() {}, contains: () => false }, addEventListener() {}, getClientRects: () => (on ? [1] : []) });
-  const els = {};
+  const el = (on) => ({ style: {}, value: '', classList: { toggle() {}, contains: () => false }, addEventListener() {}, getClientRects: () => (on ? [1] : []) });
+  // thread: a thread docked beside the channel, which Escape closes.
+  const els = state.thread ? { 'thread-panel': el(true) } : {};
   const listeners = [];
   global.localStorage = { getItem: () => null };
   global.window = {};
@@ -32,6 +33,7 @@ async function setup(state = {}) {
     _recordingHotkeyFor: state.recording || null,
     _clearReply() { calls.push('reply'); this.replyingTo = null; },
     _jumpToLatest: () => calls.push('jump'),
+    _closeThread: () => calls.push('thread'),
   }, { get: (t, k) => (k in t ? t[k] : () => {}) });
   ui._bindAppChrome.call(app);
   delete global.localStorage;
@@ -89,4 +91,25 @@ test('an Escape that is part of IME composition leaves the reply alone', async (
   const { calls, press } = await setup({ replying: true });
   press({ isComposing: true });
   assert.deepEqual(calls, ['jump']);
+});
+
+// The docked thread's own Escape rule closed it under all of these, so one
+// press closed one of them and the thread.
+test('with a thread docked, what keeps the key from the jump keeps the thread open too', async () => {
+  let r = await setup({ thread: true });
+  r.press();
+  assert.ok(r.calls.includes('thread'));
+  for (const visible of ['.reaction-picker', '.reaction-full-picker', '.quick-emoji-editor', '#voice-record-bar', '#tag-popup', '#message-tag-editor', '.lp-size-menu']) {
+    r = await setup({ visible, thread: true });
+    r.press();
+    assert.deepEqual(r.calls, [], visible);
+  }
+  for (const typedInto of [{ id: 'user-search', value: 'ali' }, { className: 'bitrate-value' }]) {
+    r = await setup({ thread: true });
+    r.press({ target: target(typedInto) });
+    assert.deepEqual(r.calls, [], JSON.stringify(typedInto));
+  }
+  r = await setup({ thread: true, recording: 'airhorn' });
+  r.press();
+  assert.deepEqual(r.calls, []);
 });
