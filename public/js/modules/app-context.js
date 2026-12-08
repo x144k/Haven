@@ -1546,6 +1546,9 @@ _startPingMonitor() {
   // Periodic member list + voice refresh every 30s to keep sidebar in sync
   if (this._memberRefreshInterval) clearInterval(this._memberRefreshInterval);
   this._memberRefreshInterval = setInterval(() => {
+    // A hidden tab shows neither list, and coming back into view refreshes
+    // both (the visibilitychange handler in app-socket.js).
+    if (document.hidden) return;
     if (this.socket && this.socket.connected && this.currentChannel) {
       this.socket.emit('request-online-users', { code: this.currentChannel });
       // VOICE panel follows the channel in view.
