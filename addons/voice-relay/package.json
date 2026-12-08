@@ -1,0 +1,12 @@
+{
+  "name": "haven-voice-relay",
+  "private": true,
+  "description": "The media engine for Haven's built-in voice relay. Installed into the data folder from Large Server Setup (src/voiceRelay/addon.js); a normal install never downloads it.",
+  "license": "AGPL-3.0",
+  "dependencies": {
+    "mediasoup": "3.27.1"
+  },
+  "allowScripts": {
+    "mediasoup@3.27.1": true
+  }
+}

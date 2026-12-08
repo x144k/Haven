@@ -5,6 +5,8 @@
  * servers never need it. The admin installs it from Large Server Setup, and
  * it goes into the data folder (addons/voice-relay) rather than the program
  * folder, so Haven updates leave it alone and a Docker volume keeps it.
+ * It installs at the exact versions pinned in the repo
+ * (addons/voice-relay/package-lock.json).
  *
  * A developer who has mediasoup in Haven's own node_modules gets that one.
  */
@@ -17,7 +19,9 @@ const { DATA_DIR } = require('../paths');
 
 // The mediasoup version this code is written and tested against.
 const MEDIASOUP_VERSION = '3.27.1';
+const PINNED_DIR = path.join(__dirname, '..', '..', 'addons', 'voice-relay');
 const ADDON_DIR = path.join(DATA_DIR, 'addons', 'voice-relay');
+const FILES = ['package.json', 'package-lock.json'];
 const INSTALL_TIMEOUT_MS = 15 * 60 * 1000;
 
 let cached = null;
@@ -70,12 +74,12 @@ function friendlyStep(line) {
   return null;
 }
 
-// One run of npm install in the addon folder. Resolves { code, reason, tail }.
+// One run of npm ci in the addon folder. Resolves { code, reason, tail }.
 // `reason` is the line saying why the program would not run, when there is one:
 // by the end, npm's own last lines only say that a command failed.
 function runNpm(npmCli, env, onLine) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [npmCli, 'install', '--omit=dev', '--no-audit', '--no-fund', '--foreground-scripts'], {
+    const child = spawn(process.execPath, [npmCli, 'ci', '--omit=dev', '--no-audit', '--no-fund', '--foreground-scripts'], {
       cwd: ADDON_DIR,
       env: { ...process.env, npm_config_update_notifier: 'false', ...env },
       windowsHide: true,
@@ -118,15 +122,9 @@ function install(onLine = () => {}) {
     if (!npmCli) return { error: 'npm was not found next to Node.js on this server, so the relay cannot be installed from here.' };
     try {
       fs.mkdirSync(ADDON_DIR, { recursive: true });
-      fs.writeFileSync(path.join(ADDON_DIR, 'package.json'), JSON.stringify({
-        name: 'haven-voice-relay',
-        private: true,
-        description: 'The media engine for Haven\'s built-in voice relay. Installed from Large Server Setup.',
-        dependencies: { mediasoup: MEDIASOUP_VERSION },
-        // Newer npm asks for install scripts to be approved; mediasoup's
-        // fetches its prebuilt media worker.
-        allowScripts: { [`mediasoup@${MEDIASOUP_VERSION}`]: true },
-      }, null, 2) + '\n');
+      // The package.json approves mediasoup's install script, which newer npm
+      // asks for; it fetches the prebuilt media worker.
+      for (const f of FILES) fs.copyFileSync(path.join(PINNED_DIR, f), path.join(ADDON_DIR, f));
     } catch (err) {
       return { error: `Could not write to the data folder: ${err.message}` };
     }
