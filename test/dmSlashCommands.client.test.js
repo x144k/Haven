@@ -72,6 +72,14 @@ test('the main box and the DM pop-out send the same text for a slash command', a
   assert.deepEqual(await sent('dm-pip-input', '/shrug hi'), ['hi ¯\\_(ツ)_/¯']);
 });
 
+test('a command named like a built-in object property is sent as typed', async () => {
+  const { app, sent } = await setup();
+  assert.equal(app._clientSlashText('/constructor'), null);
+  assert.equal(app._clientSlashText('/Constructor hi'), null);
+  assert.deepEqual(await sent('message-input', '/constructor'), ['/constructor']);
+  assert.deepEqual(await sent('dm-pip-input', '/constructor'), ['/constructor']);
+});
+
 test('a command added to the shared table works in both boxes', async () => {
   const { sent } = await setup({ _clientSlashText: (content) => (content === '/wink' ? ';)' : null) });
   assert.deepEqual(await sent('message-input', '/wink'), [';)']);

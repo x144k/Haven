@@ -401,7 +401,9 @@ _clientSlashText(content) {
     hug:       () => arg ? t('commands.output.hug', { name: displayName, target: arg }) : null,
     wave:      () => t('commands.output.wave', { name: displayName, text: arg ? ' ' + arg : '' }),
   };
-  return clientSlash[cmd] ? clientSlash[cmd]() : null;
+  // The table's own commands only: a plain object also has "constructor",
+  // which /constructor would otherwise call.
+  return Object.prototype.hasOwnProperty.call(clientSlash, cmd) ? clientSlash[cmd]() : null;
 },
 
 // The message a quote in this box came from, if the quote is still there:
