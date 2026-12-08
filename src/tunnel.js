@@ -72,8 +72,8 @@ function fetchToFile(url, dest, redirects = 0) {
 }
 
 // Download the release binary into <data>/bin. Resolves to the binary path.
-async function downloadCloudflared({ binDir = BIN_DIR, fetch = fetchToFile } = {}) {
-  const asset = cloudflaredAssetName();
+// asset defaults to this platform's; tests pass one so they also run on macOS.
+async function downloadCloudflared({ binDir = BIN_DIR, fetch = fetchToFile, asset = cloudflaredAssetName() } = {}) {
   if (!asset) {
     throw new Error(`no automatic cloudflared download for ${process.platform}/${process.arch}; install it yourself (macOS: brew install cloudflared) or put the binary in ${binDir}`);
   }

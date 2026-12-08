@@ -17,6 +17,9 @@ process.env.HAVEN_DATA_DIR = tmpData;
 const tunnel = require('../src/tunnel');
 
 const exe = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
+// macOS has no release asset to fetch, so the download tests name one to
+// run there too.
+const asset = tunnel.cloudflaredAssetName('linux', 'x64');
 
 test('release asset name follows the platform', () => {
   assert.equal(tunnel.cloudflaredAssetName('win32', 'x64'), 'cloudflared-windows-amd64.exe');
@@ -40,8 +43,9 @@ test('download lands in the data bin folder and is executable', async () => {
   const binDir = path.join(tmpData, 'bin2');
   const got = await tunnel.downloadCloudflared({
     binDir,
+    asset,
     fetch: async (url, dest) => {
-      assert.match(url, /github\.com\/cloudflare\/cloudflared\/releases\/latest\/download\/cloudflared-/);
+      assert.equal(url, `https://github.com/cloudflare/cloudflared/releases/latest/download/${asset}`);
       fs.writeFileSync(dest, 'fake-binary');
     }
   });
@@ -54,10 +58,21 @@ test('download lands in the data bin folder and is executable', async () => {
 test('a failed download is explained and leaves no partial file', async () => {
   const binDir = path.join(tmpData, 'bin3');
   await assert.rejects(
-    tunnel.downloadCloudflared({ binDir, fetch: async () => { throw new Error('HTTP 503'); } }),
+    tunnel.downloadCloudflared({ binDir, asset, fetch: async () => { throw new Error('HTTP 503'); } }),
     (err) => /could not download cloudflared \(HTTP 503\)/.test(err.message) && /releases/.test(err.message)
   );
   assert.ok(!fs.existsSync(path.join(binDir, exe + '.part')));
+});
+
+test('a platform with no release asset says how to install it by hand', async () => {
+  const binDir = path.join(tmpData, 'bin4');
+  let fetched = false;
+  await assert.rejects(
+    tunnel.downloadCloudflared({ binDir, asset: null, fetch: async () => { fetched = true; } }),
+    /no automatic cloudflared download .*brew install cloudflared/
+  );
+  assert.equal(fetched, false);
+  assert.ok(!fs.existsSync(binDir), 'nothing created');
 });
 
 test('cloudflared counts as available when it can be downloaded', () => {
