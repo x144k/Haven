@@ -6,7 +6,13 @@ export default {
 
 /** Push the current server list to the server-side encrypted backup. */
 _pushServerListToServer() {
-  const wrappingKey = this._e2eWrappingKey || sessionStorage.getItem('haven_e2e_wrap') || null;
+  // Only with this._e2eWrappingKey: _initE2E sets it after checking a
+  // passphrase key against the backup, and an unlock or a key change sets
+  // it later. Until _initE2E runs, the key in session storage is unchecked
+  // (one from a passphrase typed at sign-in, say), and a mistyped one would
+  // lock the stored list. Once _initE2E keeps a key, its own sync pushes
+  // any server the stored list lacks.
+  const wrappingKey = this._e2eWrappingKey;
   if (wrappingKey && this.serverManager && this.token) {
     this.serverManager._pushToServer(this.token, wrappingKey).catch((err) => { console.warn('[Sync] could not push the server list', err); });
   }
@@ -33,8 +39,11 @@ _setupServerBar() {
       if (stats.removed || stats.renamed) this._renderServerBar();
       // First-join scenario: if the synchronous preload bootstrap pulled in
       // servers we didn't have locally OR the reconcile just added more,
-      // push the merged list to THIS server's encrypted backup immediately
-      // so the user is never stranded with an empty sidebar.
+      // push the merged list to THIS server's encrypted backup so the user
+      // is never stranded with an empty sidebar. Until this._e2eWrappingKey
+      // is set (see _pushServerListToServer) this pushes nothing; once
+      // _initE2E keeps a key, its own sync pushes the servers the stored
+      // list lacks.
       if (stats.added || this.serverManager.bootstrappedFromDesktop) {
         this._renderServerBar();
         this._pushServerListToServer();
@@ -128,8 +137,9 @@ _setupServerBar() {
       //    order and names
       await manager.reconcileWithDesktop();
 
-      // 2. This account's encrypted list on this server
-      const syncKey = this._e2eWrappingKey || sessionStorage.getItem('haven_e2e_wrap') || null;
+      // 2. This account's encrypted list on this server, with
+      //    this._e2eWrappingKey only (see _pushServerListToServer)
+      const syncKey = this._e2eWrappingKey;
       let synced = { ok: true };
       if (syncKey && this.token) synced = await manager.syncWithServer(this.token, syncKey);
 
