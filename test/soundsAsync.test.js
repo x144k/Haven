@@ -24,6 +24,7 @@ const db = database.initDatabase();
 const userId = db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').run('listener', 'hash').lastInsertRowid;
 const token = jwt.sign({ id: userId, username: 'listener', pwv: 1 }, process.env.JWT_SECRET);
 const app = express();
+app.use(express.json({ limit: '128kb' }));
 const pass = (req, res, next) => next();
 // auth.js installs process-lifetime cleanup intervals when imported. Track
 // only intervals created by this import and remove them when this test ends.
@@ -245,3 +246,22 @@ for (const backend of ['sqlite', 'postgres']) {
     });
   });
 }
+
+// Each name saved is a row, so names that are not sounds in the library must
+// not reach the table. They are skipped, not refused: clients re-post names
+// of deleted or renamed sounds they loaded earlier.
+test('saving sound preferences keeps only names of library sounds', async () => {
+  const prefs = { Custom: { hidden: false, customOrder: 1 }, [quiet]: { hidden: true, customOrder: 0 } };
+  for (let i = 0; i < 1000; i++) prefs['Not a sound ' + i] = { hidden: true };
+  const res = await fetch(base + '/api/user-sound-prefs', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefs }),
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.deepEqual({ status: res.status, body: await res.json() }, { status: 200, body: { ok: true } });
+  assert.deepEqual(await list('/api/user-sound-prefs'), { status: 200, body: { prefs: {
+    Custom: { hidden: false, customOrder: 1 },
+    [quiet]: { hidden: true, customOrder: 0 },
+  } } });
+});

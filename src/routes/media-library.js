@@ -219,21 +219,28 @@ module.exports = function registerMediaLibrary(deps) {
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
     const { prefs } = req.body || {};
     if (!prefs || typeof prefs !== 'object') return res.status(400).json({ error: 'Invalid prefs' });
-    const { getDb } = require('../database');
+    const { getDb, getAsyncDb } = require('../database');
     try {
       const db = getDb();
+      // Each name saved is a row. Keep only sounds in the library, so names
+      // that are not sounds cannot grow the table without limit. Skip the
+      // others instead of refusing them: clients re-post the names of deleted
+      // or renamed sounds they loaded earlier.
+      const custom = await getAsyncDb().prepare('SELECT name FROM custom_sounds').all();
+      const known = new Set([...BUILTIN_SOUNDS, ...custom].map(s => s.name));
+      const entries = Object.entries(prefs).filter(([name]) => known.has(name));
       if (req.postgresUser) {
         await db.withTransaction(async tx => {
           await lockUserPreferences(tx, user.id);
           const upsert = soundPreferenceUpsert(tx);
-          for (const [name, pref] of Object.entries(prefs)) {
+          for (const [name, pref] of entries) {
             await upsert.run(user.id, name, pref.hidden ? 1 : 0, pref.customOrder ?? null);
           }
         });
       } else {
         const upsert = soundPreferenceUpsert(db);
         db.transaction(() => {
-          for (const [name, pref] of Object.entries(prefs)) {
+          for (const [name, pref] of entries) {
             upsert.run(user.id, name, pref.hidden ? 1 : 0, pref.customOrder ?? null);
           }
         })();
