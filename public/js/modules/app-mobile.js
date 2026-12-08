@@ -530,16 +530,22 @@ _postToShell(msg) {
 _handleMobileBack() {
   // Priority order: close the most "on-top" UI element first
 
-  // 1. Any open modal overlays
-  const openModals = document.querySelectorAll('.modal-overlay');
-  for (const m of openModals) {
-    if (m.style.display && m.style.display !== 'none') {
-      // The encryption prompt closes as Cancel does, which disarms a key
-      // reset it was opened for.
-      if (m.id === 'e2e-password-modal') this._closeE2EPasswordModal();
-      else m.style.display = 'none';
-      return;
-    }
+  // 1. The open modal on top: the highest z-index, then the last in the page,
+  // as the browser stacks them. Like Escape and the ✕, Back sends it
+  // modal-dismiss, so it can drop unsaved state or close as Cancel. With
+  // changes waiting, the permission matrix comes back to ask instead, and its
+  // question is on top for the next Back.
+  let top = null;
+  let topZ = -Infinity;
+  for (const m of document.querySelectorAll('.modal-overlay')) {
+    if (!m.style.display || m.style.display === 'none') continue;
+    const z = parseInt(getComputedStyle(m).zIndex, 10) || 0;
+    if (z >= topZ) { top = m; topZ = z; }
+  }
+  if (top) {
+    top.style.display = 'none';
+    top.dispatchEvent(new CustomEvent('modal-dismiss'));
+    return;
   }
 
   // 2. Search container / results

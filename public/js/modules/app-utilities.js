@@ -1429,6 +1429,9 @@ _showPromptModal(title, message, defaultValue = '', { password = false } = {}) {
     overlay.querySelector('#prompt-modal-cancel').addEventListener('click', () => close(null));
     overlay.querySelector('#prompt-modal-ok').addEventListener('click', () => close(input.value));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
+    // Escape and the phone's Back hide the overlay and send modal-dismiss;
+    // answering it as Cancel keeps the caller from waiting forever.
+    overlay.addEventListener('modal-dismiss', () => close(null));
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') close(input.value);
       if (e.key === 'Escape') close(null);
@@ -1470,6 +1473,7 @@ _showConfirmModal(title, message, opts = {}) {
     okBtn.addEventListener('click', () => close(true));
     cancelBtn.addEventListener('click', () => close(false));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(false); });
+    overlay.addEventListener('modal-dismiss', () => close(false));
     document.addEventListener('keydown', onKey);
     setTimeout(() => okBtn.focus(), 0);
   });
@@ -1513,6 +1517,7 @@ _askChoice(title, message, buttons) {
       row.appendChild(el);
     }
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
+    overlay.addEventListener('modal-dismiss', () => close(null));
     document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
     setTimeout(() => row.querySelector('button')?.focus(), 0);
