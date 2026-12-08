@@ -35,7 +35,7 @@ function loadVoiceManager(globals = {}) {
   return context.module.exports;
 }
 
-function createRelayHarness() {
+function createRelayHarness(overrides = {}) {
   const handlers = new Map();
   const outgoing = [];
   const socket = {
@@ -85,9 +85,10 @@ function createRelayHarness() {
     pruneStaleVoiceUsers: () => [],
     getMentionableChannelMembers: () => [],
     getActiveMusicSyncState: () => null,
-    getMusicQueuePayload: () => ({})
+    getMusicQueuePayload: () => ({}),
+    ...overrides
   });
-  return { handlers, outgoing, state, socket };
+  return { handlers, outgoing, state, socket, io };
 }
 
 test('webcam-started forwards the camera stream ID for remote track classification', () => {
@@ -132,6 +133,25 @@ test('late-join snapshots include active camera and screen stream IDs', () => {
   const screenSnapshot = outgoing.find(entry => entry.event === 'active-screen-sharers');
   assert.equal(webcamSnapshot.payload.users[0].streamId, 'camera-stream-1');
   assert.equal(screenSnapshot.payload.sharers[0].streamId, 'screen-stream-1');
+});
+
+test('joining voice in another channel takes the user\'s other client out of its call', () => {
+  const log = [];
+  const { handlers, state, io } = createRelayHarness({
+    handleVoiceLeave(leaving, code) { log.push(['leave', leaving.id, code]); }
+  });
+  io.sockets.sockets.set('phone-socket', { id: 'phone-socket', emit(event, payload) { log.push([event, payload]); } });
+  state.voiceUsers.get('11111111').delete(1);
+  state.voiceUsers.set('22222222', new Map([[1, { id: 1, username: 'Sender', socketId: 'phone-socket' }]]));
+
+  handlers.get('voice-join')({ code: '11111111' });
+
+  // Told before it leaves: the roster sent while it leaves would otherwise
+  // have the phone rejoin.
+  assert.deepEqual(log, [
+    ['voice-kicked', { channelCode: '22222222', reason: 'Joined from another client' }],
+    ['leave', 'phone-socket', '22222222']
+  ]);
 });
 
 test('voice relay accepts large gathered SDP and preserves offer correlation', () => {

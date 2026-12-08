@@ -196,7 +196,17 @@ module.exports = function register(socket, ctx) {
     // Leave any previous voice room first
     for (const [prevCode, room] of voiceUsers) {
       if (room.has(socket.user.id) && prevCode !== code) {
-        handleVoiceLeave(socket, prevCode);
+        const prevSocketId = room.get(socket.user.id).socketId;
+        const oldSocket = io.sockets.sockets.get(prevSocketId);
+        if (prevSocketId === socket.id) {
+          handleVoiceLeave(socket, prevCode);
+        } else if (oldSocket) {
+          // Their call on another client (a phone, say) ends. It is told
+          // first: the roster sent while it leaves would otherwise have it
+          // rejoin. A client already gone is left to its grace eviction.
+          oldSocket.emit('voice-kicked', { channelCode: prevCode, reason: 'Joined from another client' });
+          handleVoiceLeave(oldSocket, prevCode);
+        }
       }
     }
 
