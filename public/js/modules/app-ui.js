@@ -316,9 +316,12 @@ _bindAppChrome() {
       '#search-panel, #image-lightbox, .image-lightbox, #emoji-picker, ' +
       '#gif-picker, .channel-ctx-menu, #emoji-dropdown, #slash-dropdown, ' +
       '#mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown, #gif-slash-picker, ' +
-      '#dm-pip-panel, #thread-panel, #pins-pip-panel'
+      '#dm-pip-panel, #thread-panel, #pins-pip-panel, ' +
+      '.reaction-picker, .reaction-full-picker, .quick-emoji-editor, #voice-record-bar'
     )].some(el => el.getClientRects().length > 0);
-    if (somethingOpen) return;
+    // Recording a soundboard hotkey opens no menu or panel to find, but its
+    // listener takes this Escape to cancel the recording.
+    if (somethingOpen || this._recordingHotkeyFor) return;
     this._jumpToLatest();
   }, true);
 
