@@ -1340,8 +1340,11 @@ _openQuickSwitcher() {
 
   const render = (query) => {
     const q = query.toLowerCase();
+    // A leading # or @ keeps to the channels or DMs labelled with it, and the
+    // rest is searched as usual, so "#gen" finds "# general".
+    const [, sign, rest] = q.match(/^([#@]?)\s*(.*)/);
     const filtered = q
-      ? allChannels.filter(c => c.name.toLowerCase().includes(q))
+      ? allChannels.filter(c => c.name.startsWith(sign) && c.name.toLowerCase().includes(rest))
       : allChannels.filter(c => c.unread > 0).concat(
           allChannels.filter(c => c.unread === 0)
         );
