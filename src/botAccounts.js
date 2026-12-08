@@ -60,8 +60,20 @@ function access(db, actor, botId, userHasPermission) {
   // a new token would hand them that rank.
   if (!actor.isAdmin) {
     if (bot.is_admin) return null;
-    const { getUserEffectiveLevel } = createPermissions(db);
+    const { getUserEffectiveLevel, getUserGlobalPermissions } = createPermissions(db);
     if (getUserEffectiveLevel(bot.id) > getUserEffectiveLevel(actor.id)) return null;
+    // Nor one granted a permission they lack server-wide, even in one
+    // channel: a lower role can carry it (View Audit Log, say). A deny in
+    // one channel is not counted, as it can leave the grant elsewhere; one
+    // server-wide takes it away everywhere.
+    const mine = new Set(getUserGlobalPermissions(actor.id));
+    const theirs = db.prepare(`
+      SELECT rp.permission FROM role_permissions rp JOIN user_roles ur ON ur.role_id = rp.role_id
+      WHERE ur.user_id = ? AND rp.allowed = 1
+      UNION SELECT permission FROM user_role_perms WHERE user_id = ? AND allowed = 1
+      EXCEPT SELECT permission FROM user_role_perms WHERE user_id = ? AND allowed = 0 AND channel_id IS NULL
+    `).all(bot.id, bot.id, bot.id).map(r => r.permission);
+    if (theirs.some(p => !(mine.has('*') || mine.has(p)))) return null;
   }
   return { bot, full };
 }

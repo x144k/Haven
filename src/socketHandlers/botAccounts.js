@@ -126,24 +126,31 @@ module.exports = function register(socket, ctx) {
     if (!canCreate()) return done({ error: "You don't have permission to make bots" });
     const checked = bots.checkName(db, data && data.name);
     if (checked.error) return done({ error: checked.error });
-    let bot, token;
+    let bot, a, token;
     try {
-      const id = db.prepare('INSERT INTO users (username, password_hash, is_bot, bot_created_by) VALUES (?, ?, 1, ?)')
-        .run(checked.name, bots.NO_PASSWORD, socket.user.id).lastInsertRowid;
-      // The roles and channels a new member gets, without the welcome post.
-      // A member with no channel by then joins the default ones when they
-      // first connect; a bot joins them now, so its page shows them.
-      provisionNewUser(db, id, checked.name, io, { welcome: false });
-      if (!db.prepare('SELECT 1 FROM channel_members WHERE user_id = ?').get(id)) joinDefaultChannels(db, id);
-      bot = bots.getBot(db, id);
-      token = issueBotToken(db, bot);
+      // All or nothing: a bot its maker could not manage is not kept.
+      db.transaction(() => {
+        const id = db.prepare('INSERT INTO users (username, password_hash, is_bot, bot_created_by) VALUES (?, ?, 1, ?)')
+          .run(checked.name, bots.NO_PASSWORD, socket.user.id).lastInsertRowid;
+        // The roles and channels a new member gets, without the welcome post.
+        // A member with no channel by then joins the default ones when they
+        // first connect; a bot joins them now, so its page shows them.
+        provisionNewUser(db, id, checked.name, io, { welcome: false });
+        if (!db.prepare('SELECT 1 FROM channel_members WHERE user_id = ?').get(id)) joinDefaultChannels(db, id);
+        bot = bots.getBot(db, id);
+        a = bots.access(db, socket.user, id, userHasPermission);
+        if (!a) throw new Error('its maker could not manage it');
+        token = issueBotToken(db, bot);
+      })();
     } catch (err) {
+      // Null is the refusal; anything that failed first leaves it unset.
+      if (a === null) return done({ error: 'New members get a role above yours or with permissions you do not have, so only the admin can make a bot' });
       console.error('[bots] create failed:', err.message);
       return done({ error: 'Could not make the bot' });
     }
     audit({ actor: socket.user, action: 'bot_create', target_type: 'user', target_id: bot.id, target_name: bot.username });
     changed();
-    done({ bot: describe(bot, bots.access(db, socket.user, bot.id, userHasPermission)), token });
+    done({ bot: describe(bot, a), token });
   });
 
   socket.on('regenerate-bot-token', (data, cb) => {
