@@ -14,6 +14,9 @@ const load = async (file) => (await import(pathToFileURL(path.join(modules, file
 
 const BOB_KEY = { kty: 'EC', crv: 'P-256', x: 'bbb', y: 'BBB' };
 const flush = () => new Promise(setImmediate);
+// The key the server holds, as published and in the backup, whether it
+// answers a key publish, and how often this device synced from the backup.
+let server;
 
 async function makeApp() {
   const el = (extra = {}) => ({
@@ -63,8 +66,21 @@ async function makeApp() {
   };
   const app = new Proxy(base, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('_') ? () => {} : undefined)) });
   const unlockWith = (passphrase) => { elements['e2e-pw-input'].value = passphrase; return app._submitE2EPassword(); };
-  return { app, elements, log, toasts, unlockWith };
+  return { app, elements, handlers, log, toasts, unlockWith };
 }
+
+// The real key publish and its conflict handling, on a device that loaded
+// its keys at sign-in without a password, in a channel that is not a DM.
+async function withRealSetup(app) {
+  app._e2eSetupListeners = (await load('app-platform.js'))._e2eSetupListeners;
+  app._e2eListenersAttached = false;
+  app._e2eWrappingKey = null;
+  app.channels.push({ code: 'general1', is_dm: 0 });
+  app.currentChannel = 'general1';
+  app.e2e = new HavenE2E();
+  app.e2e._ready = true;
+}
+const syncToasts = (toasts) => toasts.filter(([key]) => key === 'platform.e2e.keys_synced_device').length;
 
 // Binds the app's buttons (app-ui.js) and returns their click handlers by id.
 async function bindButtons(app, elements) {
@@ -94,6 +110,7 @@ async function bindButtons(app, elements) {
 }
 
 test.beforeEach(() => {
+  server = { key: 'B', syncs: 0, answers: true };
   global.t = (key) => key;
   global.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   global.HavenE2E = class {
@@ -109,6 +126,20 @@ test.beforeEach(() => {
       });
     }
     async getVerificationCode() { return '12345 67890'; }
+    // This device starts with key A. Only the right passphrase opens the
+    // backup, and a forced publish replaces the server's key.
+    key = 'A';
+    async publishKey(socket, force = false) {
+      if (!server.answers) return { ok: false, conflict: false };
+      if (force) server.key = this.key;
+      return this.key === server.key ? { ok: true, conflict: false } : { ok: false, conflict: true };
+    }
+    async syncFromServer(socket, wrappingKey) {
+      if (wrappingKey !== 'wrap:correct horse') return { ok: false, reason: 'bad-password' };
+      server.syncs++;
+      this.key = server.key;
+      return { ok: true, reason: 'synced' };
+    }
   };
 });
 test.afterEach(() => { for (const name of ['t', 'document', 'sessionStorage', 'HavenE2E', 'localStorage', 'window']) delete global[name]; });
@@ -161,4 +192,47 @@ test('Verify Encryption shows the DM it was asked in, though another channel is 
   await flush();
   assert.deepEqual(toasts, [['platform.e2e.unlocked', 'success']]);
   assert.match(elements['e2e-verify-overlay']?.innerHTML || '', /12345 67890/);
+});
+
+// Unlocking publishes the key again and syncs at once if the server still
+// holds another one. The sync the prompt was opened for used to run after
+// that as well, with a second "synced from another device" toast.
+test('a key conflict found while locked syncs once on unlocking, with one toast', async () => {
+  const { app, elements, toasts, unlockWith } = await makeApp();
+  await withRealSetup(app);
+  await app._e2eSetupListeners();
+  assert.equal(elements['e2e-password-modal'].style.display, 'flex');
+  await unlockWith('correct horse');
+  await flush();
+  assert.equal(server.syncs, 1);
+  assert.equal(syncToasts(toasts), 1);
+  assert.equal(app.e2e.key, 'B');
+});
+
+test('a key change in another session, seen while locked, syncs once on unlocking, with one toast', async () => {
+  const { app, elements, handlers, toasts, unlockWith } = await makeApp();
+  server.key = 'A';
+  await withRealSetup(app);
+  await app._e2eSetupListeners();
+  // Another session resets its keys, and the server tells this one.
+  server.key = 'C';
+  await handlers['e2e-key-sync'][0]();
+  assert.equal(elements['e2e-password-modal'].style.display, 'flex');
+  await unlockWith('correct horse');
+  await flush();
+  assert.equal(server.syncs, 1);
+  assert.equal(syncToasts(toasts), 1);
+  assert.equal(app.e2e.key, 'C');
+});
+
+test('the queued sync still runs when the publish made on unlocking gets no answer', async () => {
+  const { app, toasts, unlockWith } = await makeApp();
+  await withRealSetup(app);
+  await app._e2eSetupListeners();
+  server.answers = false;
+  await unlockWith('correct horse');
+  await flush();
+  assert.equal(server.syncs, 1);
+  assert.equal(syncToasts(toasts), 1);
+  assert.equal(app.e2e.key, 'B');
 });

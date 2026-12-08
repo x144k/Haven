@@ -1083,6 +1083,9 @@ async _e2eSetupListeners() {
     console.warn('[E2E] Server has a different key, syncing from server backup...');
     const wrappingKey = this._e2eWrappingKey || sessionStorage.getItem('haven_e2e_wrap') || null;
     if (wrappingKey) {
+      // An unlock comes here before it runs what its prompt was opened for.
+      // A sync queued below or by e2e-key-sync would repeat this one.
+      if (this._e2ePwPendingAction === this._syncE2EFromServer) this._e2ePwPendingAction = null;
       const synced = await this.e2e.syncFromServer(this.socket, wrappingKey);
       if (synced.ok) {
         // After sync, re-publish: the key now matches the server backup,
@@ -1100,7 +1103,7 @@ async _e2eSetupListeners() {
     } else {
       // No wrapping key: need password
       this._showToast(t('platform.e2e.keys_changed'), 'error');
-      this._e2ePwPendingAction = () => this._syncE2EFromServer();
+      this._e2ePwPendingAction = this._syncE2EFromServer;
       this._showE2EPasswordModal();
     }
   }
@@ -1171,7 +1174,7 @@ async _e2eSetupListeners() {
     }
     // No wrapping key or sync failed: prompt for password
     this._showToast(t('platform.e2e.keys_changed'), 'error');
-    this._e2ePwPendingAction = () => this._syncE2EFromServer();
+    this._e2ePwPendingAction = this._syncE2EFromServer;
     this._showE2EPasswordModal();
   });
 
@@ -1489,8 +1492,9 @@ async _submitE2EPassword() {
       this._closeE2EPasswordModal();
       this._showToast(t('platform.e2e.unlocked'), 'success');
 
-      // Execute the pending action
-      if (action) action();
+      // Execute the pending action (a key sync is queued as the method
+      // itself, so that _e2eSetupListeners can drop it)
+      if (action) action.call(this);
     } else {
       errorEl.textContent = t('platform.e2e.init_failed');
       errorEl.style.display = 'block';
