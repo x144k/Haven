@@ -187,7 +187,10 @@ module.exports = function register(socket, ctx) {
       return socket.emit('error-msg', 'Guests cannot join voice on this server');
     }
     if (vchSettings && vchSettings.voice_user_limit > 0) {
-      const currentCount = voiceUsers.has(code) ? voiceUsers.get(code).size : 0;
+      // Their own entry from another client (a phone, or the page before a
+      // reload) moves to this socket below, so they need no new place.
+      const room = voiceUsers.get(code);
+      const currentCount = room ? room.size - (room.has(socket.user.id) ? 1 : 0) : 0;
       if (currentCount >= vchSettings.voice_user_limit) {
         return socket.emit('error-msg', `Voice is full (${currentCount}/${vchSettings.voice_user_limit})`);
       }

@@ -158,6 +158,26 @@ test('joining voice in another channel takes the user\'s other client out of its
   ]);
 });
 
+test('a full room still lets the user move their call to another client', () => {
+  const log = [];
+  const { handlers, outgoing, state, io, socket } = createRelayHarness({
+    db: { prepare: () => ({ get: () => ({ streams_enabled: 1, voice_user_limit: 2 }) }) },
+    handleVoiceLeave(leaving, code) { log.push(['leave', leaving.id, code]); }
+  });
+  io.sockets.sockets.set('phone-socket', { id: 'phone-socket', emit(event, payload) { log.push([event, payload]); } });
+  // The room is at its limit of 2: the user on their phone, and Viewer.
+  state.voiceUsers.get('11111111').set(1, { id: 1, username: 'Sender', socketId: 'phone-socket' });
+
+  handlers.get('voice-join')({ code: '11111111' });
+
+  assert.deepEqual(outgoing.filter(entry => entry.event === 'error-msg'), []);
+  assert.deepEqual(log, [
+    ['leave', 'phone-socket', '11111111'],
+    ['voice-kicked', { channelCode: '11111111', reason: 'Joined from another client' }]
+  ]);
+  assert.equal(state.voiceUsers.get('11111111').get(1).socketId, socket.id);
+});
+
 test('voice relay accepts large gathered SDP and preserves offer correlation', () => {
   const { handlers, outgoing } = createRelayHarness();
   const largeSdp = `v=0\r\n${'a=candidate:screen-share-candidate\r\n'.repeat(1000)}`;
