@@ -2,7 +2,8 @@
 // thumbnails, link preview cards and the queue that fetches them, embed
 // size and spoiler controls, and YouTube links.
 
-// Cache generated video thumbnails so each URL is only captured once
+// Cache generated video thumbnails so each URL is only captured once (the
+// last 200 captured; older ones are dropped and their blob URLs revoked)
 const _thumbCache = new Map();
 
 export default {
@@ -212,6 +213,13 @@ _generateVideoThumbnail(video) {
         if (blob) {
           const url = URL.createObjectURL(blob);
           _thumbCache.set(src, url);
+          // Light cap so the cache can't grow unbounded over a long session.
+          // The oldest poster's blob URL is revoked so its picture can be freed.
+          if (_thumbCache.size > 200) {
+            const [oldSrc, oldUrl] = _thumbCache.entries().next().value;
+            URL.revokeObjectURL(oldUrl);
+            _thumbCache.delete(oldSrc);
+          }
           video.poster = url;
         }
         cleanup();
