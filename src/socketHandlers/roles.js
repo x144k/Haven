@@ -2,7 +2,7 @@
 
 const bcrypt = require('../bcryptWorkers');
 const OTPAuth = require('otpauth');
-const { isString, isInt, VALID_ROLE_PERMS, roleMenuContent } = require('./helpers');
+const { isString, isInt, VALID_ROLE_PERMS, roleMenuContent, stripRoleMentions } = require('./helpers');
 const { seedDefaultRoles, createAdminRole, grantAdminRole } = require('../roleDefaults');
 const createRoleRefresh = require('./roleRefresh');
 const { reachableChannel } = require('./channelAccess');
@@ -356,6 +356,15 @@ module.exports = function register(socket, ctx) {
       return 'Could not post the role menu';
     }
   }
+  // The ping rule too: without mention_everyone in the channel, @everyone,
+  // @here and @Role in a menu's title or text, its role lines included, get
+  // the zero-width space after the @ that messages.js pingSafe gives a post
+  // or an edit. It runs last, on the text as stored.
+  function pingSafe(text, channelId) {
+    if (!text.includes('@') || socket.user.isAdmin || userHasPermission(socket.user.id, 'mention_everyone', channelId)) return text;
+    const out = text.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1');
+    return stripRoleMentions(out, db.prepare('SELECT name FROM roles').all().map(r => r.name));
+  }
 
   function canEditRoleMenu(channelId, createdBy) {
     if (socket.user.isAdmin || createdBy === socket.user.id) return true;
@@ -403,7 +412,7 @@ module.exports = function register(socket, ctx) {
     const { sanitizeText } = require('./helpers');
     const maxChars = parseInt(db.prepare("SELECT value FROM server_settings WHERE key = 'max_message_chars'").get()?.value, 10) || 2000;
     const custom = isString(data.content, 1, maxChars) ? sanitizeText(data.content.trim()) : '';
-    const content = custom || roleMenuContent(row.title, parsed.entries);
+    const content = pingSafe(custom || roleMenuContent(row.title, parsed.entries), row.channel_id);
     const editRefusal = menuPostRefusal(row.channel_id, content);
     if (editRefusal) return cb({ error: editRefusal });
     if (db.prepare('SELECT is_archived FROM messages WHERE id = ?').get(row.message_id)?.is_archived) {
@@ -451,11 +460,11 @@ module.exports = function register(socket, ctx) {
     const channel = db.prepare('SELECT id, name, code FROM channels WHERE code = ? AND is_dm = 0').get(code);
     if (!channel) return cb({ error: 'Channel not found' });
     const { sanitizeText } = require('./helpers');
-    const title = isString(data.title, 0, 120) ? sanitizeText(data.title.trim()) : '';
+    const title = isString(data.title, 0, 120) ? pingSafe(sanitizeText(data.title.trim()), channel.id) : '';
     const parsed = roleMenuEntries(data.roles);
     if (parsed.error) return cb({ error: parsed.error });
     const entries = parsed.entries;
-    const content = roleMenuContent(title, entries);
+    const content = pingSafe(roleMenuContent(title, entries), channel.id);
     const postRefusal = menuPostRefusal(channel.id, content);
     if (postRefusal) return cb({ error: postRefusal });
     try {
