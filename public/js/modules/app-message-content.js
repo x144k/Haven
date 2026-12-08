@@ -1228,6 +1228,9 @@ _startEditMessage(msgEl, msgId) {
       this._hideEmojiDropdown();
       return;
     }
+    // Ctrl+Shift+M and Ctrl+Shift+D mute and deafen in a call, as from the
+    // message box. Re-handled here for the same reason.
+    if (this._muteDeafenKey(e)) return;
 
     // Handle @mention and :emoji dropdown navigation in edit mode
     const mentionDd = document.getElementById('mention-dropdown');

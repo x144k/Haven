@@ -1465,6 +1465,13 @@ the timestamp generators people already use work here too.
 | `/` | Slash command autocomplete |
 | `::` | Persona autocomplete (send as one of your personas) |
 | `Tab` | Accept the highlighted suggestion |
+| `Ctrl+Shift+M` / `Ctrl+Shift+D` (`Cmd` on a Mac) | Mute or deafen yourself in a call, in a browser, unless you gave the combination to a soundboard sound (Haven Desktop has its own keys under **Settings → Shortcuts & desktop app**) |
+
+In a browser, a push to talk key can be picked under **Settings → Voice &
+video**. Holding it opens the mic while Haven is in front, and with a key set
+you join voice muted. In a text box such as the message box only a modifier
+(Right Ctrl, say) or an F key talks, so pick one of those to talk while you
+type.
 
 ### Mentioning a role
 

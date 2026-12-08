@@ -2193,6 +2193,19 @@
           <small class="settings-hint call-preview-status" id="call-preview-status" role="status" aria-live="polite" hidden></small>
           <video class="call-preview-video" id="call-preview-video" muted playsinline autoplay hidden></video>
         </div>
+        <!-- Push to talk in a browser (js/modules/app-push-to-mute.js). Haven
+             Desktop has its own key under Shortcuts, so this is hidden there. -->
+        <div class="shortcut-table" id="ptt-setting">
+          <div class="shortcut-row">
+            <span class="shortcut-label" data-i18n="settings.call.ptt">Push to talk</span>
+            <span class="shortcut-key" id="ptt-key">-</span>
+            <div class="shortcut-btns">
+              <button type="button" class="btn-xs" id="ptt-record-btn" data-i18n="settings.desktop_shortcuts_section.change_btn">Change</button>
+              <button type="button" class="btn-xs" id="ptt-clear-btn" data-i18n="settings.desktop_shortcuts_section.clear_btn">Clear</button>
+            </div>
+          </div>
+          <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.call.ptt_hint">Hold this key to talk while Haven is in front; letting go mutes you again. While a key is set you join voice muted, and setting one in a call mutes you. In a text box only a modifier such as Right Ctrl, or an F key, talks; other keys work there as usual.</small>
+        </div>
         <div class="voice-settings-panel call-settings-page-panel" id="call-settings-page-panel"></div>
       </div>
 
@@ -2288,7 +2301,7 @@
             <span data-i18n="settings.sounds_section.voice_action_cues">Mute / PTT Cues</span>
             <input type="checkbox" id="notif-voice-action-cues-enabled" checked>
           </label>
-          <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.sounds_section.voice_action_cues_hint">Play short cue tones when muting, unmuting, deafening, or using push-to-talk in Haven Desktop.</small>
+          <small class="settings-hint" style="display:block;margin-bottom:6px" data-i18n="settings.sounds_section.voice_action_cues_hint">Play short cue tones when muting, unmuting, deafening, or using push-to-talk.</small>
           <label class="volume-row">
             <span data-i18n="settings.sounds_section.volume">Volume</span>
             <input type="range" id="notif-volume" min="0" max="100" value="50" class="slider-sm">

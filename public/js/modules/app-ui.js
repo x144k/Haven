@@ -47,6 +47,10 @@ const SHORTCUTS = {
     ['shift+click', 'delete_now'],
     ['esc', 'cancel_edit'],
   ],
+  voice: [
+    ['mod+shift+m', 'toggle_mute'],
+    ['mod+shift+d', 'toggle_deafen'],
+  ],
   pictures: [
     ['left right', 'picture'],
     ['plus minus', 'zoom'],
@@ -64,6 +68,7 @@ _setupUI() {
   this._bindComposer();
   this._bindChannelMenu();
   this._bindVoiceControls();
+  this._bindPushToTalk();
   this._bindSearchAndPins();
   this._bindMediaGallery();
   // Before _bindAppChrome, so the pop-out DM window's Escape runs ahead of
@@ -297,7 +302,8 @@ _bindAppChrome() {
     if (pasteKey && e.code !== 'KeyV' && !e.repeat && !e.isComposing) this._pasteIfKeyMissed();
 
     // AltGr arrives as Ctrl+Alt on Windows and types a character, and
-    // Ctrl+Shift+letter belongs to the browser, so neither is a shortcut here.
+    // Ctrl+Shift+letter belongs to the browser, so neither is a shortcut here,
+    // apart from mute and deafen in a call.
     // Ctrl+F = search
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && this._shortcutKey(e) === 'f' && this.currentChannel) {
       e.preventDefault();
@@ -357,6 +363,9 @@ _bindAppChrome() {
         }
       }
     }
+    // Ctrl+Shift+M = mute or unmute, Ctrl+Shift+D = deafen or undeafen, in a
+    // call, from the message box too.
+    this._muteDeafenKey(e);
     // Alt+ArrowUp/Down = navigate channels. Neither this nor the unread
     // switch below runs while a modal (the encryption prompt, say) or the
     // quick switcher is open, or the channel changes behind it. Hidden ones
@@ -742,13 +751,30 @@ _pasteIsLinkWithPreview(e) {
 _shortcutKey(e) {
   return /^[a-z]$/i.test(e.key || '') ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : (e.key || '').toLowerCase();
 },
+// Ctrl or Cmd+Shift+M mutes or unmutes and +D deafens or undeafens, as in
+// Discord. Only in a call, so the browser keeps them otherwise, and not in
+// Haven Desktop, which has its own mute and deafen keys (Settings,
+// Shortcuts). Once per press, and not while a soundboard hotkey is being
+// recorded, which takes the combination, nor when the member has bound it
+// to a soundboard sound, which keeps it. Returns true when it took the key.
+_muteDeafenKey(e) {
+  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || !this.voice?.inVoice ||
+      window.havenDesktop?.shortcuts || this._recordingHotkeyFor) return false;
+  const key = this._shortcutKey(e);
+  if ((key !== 'm' && key !== 'd') || this._soundHotkeys?.[this._buildHotkeyString(e)]) return false;
+  e.preventDefault();
+  if (!e.repeat) key === 'm' ? this._toggleMute() : this._toggleDeafen();
+  return true;
+},
 // Opens the keyboard shortcuts list, or closes it when it is open. The rows
 // are drawn on opening, in the language and with the keys of this device:
 // Cmd and Option on a Mac, Ctrl and Alt elsewhere. Left out are keys that
 // do nothing for this member here, as their handlers check the same: Up
 // with its setting off, Ctrl+G on a server without GIF search they cannot
-// set up, and Enter on a touch screen, where it starts a new line unless
-// the Send button is hidden.
+// set up, Enter on a touch screen, where it starts a new line unless the
+// Send button is hidden, and mute and deafen in Haven Desktop, which has
+// its own keys for them, or when bound to a soundboard sound. A group left
+// with no rows is left out too.
 _toggleShortcutsList() {
   const modal = document.getElementById('shortcuts-modal');
   if (!modal) return;
@@ -756,17 +782,22 @@ _toggleShortcutsList() {
   const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
   const own = { mod: mac ? 'cmd' : 'ctrl', alt: mac ? 'option' : 'alt' };
   const keyName = (k) => KEY_SIGNS[k] || (KEY_NAMES.includes(k) ? t(`modals.keyboard_shortcuts.keys.${own[k] || k}`) : k.toUpperCase());
+  // The soundboard's name for Ctrl or Cmd+Shift and this letter.
+  const sound = (key) => this._soundHotkeys?.[this._buildHotkeyString({ ctrlKey: !mac, metaKey: mac, shiftKey: true, key })];
   const off = new Set([
     localStorage.getItem('haven_up_arrow_edit') === 'false' && 'edit_last',
     document.documentElement.hasAttribute('data-no-gif') && 'gif',
     !this._enterSends({}) && 'send',
+    (window.havenDesktop?.shortcuts || sound('M')) && 'toggle_mute',
+    (window.havenDesktop?.shortcuts || sound('D')) && 'toggle_deafen',
   ]);
   const parts = Object.entries(SHORTCUTS).flatMap(([group, rows]) => {
+    const shown = rows.filter(([, what]) => !off.has(what));
+    if (!shown.length) return [];
     const label = Object.assign(document.createElement('small'), { className: 'settings-group-label', textContent: t(`modals.keyboard_shortcuts.group_${group}`) });
     label.style.marginTop = '0.875rem';
     const table = Object.assign(document.createElement('div'), { className: 'shortcut-table' });
-    for (const [keys, what] of rows) {
-      if (off.has(what)) continue;
+    for (const [keys, what] of shown) {
       const row = Object.assign(document.createElement('div'), { className: 'shortcut-row' });
       row.append(
         Object.assign(document.createElement('span'), { className: 'shortcut-label', textContent: t(`modals.keyboard_shortcuts.${what}`) }),

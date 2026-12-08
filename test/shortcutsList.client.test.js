@@ -46,8 +46,9 @@ test.afterEach(() => {
 
 // The page-wide key handlers of app-ui.js, with the list's modal and one
 // other modal on the page. The member's stored settings, the attributes on
-// <html> and whether the screen is a touch screen can be given.
-async function page({ platform = 'Win32', storage = {}, attrs = [], touch = false, ...state } = {}) {
+// <html>, whether the screen is a touch screen and whether this is Haven
+// Desktop can be given.
+async function page({ platform = 'Win32', storage = {}, attrs = [], touch = false, desktop = false, ...state } = {}) {
   const els = {};
   const byId = (id) => (els[id] ||= node({ id }));
   const modal = byId('shortcuts-modal');
@@ -61,7 +62,10 @@ async function page({ platform = 'Win32', storage = {}, attrs = [], touch = fals
   const bubble = [];
   setPlatform(platform);
   global.localStorage = { getItem: (k) => storage[k] ?? null };
-  global.window = { matchMedia: (q) => ({ matches: touch && q === '(hover: none) and (pointer: coarse)' }) };
+  global.window = {
+    matchMedia: (q) => ({ matches: touch && q === '(hover: none) and (pointer: coarse)' }),
+    ...(desktop && { havenDesktop: { shortcuts: {} } }),
+  };
   global.t = english;
   global.document = {
     activeElement: null,
@@ -76,9 +80,11 @@ async function page({ platform = 'Win32', storage = {}, attrs = [], touch = fals
   const app = new Proxy({
     ...(await load('app-ui.js')),
     _enterSends: (await load('app-composer.js'))._enterSends,
+    _buildHotkeyString: (await load('app-sounds.js'))._buildHotkeyString,
     currentChannel: 'general',
     replyingTo: null,
     _recordingHotkeyFor: null,
+    _soundHotkeys: {},
     _shortcutsFocusBack: null,
     _openQuickSwitcher: () => calls.push('quick switcher'),
     _navigateChannel: (d) => calls.push(`channel ${d}`),
@@ -88,6 +94,8 @@ async function page({ platform = 'Win32', storage = {}, attrs = [], touch = fals
     _toggleGifPicker: (where) => calls.push(`gif picker ${where}`),
     _clearReply: () => calls.push('cancel reply'),
     _jumpToLatest: () => calls.push('jump to latest'),
+    _toggleMute: () => calls.push('mute'),
+    _toggleDeafen: () => calls.push('deafen'),
     ...state,
   }, loose);
   app._bindAppChrome();
@@ -267,6 +275,22 @@ test('the rows of keys that do nothing for this member are left out, and only th
   // hidden, when Enter sends there too.
   assert.deepEqual(await rows({ touch: true }), without('Enter = Send the message, or save an edit'));
   assert.deepEqual(await rows({ touch: true, attrs: ['data-hide-send-btn'] }), all);
+  // Haven Desktop, which has its own mute and deafen keys, so the Voice
+  // group is left with no rows and goes too.
+  const mute = 'Ctrl+Shift+M = Mute or unmute yourself, in a call';
+  const deafen = 'Ctrl+Shift+D = Deafen or undeafen yourself, in a call';
+  assert.ok(all.includes(mute) && all.includes(deafen) && all.includes('# Voice'));
+  assert.deepEqual(await rows({ desktop: true }), all.filter(r => r !== mute && r !== deafen && r !== '# Voice'));
+  // Ctrl+Shift+M given to a soundboard sound, which keeps it.
+  assert.deepEqual(await rows({ _soundHotkeys: { 'Ctrl+Shift+M': 'airhorn' } }), without(mute));
+  assert.deepEqual(await rows({ _soundHotkeys: { 'Ctrl+Shift+M': 'airhorn', 'Ctrl+Shift+D': 'drum' } }), all.filter(r => r !== mute && r !== deafen && r !== '# Voice'));
+  assert.deepEqual(await rows({ _soundHotkeys: { 'Ctrl+Shift+N': 'airhorn' } }), all);
+  // On a Mac the soundboard names Cmd+Shift+D as Shift+D.
+  const mac = async (opts) => { const p = await page({ platform: 'MacIntel', ...opts }); p.press(slash({ ctrlKey: false, metaKey: true })); return p.list(); };
+  const macDeafen = 'Cmd+Shift+D = Deafen or undeafen yourself, in a call';
+  assert.ok((await mac()).includes(macDeafen));
+  assert.equal((await mac({ _soundHotkeys: { 'Shift+D': 'drum' } })).includes(macDeafen), false);
+  assert.ok((await mac({ _soundHotkeys: { 'Ctrl+Shift+D': 'drum' } })).includes(macDeafen));
 });
 
 test('outside a Mac the keys read Ctrl and Alt, every label is English text, and the groups come in order', async () => {
@@ -303,6 +327,9 @@ test('outside a Mac the keys read Ctrl and Alt, every label is English text, and
     '# Messages',
     'Shift+click = Delete a message without being asked, on its Delete button',
     'Esc = Cancel an edit',
+    '# Voice',
+    'Ctrl+Shift+M = Mute or unmute yourself, in a call',
+    'Ctrl+Shift+D = Deafen or undeafen yourself, in a call',
     '# Picture viewer',
     '← / → = Previous or next picture',
     '+ / - = Zoom in or out',
@@ -452,6 +479,8 @@ const probes = {
   code: wraps('`hi`'),
   spoiler: wraps('||hi||'),
   color: wraps('c#(51,153,255)hi#c'),
+  toggle_mute: async (ev) => assert.deepEqual((await onPage(ev, { voice: { inVoice: true } })).calls, ['mute']),
+  toggle_deafen: async (ev) => assert.deepEqual((await onPage(ev, { voice: { inVoice: true } })).calls, ['deafen']),
   // These handlers sit in code that needs a recorder, a message or a
   // rendered list to run, so the test reads them instead.
   cancel_voice: async (ev) => {

@@ -2012,7 +2012,7 @@
       "sidebar_voice_controls": "Sidebar Voice Controls",
       "sidebar_voice_controls_hint": "Show mute/deafen buttons in the sidebar instead of the voice panel header.",
       "voice_action_cues": "Mute / PTT Cues",
-      "voice_action_cues_hint": "Play short cue tones when muting, unmuting, deafening, or using push-to-talk in Haven Desktop.",
+      "voice_action_cues_hint": "Play short cue tones when muting, unmuting, deafening, or using push-to-talk.",
       "sound_manager_btn": "Sound Manager",
       "sound_manager_hint": "Browse sounds, assign to events, set hotkeys",
       "notifications_hint": "Sounds, pop-ups and push notifications for every message on this device (off by default). @Mentions, replies, and DMs always notify.",
@@ -3328,7 +3328,9 @@
       "output_missing": "Your chosen speaker was not found, so the test plays on the default one.",
       "camera_in_call": "Your camera is already on in the call. Turn it off there to test it here.",
       "permission_denied": "The browser was not allowed to use this device. Allow it in the site settings and try again.",
-      "preview_failed": "This device could not be opened. It may be in use by another app."
+      "preview_failed": "This device could not be opened. It may be in use by another app.",
+      "ptt": "Push to talk",
+      "ptt_hint": "Hold this key to talk while Haven is in front; letting go mutes you again. While a key is set you join voice muted, and setting one in a call mutes you. In a text box only a modifier such as Right Ctrl, or an F key, talks; other keys work there as usual."
     }
   },
   "modals": {
@@ -3817,6 +3819,7 @@
       "group_write": "Message box",
       "group_format": "Formatting selected text",
       "group_messages": "Messages",
+      "group_voice": "Voice",
       "group_pictures": "Picture viewer",
       "quick_switcher": "Jump to a channel or DM",
       "channel": "Previous or next channel",
@@ -3844,6 +3847,8 @@
       "color": "Colored text",
       "delete_now": "Delete a message without being asked, on its Delete button",
       "cancel_edit": "Cancel an edit",
+      "toggle_mute": "Mute or unmute yourself, in a call",
+      "toggle_deafen": "Deafen or undeafen yourself, in a call",
       "picture": "Previous or next picture",
       "zoom": "Zoom in or out",
       "zoom_reset": "Reset the zoom",

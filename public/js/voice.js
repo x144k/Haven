@@ -1734,6 +1734,11 @@ class VoiceManager {
           console.warn('[Voice] could not read the push to talk key:', err);
         }
       }
+      // The same for the push to talk key of a browser (app-push-to-mute.js).
+      // Haven Desktop goes by its own key, above.
+      if (!muteOnJoin && !shortcutsApi) {
+        try { muteOnJoin = !!localStorage.getItem('haven_ptt_key'); } catch { /* storage blocked (private mode): keep the default */ }
+      }
 
       // Don't attempt to join while the socket is disconnected. The
       // emit() would otherwise be buffered by socket.io and flushed on
