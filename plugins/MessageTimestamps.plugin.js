@@ -22,12 +22,22 @@ class MessageTimestamps {
   stop() {
     clearInterval(this._interval);
     document.querySelectorAll('.msg-relative-time').forEach(el => el.remove());
+    document.querySelectorAll('.compact-time[title]').forEach(el => el.removeAttribute('title'));
     HavenApi.DOM.removeStyle('MessageTimestamps');
     console.log('[MessageTimestamps] Stopped');
   }
 
   _updateTimestamps() {
-    document.querySelectorAll('.message').forEach(msg => {
+    document.querySelectorAll('.message, .message-compact').forEach(msg => {
+      // A grouped follow-up keeps its time out of sight until hovered or
+      // selected and a badge would always show, so the relative time goes
+      // in the hover time's tooltip
+      const compactTime = msg.querySelector('.compact-time');
+      if (compactTime) {
+        const date = new Date(msg.dataset.time);
+        if (!isNaN(date)) compactTime.title = this._relative(date);
+        return;
+      }
       const timeEl = msg.querySelector('.message-time');
       if (!timeEl) return;
       // Don't duplicate
