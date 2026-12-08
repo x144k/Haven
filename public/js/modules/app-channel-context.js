@@ -170,6 +170,8 @@ _openChannelCtxMenu(code, btnEl) {
   const muted = this._mutedChannelList();
   const muteBtn = menu.querySelector('[data-action="mute"]');
   if (muteBtn) muteBtn.textContent = muted.includes(code) ? `🔕 ${t('channels.unmute_channel')}` : `🔔 ${t('channels.mute_channel')}`;
+  const mentionsBtn = menu.querySelector('[data-action="mute-mentions"]');
+  if (mentionsBtn) mentionsBtn.textContent = `${this._channelNotifyLevel(code) === 'mentions' ? '✓ ' : ''}@ ${t('context_menu.channel.only_mentions')}`;
   // Show/hide voice options based on current voice state
   const joinVoiceBtn = menu.querySelector('[data-action="join-voice"]');
   const leaveVoiceBtn = menu.querySelector('[data-action="leave-voice"]');

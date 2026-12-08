@@ -11,7 +11,8 @@ export default {
  *  server so sendPushNotifications can skip muted recipients. Fire-and-
  *  forget: localStorage stays the local source of truth and any sync
  *  failure (offline, server old) just leaves the row uncreated. The
- *  initial localStorage→server sync happens in _bootstrapChannelPrefs. */
+ *  initial localStorage→server sync happens in _bootstrapChannelPrefs.
+ *  muted is true, false, or 'mentions' for Only @mentions. */
 _syncChannelMutePref(code, muted) {
   if (!code) return;
   const tok = localStorage.getItem('haven_token');
@@ -19,7 +20,7 @@ _syncChannelMutePref(code, muted) {
   fetch('/api/user/channel-prefs/mute', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
-    body: JSON.stringify({ code, muted: !!muted }),
+    body: JSON.stringify({ code, muted: muted === 'mentions' ? muted : !!muted }),
   }).catch((err) => { console.warn('[Mute] could not save the channel mute to the server', err); });
 },
 
@@ -37,11 +38,17 @@ async _bootstrapChannelPrefs() {
       headers: { 'Authorization': `Bearer ${tok}` },
     });
     if (!resp.ok) { this._channelPrefsSynced = false; return; }
-    const { muted: serverMuted = [], all: serverAll = [] } = await resp.json();
-    const local = JSON.parse(localStorage.getItem('haven_muted_channels') || '[]').filter(c => !serverAll.includes(c));
+    const { muted: serverMuted = [], all: serverAll = [], mentions: serverMentions = [] } = await resp.json();
+    const local = JSON.parse(localStorage.getItem('haven_muted_channels') || '[]').filter(c => !serverAll.includes(c) && !serverMentions.includes(c));
     const union = Array.from(new Set([...serverMuted, ...local]));
     localStorage.setItem('haven_muted_channels', JSON.stringify(union));
-    localStorage.setItem('haven_unmuted_channels', JSON.stringify(Array.from(new Set([...serverAll, ...this._readChannelList('haven_unmuted_channels')])).filter(c => !union.includes(c))));
+    // Only @mentions follows the same rule: the server wins for codes it
+    // knows, and one chosen here that never reached it is sent now.
+    const localMentions = this._readChannelList('haven_mentions_channels').filter(c => !serverAll.includes(c) && !serverMuted.includes(c));
+    const mentions = Array.from(new Set([...serverMentions, ...localMentions])).filter(c => !union.includes(c));
+    localStorage.setItem('haven_mentions_channels', JSON.stringify(mentions));
+    for (const c of mentions) if (!serverMentions.includes(c)) this._syncChannelMutePref(c, 'mentions');
+    localStorage.setItem('haven_unmuted_channels', JSON.stringify(Array.from(new Set([...serverAll, ...this._readChannelList('haven_unmuted_channels')])).filter(c => !union.includes(c) && !mentions.includes(c))));
     // If local had entries the server didn't know about, push the union
     // back so the next message blast filters correctly.
     const localOnly = local.filter(c => !serverMuted.includes(c));

@@ -457,6 +457,8 @@
     "channel_link_unavailable": "Channel not available on this server",
     "channel_muted": "Channel muted",
     "channel_unmuted": "Channel unmuted",
+    "channel_only_mentions": "Channel set to only @mentions and replies",
+    "channel_all_messages": "Channel set to all messages",
     "left_channel": "Left #{{name}}",
     "server_code_copied": "Server code copied!",
     "server_added": "Added \"{{name}}\"",
@@ -862,6 +864,10 @@
     "untagged": "Untagged",
     "category_short_title": "Short name for {{name}}",
     "category_short_hint": "Shown instead of the full name while the category is collapsed: an emoji or a few letters. Leave it empty to use the full name.",
+    "mute_category": "Mute category",
+    "unmute_category": "Unmute category",
+    "category_muted": "Muted every channel in {{name}}. Channels added to it later are not muted.",
+    "category_unmuted": "Unmuted every channel in {{name}}",
     "sort_group": "Sort this group",
     "quick_switcher_placeholder": "Jump to channel or DM…",
     "uncategorized": "Uncategorized",
@@ -4364,6 +4370,7 @@
   "context_menu": {
     "channel": {
       "mute": "Mute Channel",
+      "only_mentions": "Only @mentions",
       "copy_link": "Copy Channel Link",
       "manage_members": "Manage members",
       "join_voice": "Join Voice",

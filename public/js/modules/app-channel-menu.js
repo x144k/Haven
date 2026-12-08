@@ -139,6 +139,16 @@ _bindChannelMenu() {
     this._setChannelMuted(code, willBeMuted);
     this._renderChannels();
   });
+  // Only @mentions toggle; turning it off goes back to every message
+  document.querySelector('#channel-ctx-menu [data-action="mute-mentions"]')?.addEventListener('click', () => {
+    const code = this._ctxMenuChannel;
+    if (!code) return;
+    this._closeChannelCtxMenu();
+    const on = this._channelNotifyLevel(code) !== 'mentions';
+    this._showToast(t(on ? 'toasts.channel_only_mentions' : 'toasts.channel_all_messages'), 'success');
+    this._setChannelLevel(code, on ? 'mentions' : 'all');
+    this._renderChannels();
+  });
   // Copy channel link from context menu
   document.querySelector('#channel-ctx-menu [data-action="copy-channel-link"]')?.addEventListener('click', () => {
     const code = this._ctxMenuChannel;

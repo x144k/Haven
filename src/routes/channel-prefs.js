@@ -3,6 +3,11 @@
 const express = require('express');
 const { lockUserPreferences } = require('../db/userPreferences');
 
+// user_channel_prefs.muted is the member's own level for a channel: 0 every
+// message, 1 muted, 2 only @mentions and replies (app-server-mute.js).
+const MUTED = 1;
+const MENTIONS_ONLY = 2;
+
 function muteUpsert(db) {
   return db.prepare(`
     INSERT INTO user_channel_prefs (user_id, channel_code, muted, updated_at)
@@ -17,7 +22,8 @@ function clearMuted(db, userId) {
 
 module.exports = function registerChannelPrefs({ app, verifyToken }) {
   // ── Per-user channel notification prefs ──────────────────
-  // Mirrors the localStorage `haven_muted_channels` set to the database so
+  // Mirrors the localStorage `haven_muted_channels` and
+  // `haven_mentions_channels` sets to the database so
   // sendPushNotifications can filter out muted recipients before they hit
   // FCM/web-push (#5399 follow-up: mobile users were getting pushes for
   // every message regardless of channel mute state because the prefs only
@@ -31,7 +37,11 @@ module.exports = function registerChannelPrefs({ app, verifyToken }) {
       const rows = await getAsyncDb().prepare(
         'SELECT channel_code, muted FROM user_channel_prefs WHERE user_id = ?'
       ).all(user.id);
-      res.json({ muted: rows.filter(r => r.muted).map(r => r.channel_code), all: rows.filter(r => !r.muted).map(r => r.channel_code) });
+      res.json({
+        muted: rows.filter(r => r.muted === MUTED).map(r => r.channel_code),
+        all: rows.filter(r => !r.muted).map(r => r.channel_code),
+        mentions: rows.filter(r => r.muted === MENTIONS_ONLY).map(r => r.channel_code),
+      });
     } catch (err) {
       console.error('[user/channel-prefs GET]', err);
       res.status(500).json({ error: 'Internal server error' });
@@ -45,16 +55,17 @@ module.exports = function registerChannelPrefs({ app, verifyToken }) {
     const { code, muted } = req.body || {};
     if (typeof code !== 'string' || !code.length || code.length > 64)
       return res.status(400).json({ error: 'Invalid code' });
+    const level = muted === 'mentions' ? MENTIONS_ONLY : muted ? MUTED : 0;
     try {
       const { getAsyncDb } = require('../database');
       const db = getAsyncDb();
       if (req.postgresUser) {
         await db.withTransaction(async tx => {
           await lockUserPreferences(tx, user.id);
-          await muteUpsert(tx).run(user.id, code, muted ? 1 : 0);
+          await muteUpsert(tx).run(user.id, code, level);
         });
       } else {
-        await muteUpsert(db).run(user.id, code, muted ? 1 : 0);
+        await muteUpsert(db).run(user.id, code, level);
       }
       res.json({ ok: true });
     } catch (err) {
@@ -65,6 +76,7 @@ module.exports = function registerChannelPrefs({ app, verifyToken }) {
 
   // Bulk replace: used by the client on first sync to push the entire
   // localStorage set up at once (or to converge after offline edits).
+  // Only the muted set is replaced; Only @mentions rows stay as they are.
   app.put('/api/user/channel-prefs/muted', express.json({ limit: '16kb' }), async (req, res) => {
     const token = req.headers.authorization?.split(' ')[1];
     const user = req.postgresUser || (token ? verifyToken(token) : null);

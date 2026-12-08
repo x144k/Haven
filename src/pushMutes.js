@@ -82,13 +82,25 @@ function pingedThroughMute(db, { channelId, messageContent, replyToUserId, userI
   return pingedRecipients(db, { channelId, messageContent, replyToUserId, userIds: on });
 }
 
+// Who gets no push because of a channel's notification level. Those who
+// chose Only @mentions for it themselves (user_channel_prefs.muted = 2)
+// get only what pings them, as pingedRecipients counts it, the same as
+// with a Mentions default. Those who made no choice of their own follow
+// the channel's default. A DM has neither.
 function defaultQuietRecipients(db, { channelId, messageContent, replyToUserId }) {
   const ch = db.prepare('SELECT code, is_dm, default_notify FROM channels WHERE id = ?').get(channelId) || {};
-  if (ch.is_dm || !['muted', 'mentions'].includes(ch.default_notify)) return new Set();
-  const chosen = new Set(db.prepare('SELECT user_id FROM user_channel_prefs WHERE channel_code = ?').all(ch.code).map(r => r.user_id));
+  if (!ch.code || ch.is_dm) return new Set();
+  const prefs = db.prepare('SELECT user_id, muted FROM user_channel_prefs WHERE channel_code = ?').all(ch.code);
+  const ping = { channelId, messageContent, replyToUserId };
+  const own = prefs.filter(r => r.muted === 2).map(r => r.user_id);
+  const pingedOwn = pingedRecipients(db, { ...ping, userIds: own });
+  const quiet = new Set(own.filter(id => !pingedOwn.has(id)));
+  if (!['muted', 'mentions'].includes(ch.default_notify)) return quiet;
+  const chosen = new Set(prefs.map(r => r.user_id));
   const members = db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ?').all(channelId).map(r => r.user_id).filter(id => !chosen.has(id));
-  const pinged = (ch.default_notify === 'mentions' ? pingedRecipients : pingedThroughMute)(db, { channelId, messageContent, replyToUserId, userIds: members });
-  return new Set(members.filter(id => !pinged.has(id)));
+  const pinged = (ch.default_notify === 'mentions' ? pingedRecipients : pingedThroughMute)(db, { ...ping, userIds: members });
+  for (const id of members) if (!pinged.has(id)) quiet.add(id);
+  return quiet;
 }
 
 module.exports = { quietRecipients, pingedRecipients, pingedThroughMute, defaultQuietRecipients };

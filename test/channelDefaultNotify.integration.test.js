@@ -37,5 +37,5 @@ test('the channel prefs list tells apart a channel you muted from one you chose 
   const call = (path, init) => fetch(`http://127.0.0.1:3547${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` } }).then((r) => r.json());
   await call('/api/user/channel-prefs/mute', { method: 'POST', body: JSON.stringify({ code: 'aaaa1111', muted: true }) });
   await call('/api/user/channel-prefs/mute', { method: 'POST', body: JSON.stringify({ code: 'bbbb2222', muted: false }) });
-  assert.deepStrictEqual(await call('/api/user/channel-prefs'), { muted: ['aaaa1111'], all: ['bbbb2222'] });
+  assert.deepStrictEqual(await call('/api/user/channel-prefs'), { muted: ['aaaa1111'], all: ['bbbb2222'], mentions: [] });
 });

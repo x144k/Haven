@@ -880,6 +880,12 @@ body.is-ios.ios-keyboard-open .message-input-area {
     -webkit-user-select: text;
     user-select: text;
   }
+  /* A long press on a category header opens its menu
+     (app-channel-categories.js), not a text selection. */
+  .category-label {
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 
   /* Touch devices: larger tap targets */
   .channel-item { padding: 0.75rem 1rem; min-height: 2.75rem; }

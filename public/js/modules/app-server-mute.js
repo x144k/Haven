@@ -20,6 +20,15 @@
 // pops up and pushes for a message that pings you, and counts @yourname or
 // a reply to you on the @ button. A muted DM stays quiet, and so does a
 // server set to Mute all.
+//
+// A channel, for yourself: Mute Channel or Only @mentions in its menu. Only
+// @mentions sounds, pops up and pushes only for messages that mention you
+// or reply to you; its unread count still shows. Each device keeps the
+// choice in a list (haven_muted_channels, haven_mentions_channels, and
+// haven_unmuted_channels for every message), and the account keeps it in
+// user_channel_prefs (muted 1, 2 or 0), which the server's push follows.
+// A category's menu mutes or unmutes every channel it has now
+// (app-channel-categories.js).
 
 const MODES = ['all', 'mentions'];
 
@@ -85,24 +94,36 @@ _ownUnmutedChannels() {
   return new Set(this._readChannelList('haven_unmuted_channels'));
 },
 
+_ownMentionsChannels() {
+  return new Set(this._readChannelList('haven_mentions_channels'));
+},
+
 _mutedChannelList(channels = this.channels) {
   const own = this._readChannelList('haven_muted_channels');
   const unmuted = this._ownUnmutedChannels();
-  const byDefault = (channels || []).filter(c => !c.is_dm && c.default_notify === 'muted' && !unmuted.has(c.code) && !own.includes(c.code)).map(c => c.code);
+  const mentions = this._ownMentionsChannels();
+  const byDefault = (channels || []).filter(c => !c.is_dm && c.default_notify === 'muted' && !unmuted.has(c.code) && !mentions.has(c.code) && !own.includes(c.code)).map(c => c.code);
   return byDefault.length ? own.concat(byDefault) : own;
 },
 
 _channelNotifyLevel(code) {
   if (this._mutedChannelList().includes(code)) return 'muted';
+  if (this._ownMentionsChannels().has(code)) return 'mentions';
   const ch = (this.channels || []).find(c => c.code === code);
   return ch && !ch.is_dm && ch.default_notify === 'mentions' && !this._ownUnmutedChannels().has(code) ? 'mentions' : 'all';
 },
 
-_setChannelMuted(code, muted) {
+// Your own level for a channel: 'all', 'mentions' or 'muted'.
+_setChannelLevel(code, level) {
   const put = (key, on) => localStorage.setItem(key, JSON.stringify(on ? Array.from(new Set([...this._readChannelList(key), code])) : this._readChannelList(key).filter(c => c !== code)));
-  put('haven_muted_channels', muted);
-  put('haven_unmuted_channels', !muted);
-  this._syncChannelMutePref(code, muted);
+  put('haven_muted_channels', level === 'muted');
+  put('haven_mentions_channels', level === 'mentions');
+  put('haven_unmuted_channels', level === 'all');
+  this._syncChannelMutePref(code, level === 'mentions' ? 'mentions' : level === 'muted');
+},
+
+_setChannelMuted(code, muted) {
+  this._setChannelLevel(code, muted ? 'muted' : 'all');
 },
 
 // Which messages this device is pushed: every one while its Notifications
