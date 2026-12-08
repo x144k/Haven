@@ -73,7 +73,9 @@ module.exports = function register(socket, ctx) {
   // @everyone, @here and @Role reach whole groups, so only people allowed
   // mention_everyone may send them; for anyone else a zero-width space after
   // the @ keeps the text and stops the ping. send-message has always done
-  // this; threads, polls, scheduled messages and edits skipped it.
+  // this; threads, polls, scheduled messages and edits skipped it. It takes
+  // sanitized text, as stored: sanitizeText run afterwards could drop a tag
+  // between an @ and "everyone" and bring the ping back.
   function pingSafe(content, userId, channelId) {
     if (typeof content !== 'string' || !content.includes('@')) return content;
     const u = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId);
@@ -1430,6 +1432,9 @@ module.exports = function register(socket, ctx) {
     // unauthorized users can't trigger an everyone-mention notification.
     // We replace the trigger with a zero-width-joined form so the visible
     // text is preserved but the client-side mention regex no longer matches.
+    // The text is sanitized here, once, before the check: a tag taken out
+    // after it could leave an @ right in front of "everyone".
+    content = sanitizeText(content);
     if (!socket.user.isAdmin && !userHasPermission(socket.user.id, 'mention_everyone', channel.id)) {
       const stripped = content.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1');
       if (stripped !== content) content = stripped;
@@ -1572,7 +1577,7 @@ module.exports = function register(socket, ctx) {
     }
 
     let replyTo = isInt(data.replyTo) ? data.replyTo : null;
-    const safeContent = sanitizeText(content.trim());
+    const safeContent = content.trim();
     if (!safeContent && !parts.any) return;
 
     // Validate replyTo belongs to same channel (prevents cross-channel data leaks).
@@ -2097,7 +2102,7 @@ module.exports = function register(socket, ctx) {
     if (mute) return cb({ error: mute });
     const wait = youngAccountWait(channel.id);
     if (wait) return cb({ error: wait.message, newAccountWait: wait.minutes });
-    const content = sanitizeText(pingSafe(data.content.trim(), socket.user.id, channel.id));
+    const content = pingSafe(sanitizeText(data.content.trim()), socket.user.id, channel.id);
     if (!content) return cb({ error: 'Nothing to send' });
     // The same checks a live send gets, at the moment it is queued.
     if (enforceAutomod(content, { surface: 'message', channelId: channel.id, markdown: true })) return cb({ error: 'That message was blocked' });
@@ -2319,7 +2324,7 @@ module.exports = function register(socket, ctx) {
     const editMute = channel.is_dm ? null : activeMuteNotice(socket.user.id);
     if (editMute) return socket.emit('error-msg', editMute);
 
-    const newContent = sanitizeText(pingSafe(data.content.trim(), socket.user.id, channel.id));
+    const newContent = pingSafe(sanitizeText(data.content.trim()), socket.user.id, channel.id);
     if (!newContent) return;
 
     // Edits get the same link policy as sends. Without this the filter is
@@ -2863,7 +2868,7 @@ module.exports = function register(socket, ctx) {
       if (pollSlow) return socket.emit('error-msg', pollSlow);
       for (let i = 0; i < cleanOptions.length; i++) cleanOptions[i] = pingSafe(cleanOptions[i], socket.user.id, channel.id);
 
-      const safeQuestion = sanitizeText(pingSafe(question, socket.user.id, channel.id));
+      const safeQuestion = pingSafe(sanitizeText(question), socket.user.id, channel.id);
       if (!safeQuestion) return;
 
       const pollData = JSON.stringify({ question: safeQuestion, options: cleanOptions, multiVote, anonymous, ...(hasImages && { images }), ...(columns > 1 && { columns }) });
@@ -3256,7 +3261,7 @@ module.exports = function register(socket, ctx) {
     const tSlow = slowModeRefusal(channel.id);
     if (tSlow) return socket.emit('error-msg', tSlow);
 
-    const safeContent = sanitizeText(pingSafe(content, socket.user.id, channel.id));
+    const safeContent = pingSafe(sanitizeText(content), socket.user.id, channel.id);
     if (!safeContent && !parts.any) return;
 
     let replyTo = isInt(data.replyTo) ? data.replyTo : null;

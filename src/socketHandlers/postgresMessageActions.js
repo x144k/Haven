@@ -135,7 +135,7 @@ function createPostgresMessageActions(io, db, channelMembers) {
       } else {
         const mute = muteNotice(await getActiveMute(tx, user.id));
         if (mute) throw new Error(mute);
-        content = sanitizeText(await pingSafe(tx, content, user, channel.id, permissions));
+        content = await pingSafe(tx, sanitizeText(content), user, channel.id, permissions);
         if (!content) return;
         if (editNeedsOriginalImage(content) && !message.original_name) {
           throw new Error('Cannot change a text message into an image');

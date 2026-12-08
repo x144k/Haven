@@ -2,8 +2,10 @@
 
 // @everyone, @here and @Role need mention_everyone when a message is edited,
 // as when it is sent, so nobody without it can post something harmless and
-// edit the ping in afterwards. Drives the SQLite handler and the PostgreSQL
-// preview's edit (here on the SQLite driver) without opening a port.
+// edit the ping in afterwards. Nor can markup that sanitizing removes hide
+// one from the check, whether sent, edited, or in a thread or poll. Drives
+// the SQLite handler and the PostgreSQL preview's edit (here on the SQLite
+// driver) without opening a port.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -54,6 +56,10 @@ const stored = (id) => db.prepare('SELECT content FROM messages WHERE id = ?').g
 // "Mod" is one of the stock roles, so "@Mod" is a role ping.
 const PINGS = '@everyone @here @Mod look';
 const SAFE = '@\u200Beveryone @\u200Bhere @\u200BMod look';
+// sanitizeText turns this into PINGS. Checked before it, the @ is followed
+// by markup and nothing looks like a ping.
+const HIDDEN = '@<style></style>everyone @javascript:here @onx="a"Mod look';
+const postedAfter = (id) => db.prepare('SELECT content FROM messages WHERE channel_id = ? AND id > ?').all(channelId, id).map(r => r.content);
 
 const io = { to: () => ({ emit() {} }), sockets: { adapter: { rooms: new Map() }, sockets: new Map() } };
 
@@ -88,6 +94,21 @@ test('an edit cannot add @everyone, @here or a role ping without mention_everyon
   assert.equal(stored(id), SAFE, 'the text stays, the pings do not');
 });
 
+test('markup that sanitizing removes cannot hide a ping from the check', () => {
+  const { handlers, errors } = connect(member, false);
+  const id = post(member);
+  handlers['send-message']({ code, content: HIDDEN });
+  assert.deepEqual(postedAfter(id), [SAFE], 'on send');
+  handlers['edit-message']({ messageId: id, channelCode: code, content: HIDDEN });
+  assert.equal(stored(id), SAFE, 'on edit');
+  handlers['send-thread-message']({ parentId: id, content: HIDDEN });
+  assert.equal(db.prepare('SELECT content FROM messages WHERE thread_id = ?').get(id)?.content, SAFE, 'in a thread');
+  const beforePoll = post(member);
+  handlers['create-poll']({ question: HIDDEN, options: ['yes', 'no'] });
+  assert.deepEqual(postedAfter(beforePoll), [`📊 Poll: ${SAFE}`], 'in a poll');
+  assert.deepEqual(errors, []);
+});
+
 test('the admin keeps the pings an edit adds', () => {
   const { handlers, errors } = connect(host, true);
   const id = post(host);
@@ -102,6 +123,8 @@ test('the PostgreSQL preview edit follows the same rule', async () => {
   const mine = post(member);
   await actions.edit(as(member, false), { messageId: mine, channelCode: code, content: PINGS });
   assert.equal(stored(mine), SAFE);
+  await actions.edit(as(member, false), { messageId: mine, channelCode: code, content: HIDDEN });
+  assert.equal(stored(mine), SAFE, 'markup cannot hide them either');
   const theirs = post(host);
   await actions.edit(as(host, true), { messageId: theirs, channelCode: code, content: PINGS });
   assert.equal(stored(theirs), PINGS);

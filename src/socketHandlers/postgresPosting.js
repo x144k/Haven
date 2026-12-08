@@ -32,6 +32,7 @@ async function checkText(db, text, user, saved, { surface, effectiveLevel, markd
 }
 
 // @everyone, @here and @Role need mention_everyone, when sent and when edited in.
+// It takes sanitized text, so no tag dropped afterwards can join a ping.
 async function pingSafe(db, content, user, channelId, permissions) {
   if (!content.includes('@') || user.isAdmin ||
       await permissions.userHasPermission(user.id, 'mention_everyone', channelId)) return content;
@@ -139,8 +140,7 @@ function createPostgresPosting(io, db, readPositions, channelMembers) {
     // Thread composers send text directly. The main composer also parses
     // slash commands before a message can reach the database.
     if ((!thread && parseSlash(content)) || needsUnmigratedSend(data, content)) throw new Error(unavailable);
-    content = await pingSafe(tx, content, user, channel.id, permissions);
-    const cleaned = sanitizeText(content.trim());
+    const cleaned = await pingSafe(tx, sanitizeText(content.trim()), user, channel.id, permissions);
     await checkText(tx, cleaned, user, saved, { surface: 'message', effectiveLevel: level, markdown: true });
     return cleaned;
   }
