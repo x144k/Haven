@@ -639,6 +639,169 @@ test('a queued change is offered after answering an offer that arrived while app
   }
 });
 
+// Two clients (user ids 1 and 2) whose offers and answers wait in an outbox
+// until the test delivers them, as the server relays them. Like a browser,
+// each fake connection puts one session id on the o= line of every
+// description it makes.
+function createVoicePair() {
+  let sessions = 0;
+  class FakeMediaStream {
+    getTracks() { return []; }
+  }
+  class FakePeerConnection {
+    constructor() {
+      this.session = ++sessions;
+      this.version = 0;
+      this.signalingState = 'stable';
+      this.connectionState = 'new';
+      this.iceConnectionState = 'new';
+      this.localDescription = null;
+      this.remoteDescription = null;
+      this.settledLocalDescription = null;
+      this.listeners = [];
+    }
+    addEventListener(event, handler) { if (event === 'signalingstatechange') this.listeners.push(handler); }
+    removeEventListener(event, handler) { this.listeners = this.listeners.filter(h => h !== handler); }
+    getReceivers() { return []; }
+    getSenders() { return []; }
+    setSignalingState(state) {
+      this.signalingState = state;
+      for (const handler of this.listeners) handler();
+    }
+    assertOpen() {
+      if (this.signalingState === 'closed') throw new Error('InvalidStateError: closed');
+    }
+    describe(type) {
+      return { type, sdp: `v=0\r\no=- ${this.session} ${this.version++} IN IP4 127.0.0.1\r\n` };
+    }
+    async createOffer() { this.assertOpen(); return this.describe('offer'); }
+    async createAnswer() { this.assertOpen(); return this.describe('answer'); }
+    async setLocalDescription(description) {
+      this.assertOpen();
+      if (description.type === 'rollback') {
+        if (this.signalingState !== 'have-local-offer') throw new Error('InvalidStateError: nothing to roll back');
+        this.localDescription = this.settledLocalDescription;
+        return this.setSignalingState('stable');
+      }
+      this.localDescription = description;
+      if (description.type === 'answer') this.settledLocalDescription = description;
+      this.setSignalingState(description.type === 'offer' ? 'have-local-offer' : 'stable');
+    }
+    async setRemoteDescription(description) {
+      this.assertOpen();
+      const expected = description.type === 'offer' ? 'stable' : 'have-local-offer';
+      if (this.signalingState !== expected) {
+        throw new Error(`InvalidStateError: remote ${description.type} in ${this.signalingState}`);
+      }
+      this.remoteDescription = description;
+      if (description.type === 'answer') this.settledLocalDescription = this.localDescription;
+      this.setSignalingState(description.type === 'offer' ? 'have-remote-offer' : 'stable');
+    }
+    close() {
+      this.signalingState = this.connectionState = this.iceConnectionState = 'closed';
+    }
+  }
+  const VoiceManager = loadVoiceManager({
+    MediaStream: FakeMediaStream,
+    RTCPeerConnection: FakePeerConnection,
+    document: { getElementById: () => null },
+    // The ICE restart arms a 5 s recovery check; it must not hold the test open.
+    setTimeout: (fn, ms) => setTimeout(fn, ms).unref()
+  });
+  const outbox = [];
+  const clients = {};
+  for (const id of [1, 2]) {
+    const handlers = {};
+    const voice = Object.create(VoiceManager.prototype);
+    voice.socket = {
+      on: (event, handler) => { handlers[event] = handler; },
+      emit: (event, payload) => {
+        if (event === 'voice-offer' || event === 'voice-answer') outbox.push({ from: id, event, payload });
+      }
+    };
+    voice.localUserId = id;
+    voice.currentChannel = '11111111';
+    voice.peers = new Map();
+    voice.rtcConfig = {};
+    voice.localStream = null;
+    voice.audioBitrate = 0;
+    voice.screenStream = null;
+    voice.isScreenSharing = false;
+    voice.webcamStream = null;
+    voice.isWebcamActive = false;
+    voice.screenSharers = new Set();
+    voice.webcamUsers = new Set();
+    voice._screenDelivered = new Set();
+    voice.screenGainNodes = new Map();
+    voice.gainNodes = new Map();
+    voice._armLinkWatch = () => {};
+    voice._scheduleOfferAnswerTimeout = () => {};
+    voice._stopAnalyser = () => {};
+    voice._setupSocketListeners();
+    clients[id] = { voice, handlers };
+  }
+  // Delivers everything sent so far in one go, so offers already on the wire
+  // cross, then repeats until no signalling is left.
+  async function deliver() {
+    for (let round = 0; outbox.length && round < 10; round++) {
+      await Promise.all(outbox.splice(0).map(({ from, event, payload }) => {
+        const message = { from: { id: from, username: `User ${from}` }, offerId: payload.offerId, channelCode: payload.code };
+        if (event === 'voice-offer') message.offer = payload.offer;
+        else message.answer = payload.answer;
+        return clients[payload.targetUserId].handlers[event](message);
+      }));
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  }
+  async function connect() {
+    await clients[1].voice._createPeer(2, 'User 2', true);
+    await deliver();
+    return [clients[1].voice.peers.get(2).connection, clients[2].voice.peers.get(1).connection];
+  }
+  return { clients, deliver, connect };
+}
+
+function assertNegotiated(first, second) {
+  assert.equal(first.signalingState, 'stable');
+  assert.equal(second.signalingState, 'stable');
+  assert.equal(first.remoteDescription.sdp, second.localDescription.sdp);
+  assert.equal(second.remoteDescription.sdp, first.localDescription.sdp);
+}
+
+test('ICE restarts that cross between two failed connections repair both connections', async () => {
+  const { clients, deliver, connect } = createVoicePair();
+  const [first, second] = await connect();
+  assertNegotiated(first, second);
+
+  // Both ends see the path fail and restart ICE before either restart arrives.
+  for (const connection of [first, second]) {
+    connection.connectionState = connection.iceConnectionState = 'failed';
+    connection.onconnectionstatechange();
+  }
+  await new Promise(resolve => setImmediate(resolve));
+  await deliver();
+
+  assert.equal(clients[1].voice.peers.get(2).connection, first);
+  assert.equal(clients[2].voice.peers.get(1).connection, second);
+  assertNegotiated(first, second);
+});
+
+test('an offer from a reconnected remote still replaces a failed connection', async () => {
+  const { clients, deliver, connect } = createVoicePair();
+  const [first] = await connect();
+  first.connectionState = first.iceConnectionState = 'failed';
+
+  // User 2 reconnected: a new connection, so a new SDP session.
+  clients[2].voice._removePeer(1);
+  await clients[2].voice._createPeer(1, 'User 1', true);
+  await deliver();
+
+  const replacement = clients[1].voice.peers.get(2).connection;
+  assert.notEqual(replacement, first);
+  assert.equal(first.signalingState, 'closed');
+  assertNegotiated(replacement, clients[2].voice.peers.get(1).connection);
+});
+
 test('removing a peer cancels its pending offer timer', () => {
   const cleared = [];
   const VoiceManager = loadVoiceManager({

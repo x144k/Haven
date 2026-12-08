@@ -653,6 +653,16 @@ class VoiceManager {
       (peer._awaitingAnswer || connection.signalingState !== 'stable'))));
   }
 
+  // True when an offer comes from the remote RTCPeerConnection we already
+  // negotiated with. A connection keeps the session id on its SDP o= line
+  // for life, so a remote that reconnected with a new connection has a new
+  // one.
+  _isSameRemoteSession(connection, offer) {
+    const sessionOf = (sdp) => /^o=\S+ (\S+)/m.exec(sdp || '')?.[1];
+    const theirs = sessionOf(offer?.sdp);
+    return !!theirs && theirs === sessionOf(connection.remoteDescription?.sdp);
+  }
+
   // Opt-in Debug toggle (Settings -> Debug) for the #5444 glare/ICE-restart
   // recovery. Off by default while it's unverified in the field; read live so
   // flipping it takes effect on the next renegotiation without a reload.
@@ -792,11 +802,16 @@ class VoiceManager {
       // setRemoteDescription below applies the new offer on top of dead ICE
       // and the audio never recovers. See #5347 ("rejoin doesn't restore
       // audio until you leave and rejoin again").
+      // A failed connection is kept when the offer comes from the same remote
+      // connection, as its ICE restart does, so the restart repairs it on
+      // both ends. When both ends restarted at once, rebuilding here left
+      // each new connection answering one the other side had just closed.
       if (peer) {
         const cs = peer.connection.connectionState;
         const ics = peer.connection.iceConnectionState;
-        if (cs === 'failed' || cs === 'closed' ||
-            ics === 'failed' || ics === 'closed') {
+        if (cs === 'closed' || ics === 'closed' ||
+            ((cs === 'failed' || ics === 'failed') &&
+              !this._isSameRemoteSession(peer.connection, offer))) {
           this._removePeer(from.id);
           peer = null;
         }
