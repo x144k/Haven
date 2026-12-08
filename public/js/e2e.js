@@ -191,6 +191,7 @@ class HavenE2E {
    */
   async resetKeys(socket, wrappingKey) {
     if (!wrappingKey) return false;
+    let sent = null;
     try {
       // Nothing here changes until the server confirms it stored the new
       // backup, so a reset whose upload fails or times out leaves this device
@@ -200,7 +201,16 @@ class HavenE2E {
       await this._openDB();
       const pair = await this._generate();
       const publicKeyJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
-      await this._uploadBackup(socket, wrappingKey, {}, pair);
+      const backup = await this._wrap(wrappingKey, pair);
+      // The new keys are not this device's yet, so a disconnected socket
+      // fails the upload: Socket.IO would hold it and send it on
+      // reconnecting, possibly after the timeout, leaving the server with a
+      // backup of keys no device kept. Checked after the wrap, which runs
+      // 600,000 PBKDF2 iterations, so that a socket that dropped meanwhile
+      // counts too.
+      if (socket.connected === false) throw new Error('Not connected');
+      sent = backup.encryptedKey;
+      await this._storeBackup(socket, backup);
       await this._saveLocal(pair);
       this._sharedKeys = {};
       this._signingPair = null;
@@ -213,6 +223,10 @@ class HavenE2E {
       return true;
     } catch (err) {
       console.warn('[E2E] Reset failed:', err.message);
+      if (sent) {
+        this._putKeysBack(socket, wrappingKey, sent)
+          .catch(e => console.warn('[E2E] Putting the keys back failed:', e.message));
+      }
       return false;
     }
   }
@@ -471,20 +485,43 @@ class HavenE2E {
     });
   }
 
-  async _uploadBackup(socket, secret, extra = {}, pair) {
-    const { encryptedKey, salt } = await this._wrap(secret, pair);
-    // A pair passed in (resetKeys) is not this device's key yet, so a
-    // disconnected socket fails the upload: Socket.IO would hold it and send
-    // it on reconnecting, possibly after the timeout, leaving the server with
-    // a backup of keys no device kept. Checked after the wrap, which runs
-    // 600,000 PBKDF2 iterations, so that a socket that dropped meanwhile
-    // counts too.
-    if (pair && socket.connected === false) throw new Error('Not connected');
+  async _uploadBackup(socket, secret, extra = {}) {
+    return this._storeBackup(socket, await this._wrap(secret), extra);
+  }
+
+  /** Send a wrapped backup and wait up to 5 s for the server to store it. */
+  _storeBackup(socket, { encryptedKey, salt }, extra = {}) {
+    this._lastSent = encryptedKey;
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('Upload timeout')), 5000);
       socket.once('encrypted-key-stored', () => { clearTimeout(t); resolve(); });
       socket.emit('store-encrypted-key', { encryptedKey, salt, ...extra });
     });
+  }
+
+  /**
+   * After a key reset that failed once its backup was sent (sent is that
+   * backup's encryptedKey), put this device's keys back in the server
+   * backup, locked with the key the reset was given, like the backup it
+   * sent. The server may have stored that backup with the confirmation
+   * late or lost, and no device keeps the keys it holds. Once the socket
+   * is connected, the keys go back only while the server still holds that
+   * backup and publishes this device's key, and this device has sent no
+   * backup since.
+   */
+  async _putKeysBack(socket, secret, sent) {
+    const pair = this._keyPair;
+    const jwk = this._publicKeyJwk;
+    if (!pair || !jwk) return;
+    // Wrapped before the check, so that only a round trip separates the
+    // check from the upload.
+    const backup = await this._wrap(secret, pair);
+    if (socket.connected === false) await new Promise(resolve => socket.once('connect', resolve));
+    const probe = await this._fetchBackupWithState(socket);
+    if (probe.status !== 'present' || probe.data.encryptedKey !== sent) return;
+    if (probe.serverPublicKey?.x !== jwk.x || this._lastSent !== sent) return;
+    await this._storeBackup(socket, backup);
+    console.log('[E2E] Put this device\'s keys back in the server backup');
   }
 
   /**
