@@ -72,7 +72,7 @@ class VoiceManager {
     this._screenWatchdogTimers = new Map();
     this.onScreenAudio = null;       // callback(userId): screen share audio available
     this.talkingState = new Map();  // userId → boolean
-    this.analysers = new Map();     // userId → { analyser, dataArray, interval }
+    this.analysers = new Map();     // userId → { analyser, dataArray, interval, source }
     this.onScreenShareStarted = null; // callback(userId, username): someone started streaming
     this.onWebcamStatusChange = null; // callback(): webcam started/stopped, re-render user list
     this.onConnectivityWarning = null; // (#5399) callback(message): fired when no STUN server responds
@@ -3722,6 +3722,7 @@ class VoiceManager {
       }
       this._pendingScreenAudio?.delete(userId);
       this._screenDelivered.delete(userId);
+      this.gainNodes.get(userId)?.disconnect();
       this.gainNodes.delete(userId);
       this._relayPeers?.delete(userId);
       this.peers.delete(userId);
@@ -3742,6 +3743,7 @@ class VoiceManager {
 
   _clearRemoteVoice(userId) {
     document.getElementById(`voice-audio-${userId}`)?.remove();
+    this.gainNodes.get(userId)?.disconnect();
     this.gainNodes.delete(userId);
     this._stopAnalyser(userId);
   }
@@ -4814,7 +4816,7 @@ class VoiceManager {
 
   // ── Talking Detection ───────────────────────────────────
 
-  _startAnalyser(userId, analyserNode, dataArray) {
+  _startAnalyser(userId, analyserNode, dataArray, source) {
     // Reuse an already-connected AnalyserNode; just start polling
     if (this.analysers.has(userId)) return; // already running
 
@@ -4848,13 +4850,17 @@ class VoiceManager {
       }
     }, 60);
 
-    this.analysers.set(userId, { analyser: analyserNode, dataArray, interval });
+    this.analysers.set(userId, { analyser: analyserNode, dataArray, interval, source });
   }
 
   _stopAnalyser(userId) {
     const a = this.analysers.get(userId);
     if (a) {
       clearInterval(a.interval);
+      // Unhook the peer's stream too, or its source stays wired into the
+      // graph, holding the ended stream, until leaving voice closes the
+      // AudioContext.
+      a.source?.disconnect();
       this.analysers.delete(userId);
       this.talkingState.delete(userId);
       if (this.onTalkingChange) this.onTalkingChange(userId, false);
@@ -5010,7 +5016,7 @@ class VoiceManager {
       analyser.smoothingTimeConstant = 0.5;
       source.connect(analyser);
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
-      this._startAnalyser(userId, analyser, dataArray);
+      this._startAnalyser(userId, analyser, dataArray, source);
 
       // Gain branch (source → gain → destination)
       const gainNode = this.audioCtx.createGain();
