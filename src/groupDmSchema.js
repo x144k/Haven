@@ -4,8 +4,9 @@
  * group DM tables.
  */
 function migrateGroupDmTrust(db) {
-  // Every signing key an account has published, never removed, so messages
-  // signed before a key reset still verify afterwards.
+  // The last 50 signing keys an account has published (publish-signing-key
+  // drops older ones), so messages signed before a key reset still verify
+  // afterwards.
   db.exec(`
     CREATE TABLE IF NOT EXISTS user_signing_keys (
       user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

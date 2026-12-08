@@ -585,7 +585,11 @@ function registerKeys(socket, on, db, io) {
         if (changed && data.force !== true) return { conflict: existing };
         await tx.prepare(`UPDATE users SET "${column}" = ?${backup ? ', signing_backup = ?' : ''} WHERE id = ?`)
           .run(JSON.stringify(jwk), ...(backup ? [backup] : []), socket.user.id);
-        if (signing) await tx.prepare('INSERT INTO user_signing_keys (user_id, fp, jwk) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(socket.user.id, jwk.x + '.' + jwk.y, JSON.stringify(jwk));
+        if (signing) {
+          await tx.prepare('INSERT INTO user_signing_keys (user_id, fp, jwk) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(socket.user.id, jwk.x + '.' + jwk.y, JSON.stringify(jwk));
+          // Only the newest 50 are kept, as many as get-signing-key serves.
+          await tx.prepare('DELETE FROM user_signing_keys WHERE user_id = ? AND insertion_id NOT IN (SELECT insertion_id FROM user_signing_keys WHERE user_id = ? ORDER BY insertion_id DESC LIMIT 50)').run(socket.user.id, socket.user.id);
+        }
         return { changed };
       });
       if (result.conflict) return socket.emit(signing ? 'signing-key-conflict' : 'public-key-conflict', { existing: result.conflict, ...(signing ? { rid } : {}) });

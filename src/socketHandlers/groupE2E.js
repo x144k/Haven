@@ -170,15 +170,22 @@ module.exports = function register(socket, ctx) {
       } else {
         db.prepare('UPDATE users SET signing_key = ? WHERE id = ?').run(stored, socket.user.id);
       }
-      // Append-only: a replaced key stays on record for the messages it signed.
+      // A replaced key stays on record for the messages it signed. Only the
+      // newest 50 are kept, as many as get-signing-key serves: force: true
+      // would otherwise add a row for every new key, with no limit.
       db.prepare('INSERT OR IGNORE INTO user_signing_keys (user_id, fp, jwk) VALUES (?, ?, ?)')
         .run(socket.user.id, `${publicJwk.x}.${publicJwk.y}`, stored);
+      db.prepare(`
+        DELETE FROM user_signing_keys WHERE user_id = ? AND rowid NOT IN (
+          SELECT rowid FROM user_signing_keys WHERE user_id = ? ORDER BY rowid DESC LIMIT 50
+        )
+      `).run(socket.user.id, socket.user.id);
     })();
     socket.emit('signing-key-published', { rid });
   });
 
   /**
-   * A user's current signing key, plus every key they have published before
+   * A user's current signing key, plus the last 50 keys they have published
    * (newest first), so history signed before a key reset still verifies.
    */
   socket.on('get-signing-key', async (data) => {
