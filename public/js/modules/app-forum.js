@@ -732,9 +732,12 @@ _openForumComposer(existing = null, draft = null) {
   // Deleting a topic from here too: a gallery card is nearly all picture, and
   // right-clicking the picture gets the image menu, not the topic's (#5690).
   const canDelete = !!(existing && this.user && (existing.user_id === this.user.id || this.user.isAdmin || this._canModerate?.() || this._hasPerm?.('delete_message')));
+  // One window at a time: a refused post or edit looks for it by its id.
+  document.getElementById('forum-post-modal')?.remove();
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.id = 'forum-post-modal';
+  overlay.style.display = 'flex';
   overlay.innerHTML = `
     <div class="modal forum-post-modal">
       <div class="modal-header forum-modal-header"><h3>${existing ? t('forum.edit_post') : t('forum.new_post')}</h3><button class="modal-close" type="button">&times;</button></div>
@@ -754,6 +757,9 @@ _openForumComposer(existing = null, draft = null) {
   overlay.querySelector('.modal-close').addEventListener('click', close);
   overlay.querySelector('#forum-post-cancel').addEventListener('click', () => { !existing && this._forumDraftKeep(code, null); close(); });
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  // Escape and the phone's Back send modal-dismiss to a modal shown with an
+  // inline display. It closes as the ✕ does, so a new post's draft is kept.
+  overlay.addEventListener('modal-dismiss', close);
   overlay.querySelectorAll('.forum-tag-chip').forEach(c => c.addEventListener('click', () => {
     const name = c.dataset.tag;
     if (picked.has(name)) picked.delete(name); else if (picked.size < 5) picked.add(name);
