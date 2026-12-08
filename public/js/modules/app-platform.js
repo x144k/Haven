@@ -979,6 +979,13 @@ async _initE2E() {
       wrappingKey = null;
     }
     const ok = await this.e2e.init(this.socket, wrappingKey);
+    if (!ok) {
+      console.warn('[E2E] Init returned false, encryption unavailable');
+      // Don't null out e2e if server backup exists; we may sync later.
+      // Decided here, not after the saved key check below: an unlock or a
+      // reset from the prompt during that check loads keys into this.e2e.
+      if (!this.e2e._serverBackupExists) this.e2e = null;
+    }
     // Keep wrapping key in memory for cross-device sync (conflict resolution).
     // Clear from sessionStorage but retain privately for backup restoration.
     // Also persist to localStorage so server list sync works across page reloads.
@@ -998,8 +1005,10 @@ async _initE2E() {
       // under a new one, locks the backup with another key without signing
       // this device out, and a key saved before these checks may be a
       // mistyped passphrase. One that does not open the backup is not used.
+      // A key an unlock, a reset or a password change set during the check
+      // is kept.
       const savedKey = await this._e2eSavedKey();
-      if (savedKey) this._e2eWrappingKey = savedKey;
+      if (this._e2eWrappingKey === null) this._e2eWrappingKey = savedKey;
     }
     if (ok) {
       await this._e2eSetupListeners();
@@ -1010,10 +1019,6 @@ async _initE2E() {
           this._appendE2ENotice(t('platform.e2e.keys_regenerated', { date: this._fmtDateTime(new Date()) }));
         }, 500);
       }
-    } else {
-      console.warn('[E2E] Init returned false, encryption unavailable');
-      // Don't null out e2e if server backup exists; we may sync later
-      if (!this.e2e._serverBackupExists) this.e2e = null;
     }
   } catch (err) {
     console.warn('[E2E] Init failed:', err);

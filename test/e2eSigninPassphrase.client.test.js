@@ -15,7 +15,7 @@ const load = async (file) => (await import(pathToFileURL(path.join(modules, file
 
 // typed: what the sign-in page took, or null for an auto-login. saved: the
 // haven_sync_key an earlier sign-in, unlock or reset left. meanwhile: what
-// another tab does while a key is being checked. net.reachable can be
+// any tab does while a key is being checked. net.reachable can be
 // changed before reconnect(), which stamps the connect as app-socket.js does
 // and then fires 'connect'. during: 'check' or 'init' reconnects to a
 // reachable server while that call is still waiting.
@@ -45,7 +45,7 @@ async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reac
   global.HavenE2E = class {
     async checkWrappingKey(socket, wrappingKey) {
       log.push('check');
-      meanwhile(local);
+      meanwhile(local, app);
       if (!net.reachable) { reconnectDuring('check'); return 'network'; }
       return wrappingKey === 'wrap:correct horse' ? 'ok' : 'bad-password';
     }
@@ -240,6 +240,18 @@ test('a saved key that cannot be checked for want of the server is used, as befo
   const { app, local } = await signIn({ typed: null, saved: 'wrap:correct hoarse', reachable: false });
   assert.equal(local.get('haven_sync_key'), 'wrap:correct hoarse');
   assert.equal(app._e2eWrappingKey, 'wrap:correct hoarse');
+});
+
+// The check's fetch came before the backup was locked with the new key.
+test('a key a password change sets while an auto-login checks the saved key is kept', async () => {
+  const { app, local, synced } = await signIn({
+    typed: null, saved: 'wrap:correct horse', user: { id: 1 },
+    // What _useE2EWrappingKey does once the backup is locked with the new password.
+    meanwhile: (store, app) => { app._e2eWrappingKey = 'wrap:new password'; store.set('haven_sync_key', 'wrap:new password'); },
+  });
+  assert.equal(app._e2eWrappingKey, 'wrap:new password');
+  assert.equal(local.get('haven_sync_key'), 'wrap:new password');
+  assert.deepEqual(synced, ['wrap:new password']);
 });
 
 test('a key another tab saves while the old one is checked stays saved', async () => {

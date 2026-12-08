@@ -51,7 +51,7 @@ async function makeApp({ backup = 'correct horse', broken = false, reachable = t
     }
     // With keys on this device, init() takes any key, as the real one does.
     async init(socket, wrappingKey) { log.push(`init ${wrappingKey}`); this._ready = true; return true; }
-    async resetKeys(socket, wrappingKey) { log.push(`reset ${wrappingKey}`); return resetWorks; }
+    async resetKeys(socket, wrappingKey) { log.push(`reset ${wrappingKey}`); if (resetWorks) this._ready = true; return resetWorks; }
     async publishKey() { return {}; }
   };
   const e2e = new HavenE2E();
@@ -88,6 +88,29 @@ function openForSync(app, log) {
   app._showE2EPasswordModal();
 }
 
+// An auto-login on a device without keys, whose init() has failed and whose
+// saved key is still being checked: check() ends that check. An unlock's
+// init() restores the keys from the backup once opened() is called.
+async function autoLoginWithoutKeys(app, checking, log) {
+  let check;
+  let opened;
+  checking.gate = new Promise((resolve) => { check = resolve; });
+  const opening = new Promise((resolve) => { opened = resolve; });
+  HavenE2E.prototype.init = async function (socket, wrappingKey) {
+    log.push(`init ${wrappingKey}`);
+    this._serverBackupExists = false;
+    if (!wrappingKey) return false;
+    await opening;
+    this._serverBackupExists = this._ready = true;
+    return true;
+  };
+  app.e2e = null;
+  app._e2eWrappingKey = null;
+  const starting = app._initE2E();
+  await flush();
+  return { starting, check, opened };
+}
+
 test.afterEach(() => { for (const name of ['t', 'document', 'sessionStorage', 'localStorage', 'fetch', 'HavenE2E']) delete global[name]; });
 
 test('with keys on this device, a passphrase that does not open the backup is refused and nothing is kept', async () => {
@@ -119,6 +142,44 @@ test('on a device without keys, init() runs on the instance that checked the pas
   assert.equal(ran.length, 2);
   assert.equal(ran[0], ran[1]);
   assert.equal(app.e2e, ran[0]);
+});
+
+// The check of the saved key waits for the server, up to 30 seconds when it
+// does not answer, as here: the saved key is then used. An unlock or a reset
+// from the prompt meanwhile ran on the instance the auto-login dropped once
+// the check ended, and that key was replaced with the saved one.
+test('an unlock while an auto-login checks the saved key keeps its keys and its key', async () => {
+  const { app, log, toasts, checking, enter, said } = await makeApp({ user: { id: 1 }, held: 'wrap:old password', reachable: false });
+  // Publishes the key, as the real one does.
+  app._e2eSetupListeners = async function () { await this.e2e.publishKey(this.socket); };
+  const { starting, check, opened } = await autoLoginWithoutKeys(app, checking, log);
+  app._requireE2E(() => log.push('action'));
+  const unlocking = enter('login password');
+  await flush();
+  assert.deepEqual(log, ['init null', 'check', 'init wrap:login password']);
+  check();
+  await starting;
+  opened();
+  await unlocking;
+  assert.equal(said(), '');
+  assert.equal(app.e2e?.ready, true);
+  assert.equal(app._e2eWrappingKey, 'wrap:login password');
+  assert.deepEqual(log, ['init null', 'check', 'init wrap:login password', 'action']);
+  assert.deepEqual(toasts, [['platform.e2e.unlocked', 'success']]);
+});
+
+test('a reset while an auto-login checks the saved key keeps the new keys and their key', async () => {
+  const { app, local, log, checking, enter } = await makeApp({ user: { id: 1 }, held: 'wrap:old password', reachable: false });
+  const { starting, check } = await autoLoginWithoutKeys(app, checking, log);
+  await app._performE2EKeyReset();
+  await enter('login password');
+  await flush();
+  assert.deepEqual(log, ['init null', 'check', 'reset wrap:login password']);
+  check();
+  await starting;
+  assert.equal(app.e2e?.ready, true);
+  assert.equal(app._e2eWrappingKey, 'wrap:login password');
+  assert.equal(local.get('haven_sync_key'), 'wrap:login password');
 });
 
 test('a reset asks for the passphrase though one is held, and goes ahead at once with one that opens the backup', async () => {
