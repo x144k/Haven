@@ -152,6 +152,43 @@ _setupMobile() {
       if (msgEl) e.preventDefault();
     });
 
+    // ── Long press: the message menu ──
+    // Android turns a long press into a contextmenu event, which opens the
+    // message menu (app-message-actions.js); iOS sends none, so send one
+    // here. Android's own cancels the timer if it comes first. Picking
+    // messages to move has its own long press (app-move-to-thread.js), and
+    // the edit box and a selected message's text keep the system's (select,
+    // copy, paste).
+    let _pressTimer = null;
+    let _pressStart = null;
+    let _pressOpened = false;
+    const _cancelPress = () => { clearTimeout(_pressTimer); _pressTimer = null; };
+    messagesEl.addEventListener('touchstart', (e) => {
+      _cancelPress();
+      _pressOpened = false;
+      if (e.touches.length !== 1 || this._moveSelectionActive || e.target.closest('.edit-textarea, .msg-selected .message-content')) return;
+      const target = e.target;
+      _pressStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      _pressTimer = setTimeout(() => {
+        _pressTimer = null;
+        _pressOpened = true;
+        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: _pressStart.x, clientY: _pressStart.y }));
+      }, 550);
+    }, { passive: true });
+    messagesEl.addEventListener('touchmove', (e) => {
+      if (!_pressTimer) return;
+      const p = e.touches[0];
+      if (Math.hypot(p.clientX - _pressStart.x, p.clientY - _pressStart.y) > 10) _cancelPress();
+    }, { passive: true });
+    messagesEl.addEventListener('contextmenu', _cancelPress);
+    messagesEl.addEventListener('touchcancel', _cancelPress, { passive: true });
+    // The tap the finger leaves behind must not close the menu it opened.
+    messagesEl.addEventListener('touchend', (e) => {
+      _cancelPress();
+      if (_pressOpened && e.cancelable) e.preventDefault();
+      _pressOpened = false;
+    });
+
     // ── Inline ⋯ button: always visible on each message ──
     // Tapping it toggles msg-selected which reveals the full toolbar.
     messagesEl.addEventListener('click', (e) => {
