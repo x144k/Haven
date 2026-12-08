@@ -26,21 +26,34 @@ function isInt(v) {
 // ── Server-side HTML sanitization (strip dangerous tags/attrs) ──
 // Belt-and-suspenders: client escapes HTML, but server strips anything that
 // could be rendered as executable HTML in case of client-side bugs.
+// Each tag pattern looks ahead lazily for its closer. An opener with no
+// closer after it used to rescan the rest of the string, so a run of them
+// made sanitizing quadratic in the message length. Each pattern now runs
+// only on the part that ends at its last closer, found by the regex beside
+// it. Every match ends at a closer, so none is lost, and no scan reaches
+// past that point into a run of unclosed openers.
+const DANGEROUS_TAGS = [
+  [/<script[\s>][\s\S]*?<\/script>/gi, /^[\s\S]*<\/script>/i],
+  [/<iframe[\s>][\s\S]*?<\/iframe>/gi, /^[\s\S]*<\/iframe>/i],
+  [/<object[\s>][\s\S]*?<\/object>/gi, /^[\s\S]*<\/object>/i],
+  [/<embed[\s>][\s\S]*?(?:\/>|>)/gi, /^[\s\S]*>/],
+  [/<style[\s>][\s\S]*?<\/style>/gi, /^[\s\S]*<\/style>/i],
+  [/<meta[\s>][\s\S]*?(?:\/>|>)/gi, /^[\s\S]*>/],
+  [/<form[\s>][\s\S]*?<\/form>/gi, /^[\s\S]*<\/form>/i],
+  [/<link[\s>][\s\S]*?(?:\/>|>)/gi, /^[\s\S]*>/],
+];
+
 function sanitizeText(str) {
   if (typeof str !== 'string') return '';
   // Strip dangerous HTML tags/attributes as defense-in-depth.
   // Do NOT entity-encode here; the client handles its own escaping when
   // rendering via _escapeHtml(). Entity-encoding on the server would cause
   // double-encoding (e.g. ' → &#39; stored → &amp;#39; after client escape).
+  for (const [tag, throughLastCloser] of DANGEROUS_TAGS) {
+    const head = throughLastCloser.exec(str);
+    if (head) str = head[0].replace(tag, '') + str.slice(head[0].length);
+  }
   return str
-    .replace(/<script[\s>][\s\S]*?<\/script>/gi, '')
-    .replace(/<iframe[\s>][\s\S]*?<\/iframe>/gi, '')
-    .replace(/<object[\s>][\s\S]*?<\/object>/gi, '')
-    .replace(/<embed[\s>][\s\S]*?(?:\/>|>)/gi, '')
-    .replace(/<style[\s>][\s\S]*?<\/style>/gi, '')
-    .replace(/<meta[\s>][\s\S]*?(?:\/>|>)/gi, '')
-    .replace(/<form[\s>][\s\S]*?<\/form>/gi, '')
-    .replace(/<link[\s>][\s\S]*?(?:\/>|>)/gi, '')
     .replace(/\bon\w+\s*=\s*["'][^"']*["']/gi, '')
     .replace(/javascript\s*:/gi, '');
 }
