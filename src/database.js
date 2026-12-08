@@ -1287,6 +1287,13 @@ function initDatabase() {
 
   // ── Migration: password_version for session invalidation ──
   addColumn('users', 'password_version', "INTEGER DEFAULT 1");
+  // A ban now ends the member's sessions. Members banned before that still
+  // hold tokens that would work again once the ban is lifted, so theirs are
+  // ended once here; the marker keeps it from happening again on every restart.
+  if (!db.prepare("SELECT 1 FROM server_settings WHERE key = 'ban_sessions_revoked'").get()) {
+    db.prepare('UPDATE users SET password_version = COALESCE(password_version, 1) + 1 WHERE id IN (SELECT user_id FROM bans)').run();
+    db.prepare("INSERT OR IGNORE INTO server_settings (key, value) VALUES ('ban_sessions_revoked', '1')").run();
+  }
 
   // ── Migration: mark auto-joins made by view_all_channels ─
   // The permission inserts a real channel_members row per channel, which is

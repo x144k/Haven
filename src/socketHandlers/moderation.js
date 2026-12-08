@@ -6,7 +6,7 @@ const { clearChannelRuntimeState } = require('../channelRotation');
 const { ipBanRefusal } = require('../ipBanGuard');
 const { deletableSql } = require('../protectedMessages');
 const { scrubUserMessages } = require('../scrubMessages');
-const { revokeSessions } = require('../auth');
+const { revokeSessions, forgetSession } = require('../auth');
 const { notifyStaffOfTimeout } = require('../staffTimeoutNotice');
 
 // A scrub or purge leaves protected messages, and thread heads holding one,
@@ -373,6 +373,9 @@ module.exports = function register(socket, ctx) {
       db.prepare(
         'INSERT OR REPLACE INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)'
       ).run(data.userId, socket.user.id, reason);
+      // A ban ends their sessions too, so lifting it does not bring their
+      // old tokens back.
+      revokeSessions(data.userId);
     } catch (err) {
       console.error('Ban error:', err);
       return refuse('Failed to ban user');
@@ -538,6 +541,9 @@ module.exports = function register(socket, ctx) {
     }
 
     db.prepare('DELETE FROM bans WHERE user_id = ?').run(data.userId);
+    // verifyToken keeps the ban cached for up to five seconds: drop it so
+    // their next sign-in works at once.
+    forgetSession(data.userId);
     // Any appeal is resolved once the ban is lifted (#5457).
     db.prepare('DELETE FROM ban_appeals WHERE user_id = ?').run(data.userId);
     const targetUser = db.prepare('SELECT COALESCE(display_name, username) as username FROM users WHERE id = ?').get(data.userId);

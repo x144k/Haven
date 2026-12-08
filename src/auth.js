@@ -1583,10 +1583,12 @@ function _currentPwv(userId) {
   if (hit && now - hit.at < _PWV_CACHE_MS) return hit.pwv;
   let pwv = null;
   try {
-    const row = getDb().prepare('SELECT password_version, bot_disabled FROM users WHERE id = ?').get(userId);
+    const row = getDb().prepare('SELECT u.password_version, u.bot_disabled, (b.id IS NOT NULL) AS banned FROM users u LEFT JOIN bans b ON b.user_id = u.id WHERE u.id = ?').get(userId);
     // No row means the account is gone: its tokens are no longer sessions.
-    // A disabled bot's token is refused the same way until it is enabled.
-    pwv = row && !row.bot_disabled ? (row.password_version || 1) : 'gone';
+    // A disabled bot's token is refused the same way until it is enabled,
+    // and a banned account's until it is unbanned, since a token handed out
+    // after the ban (a 2FA code entered just after it) has the new version.
+    pwv = row && !row.bot_disabled && !row.banned ? (row.password_version || 1) : 'gone';
   } catch (err) {
     // Could not check whether the token was revoked: refuse it rather than
     // accept a possibly revoked session.
@@ -1629,12 +1631,12 @@ async function verifyTokenAsync(token, opts = {}) {
     if (decoded && decoded.id && !decoded.purpose) {
       let row;
       try {
-        row = await getAsyncDb().prepare('SELECT password_version, bot_disabled FROM users WHERE id = ?').get(decoded.id);
+        row = await getAsyncDb().prepare('SELECT u.password_version, u.bot_disabled, (b.id IS NOT NULL) AS banned FROM users u LEFT JOIN bans b ON b.user_id = u.id WHERE u.id = ?').get(decoded.id);
       } catch (err) {
         console.warn('[auth] could not check the session, refusing it:', err.message);
         return null;
       }
-      if (!row || row.bot_disabled || (decoded.pwv || 1) !== (row.password_version || 1)) return null;
+      if (!row || row.bot_disabled || row.banned || (decoded.pwv || 1) !== (row.password_version || 1)) return null;
     }
     return decoded;
   } catch {
@@ -1870,6 +1872,7 @@ router.post('/admin-recover', authLimiter, async (req, res) => {
 
     // Remove any active ban on the admin
     db.prepare('DELETE FROM bans WHERE user_id = ?').run(user.id);
+    _forgetPwv(user.id);
 
     // Remove any active mute on the admin
     db.prepare('DELETE FROM mutes WHERE user_id = ?').run(user.id);

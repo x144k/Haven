@@ -924,7 +924,7 @@ test('the real PostgreSQL app supports signup, login and public-room browsing', 
     const media = (await request('/api/media-token', 'GET', undefined, alice.token)).body.token;
     assert.equal((await request('/api/media-proxy?mt=' + media)).status, 400);
     await db.prepare('INSERT INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)').run(alice.user.id, alice.user.id, 'test');
-    assert.equal((await request('/api/personas', 'GET', undefined, alice.token)).status, 403);
+    assert.equal((await request('/api/personas', 'GET', undefined, alice.token)).status, 401);
     assert.equal((await request('/api/media-proxy?mt=' + media)).status, 401);
     const disconnected = new Promise(resolve => socket.once('disconnect', resolve));
     socket.emit('get-channels');

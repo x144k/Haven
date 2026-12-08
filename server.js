@@ -136,7 +136,7 @@ const vapidEmail = process.env.VAPID_EMAIL || 'mailto:admin@haven.local';
 webpush.setVapidDetails(vapidEmail, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 
 const { initDatabaseAsync } = require('./src/database');
-const { router: authRoutes, authLimiter, verifyToken } = require('./src/auth');
+const { router: authRoutes, authLimiter, verifyToken, revokeSessions, forgetSession } = require('./src/auth');
 const { setupSocketHandlers, sanitizeText, sanitizeSoundName, sanitizeBorderTransform, toReplyContext } = require('./src/socketHandlers');
 const { stripRoleMentions } = require('./src/socketHandlers/helpers');
 const { initFerry, stopFerry } = require('./src/ferry');
@@ -2549,6 +2549,8 @@ app.post('/api/moderation/ban', modLimiter, express.json({ limit: '16kb' }), (re
 
   try {
     db.prepare('INSERT OR REPLACE INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)').run(userId, auth.user.id, safeReason);
+    // A ban ends their sessions, so lifting it does not bring them back.
+    revokeSessions(userId);
   } catch (err) {
     return res.status(500).json({ error: 'Failed to ban user' });
   }
@@ -2580,6 +2582,7 @@ app.post('/api/moderation/unban', modLimiter, express.json({ limit: '16kb' }), (
   }
 
   db.prepare('DELETE FROM bans WHERE user_id = ?').run(userId);
+  forgetSession(userId);
   const target = db.prepare('SELECT COALESCE(display_name, username) as username FROM users WHERE id = ?').get(userId);
   if (existingBan) httpModAudit(auth, 'user_unban', userId, target ? target.username : null, null);
   res.json({ success: true, message: `Unbanned ${target ? target.username : 'user'}` });
@@ -2831,6 +2834,7 @@ app.post('/api/webhooks/:token/moderation/ban', webhookLimiter, express.json({ l
   httpModAudit(botAuth, 'user_ban', userId, target.username, { reason: safeReason });
   try {
     db.prepare('INSERT OR REPLACE INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)').run(userId, webhook.created_by || null, safeReason);
+    revokeSessions(userId);
   } catch {
     return res.status(500).json({ error: 'Failed to ban user' });
   }
@@ -2859,6 +2863,7 @@ app.post('/api/webhooks/:token/moderation/unban', webhookLimiter, express.json({
   if (existingBan) httpModAudit(botAuth, 'user_unban', userId, null, null);
 
   db.prepare('DELETE FROM bans WHERE user_id = ?').run(userId);
+  forgetSession(userId);
   const target = db.prepare('SELECT COALESCE(display_name, username) as username FROM users WHERE id = ?').get(userId);
   res.json({ success: true, message: `Unbanned ${target ? target.username : 'user'}` });
 });

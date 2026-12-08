@@ -309,7 +309,8 @@ for (const backend of ['sqlite', 'postgres']) {
           assert.equal(result.error, undefined);
           assert.equal(result.socket.user.displayName, 'PostgreSQL profile');
           await driver.prepare('INSERT INTO bans (user_id, reason) VALUES (?, ?)').run(users.alice, 'test ban');
-          assert.match((await check(token)).error.message, /banned/);
+          // verifyTokenAsync refuses a banned account's token outright.
+          assert.match((await check(token)).error.message, /Invalid token/);
           await driver.prepare('DELETE FROM bans WHERE user_id = ?').run(users.alice);
           await driver.prepare('UPDATE users SET password_version = 2 WHERE id = ?').run(users.alice);
           assert.match((await check(token)).error.message, /Invalid token/);

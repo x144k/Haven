@@ -8,7 +8,7 @@ const fs     = require('fs');
 const webpush = require('web-push');
 
 const { readStatus, dmChannelCodes } = require('./profileStatus');
-const { verifyTokenAsync, generateChannelCode, generateToken } = require('../auth');
+const { verifyTokenAsync, generateChannelCode, generateToken, revokeSessions } = require('../auth');
 const { sendFcm, isFcmEnabled } = require('../fcm');
 const { DATA_DIR } = require('../paths');
 const HAVEN_VERSION = require('../../package.json').version;
@@ -2746,6 +2746,8 @@ function setupSocketHandlers(io, db, opts = {}) {
         try {
           db.prepare('INSERT OR REPLACE INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)')
             .run(socket.user.id, actorId, reason);
+          // A ban ends their sessions, so lifting it does not bring them back.
+          revokeSessions(socket.user.id);
 
           if (automod.settings().automod_ban_ip === 'true') {
             const { normalizeIp } = require('../clientIp');
