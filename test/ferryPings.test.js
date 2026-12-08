@@ -1,0 +1,107 @@
+'use strict';
+
+// Text from Discord is checked for @everyone, @here and Haven role names
+// after sanitizeText, as Haven's own messages are (editMessagePings.test.js).
+// Checked before it, "@<style></style>everyone" passed, as the @ is followed
+// by markup, and sanitizing then stored it as a live @everyone. Runs Ferry
+// with the real sanitizeText and a stand-in for the Discord gateway that only
+// hands over one guild, so no port is opened.
+
+const assert = require('node:assert/strict');
+const EventEmitter = require('node:events');
+const fs = require('node:fs');
+const Module = require('node:module');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+
+process.env.HAVEN_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'haven-ferrypings-'));
+
+// The gateway connection Ferry opens when it is enabled. Messages are pushed
+// into it by hand below.
+let gateway = null;
+class FakeSocket extends EventEmitter {
+  constructor() { super(); this.readyState = FakeSocket.OPEN; gateway = this; }
+  send() {}
+  close() { this.readyState = FakeSocket.CLOSED; }
+}
+FakeSocket.CONNECTING = 0;
+FakeSocket.OPEN = 1;
+FakeSocket.CLOSED = 3;
+const wsPath = require.resolve('ws');
+require.cache[wsPath] = {
+  id: wsPath, filename: wsPath, loaded: true,
+  paths: Module._nodeModulePaths(path.dirname(wsPath)),
+  exports: FakeSocket,
+};
+
+const Database = require('better-sqlite3');
+const { sanitizeText } = require('../src/socketHandlers/helpers');
+const ferry = require('../src/ferry');
+const { buildHavenContent } = ferry;
+
+const db = new Database(':memory:');
+db.exec(`
+  CREATE TABLE server_settings (key TEXT PRIMARY KEY, value TEXT);
+  CREATE TABLE ferry_links (id INTEGER PRIMARY KEY, webhook_id TEXT);
+  CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT);
+  INSERT INTO roles (name) VALUES ('Mod'), ('hunters');
+  INSERT INTO server_settings (key, value) VALUES ('ferry_enabled', '1'), ('ferry_bot_token', 'stand-in');
+`);
+const setting = (key, value) => db.prepare('INSERT OR REPLACE INTO server_settings (key, value) VALUES (?, ?)').run(key, value);
+ferry.initFerry({ db, sanitizeText });
+
+// "hunters" may be mentioned by anybody on Discord and is a Haven role too.
+const GUILD_ID = '100000000000000000';
+gateway.emit('message', JSON.stringify({ op: 0, t: 'GUILD_CREATE', d: {
+  id: GUILD_ID, name: 'Discord side', emojis: [],
+  channels: [{ id: '555555555555555555', name: 'general chat', type: 0 }],
+  roles: [
+    { id: GUILD_ID, name: '@everyone' },
+    { id: '222222222222222222', name: 'hunters', mentionable: true },
+    { id: '333333333333333333', name: 'Mods', mentionable: false },
+  ],
+} }));
+
+test.after(() => {
+  ferry.stopFerry();
+  fs.rmSync(process.env.HAVEN_DATA_DIR, { recursive: true, force: true });
+});
+
+// sanitizeText turns this into "@everyone @here @Mod look".
+const HIDDEN = '@<style></style>everyone @javascript:here @onx="a"Mod look';
+const SAFE = '@​everyone @​here @​Mod look';
+
+test('markup that sanitizing removes cannot hide a ping', () => {
+  assert.equal(buildHavenContent({ content: HIDDEN }), SAFE);
+  // Undoing Discord's escapes can make markup too.
+  assert.equal(buildHavenContent({ content: '@onx=\\"a\\"everyone look' }), '@​everyone look');
+  assert.equal(
+    buildHavenContent({ content: '', message_snapshots: [{ message: { content: HIDDEN } }] }),
+    `> *Forwarded*\n> ${SAFE}`,
+    'in a forward',
+  );
+  assert.equal(buildHavenContent({ content: '', embeds: [{ type: 'rich', description: HIDDEN }] }), SAFE, 'in an embed');
+  assert.equal(buildHavenContent({ content: '', embeds: [{ type: 'rich', title: '@everyone we are live' }] }),
+    '@​everyone we are live', 'an embed never pings');
+});
+
+test('the text is sanitized once', () => {
+  // A second pass after the check would make this "@everyone".
+  assert.equal(buildHavenContent({ content: '@<sty<style></style>le></style>everyone' }), '@<style></style>everyone');
+});
+
+test('pings Discord vouches for, mentions, emotes and files come through', () => {
+  const msg = {
+    guild_id: GUILD_ID,
+    content: '<@&222222222222222222> <@&333333333333333333> <@111111111111111111> <#555555555555555555> <:wave:1178833036244652178>',
+    mentions: [{ id: '111111111111111111', global_name: 'Al<style></style>ice' }],
+    attachments: [{ url: 'https://cdn.discordapp.com/attachments/1/2/cat.png' }],
+  };
+  setting('ferry_allow_mentions', '1');
+  assert.equal(buildHavenContent(msg),
+    '@hunters @​Mods @Alice #general_chat <:wave:1178833036244652178>\nhttps://cdn.discordapp.com/attachments/1/2/cat.png');
+  setting('ferry_allow_mentions', '0');
+  assert.match(buildHavenContent(msg), /^@​hunters /);
+  assert.equal(buildHavenContent({ content: '@everyone meeting now', mention_everyone: true }), '@everyone meeting now');
+});

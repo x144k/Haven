@@ -1369,7 +1369,12 @@ function buildHavenContent(msg) {
   // Haven client renders that token as the emote itself, through the server's
   // emote cache, so nothing is lost by keeping the id. Folding it to :name:
   // used to leave a bare shortcode on any server without a same-named emoji.
-  const text = unescapeDiscord(translateDiscordMentions(msg.content || '', msg)).trim();
+  //
+  // The text is sanitized here, once, before it is checked for pings: a tag
+  // taken out after the check could leave an @ right in front of "everyone".
+  // It is unescaped first, as an undone escape can make markup (onx=\"a\").
+  // sanitizeText leaves the <@id>, <@&id> and <#id> tokens translated below.
+  const text = translateDiscordMentions(cleanOf(unescapeDiscord(msg.content || '')), msg).trim();
   if (text) authored.push(text);
 
   for (const att of msg.attachments || []) {
@@ -1461,11 +1466,12 @@ function buildHavenContent(msg) {
     const parts = [unescapeDiscord(e.title), link, ...extra, unescapeDiscord(e.description)]
       .filter(p => typeof p === 'string' && p.trim() && !typed.includes(p.trim()));
     const summary = parts.join(' ');
-    if (summary) authored.push(summary.slice(0, 500));
+    // Checked for pings the same way as typed text, and never taken as
+    // Discord's own @everyone.
+    if (summary) authored.push(neutralizeLiteralPings(cleanOf(summary.slice(0, 500))));
   }
 
-  const cleanOf = (str) => (deps?.sanitizeText ? deps.sanitizeText(str) : str);
-  const authoredText = cleanOf(authored.join('\n'));
+  const authoredText = authored.join('\n');
 
   // A bridge is an excellent spam vector, and a relayed message would otherwise
   // skip the link controls every Haven member is held to. Checked with no user
@@ -1483,8 +1489,15 @@ function buildHavenContent(msg) {
   } catch (err) { noteAutomodFault(err); }
 
   // A picture referenced from both a component and an attachment goes once.
+  // The authored half is sanitized already. A second pass is not safe, since
+  // one pass can leave a tag behind that the next removes.
   const uniqueMedia = [...new Set(media.filter(Boolean).map(url => msg._files?.get(importFiles.fileKey(url)) || url))];
-  return cleanOf([...authored, ...uniqueMedia].join('\n').slice(0, 4000));
+  return [...authored, ...uniqueMedia.map(cleanOf)].join('\n').slice(0, 4000);
+}
+
+// Haven's sanitizeText, once the server has passed it in.
+function cleanOf(str) {
+  return deps?.sanitizeText ? deps.sanitizeText(str) : str;
 }
 
 function discordHttpUrl(obj) {
@@ -1533,11 +1546,12 @@ function translateDiscordMentions(text, msg) {
   // message pinged everyone (it only does when the author was allowed to),
   // and a Haven role's name typed out. A real Discord role mention,
   // translated below and only when pings are allowed, is the one way a
-  // Discord message pings a Haven role.
+  // Discord message pings a Haven role. The text comes in sanitized, as it
+  // is stored, and each name put in below is sanitized on its own.
   let out = neutralizeLiteralPings(String(text || ''), msg && msg.mention_everyone === true);
   for (const u of (msg && msg.mentions) || []) {
     if (!u || !u.id) continue;
-    const name = u.global_name || u.username;
+    const name = cleanOf(u.global_name || u.username);
     if (!name) continue;
     out = out.split(`<@${u.id}>`).join(`@${name}`).split(`<@!${u.id}>`).join(`@${name}`);
   }
@@ -1577,12 +1591,12 @@ function translateDiscordRefs(text, guild, { pingRoles = false, havenChannelFor 
   out = out.replace(/<@&([0-9]{15,25})>/g, (full, id) => {
     const r = guild.roles && guild.roles.get(id);
     if (!r) return full;
-    return (pingRoles && r.mentionable ? '@' : '@\u200B') + r.name;
+    return (pingRoles && r.mentionable ? '@' : '@\u200B') + cleanOf(r.name);
   });
   out = out.replace(/<#([0-9]{15,25})>/g, (full, id) => {
     const haven = havenChannelFor ? havenChannelFor(id) : null;
     const name = haven || (guild.channelNames && guild.channelNames.get(id)) || (guild.channels && guild.channels.get(id)?.name);
-    return name ? '#' + String(name).replace(/\s+/g, '_') : full;
+    return name ? '#' + cleanOf(String(name).replace(/\s+/g, '_')) : full;
   });
   return out;
 }
