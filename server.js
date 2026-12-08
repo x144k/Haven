@@ -249,17 +249,19 @@ async function relocateUnreferencedUploads(db, relPaths, { ownerId = null } = {}
   if (candidates.size === 0) return;
 
   const survivingMessages = db.prepare(`
-    SELECT content, persona_avatar, webhook_avatar
+    SELECT content, persona_avatar, webhook_avatar, poll_data
     FROM messages
     WHERE content LIKE '%/uploads/%'
        OR persona_avatar IS NOT NULL
        OR webhook_avatar IS NOT NULL
+       OR poll_data IS NOT NULL
   `).iterate();
   for (const message of survivingMessages) {
     for (const relPath of collectUploadRelPaths([
       message.content,
       message.persona_avatar,
-      message.webhook_avatar
+      message.webhook_avatar,
+      message.poll_data
     ])) {
       candidates.delete(relPath);
     }

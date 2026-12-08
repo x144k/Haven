@@ -44,7 +44,7 @@ function setup() {
       state TEXT NOT NULL DEFAULT 'live', created_at DATETIME, deleted_at DATETIME);
     CREATE TABLE channels (id INTEGER PRIMARY KEY, cleanup_exempt INTEGER DEFAULT 0);
     CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, content TEXT, e2e_files TEXT,
-      is_archived INTEGER DEFAULT 0, thread_id INTEGER, created_at TEXT);
+      is_archived INTEGER DEFAULT 0, thread_id INTEGER, created_at TEXT, poll_data TEXT);
     CREATE TABLE pinned_messages (message_id INTEGER);
     CREATE TABLE reactions (message_id INTEGER, emoji TEXT);
     CREATE TABLE upload_ownership (rel_path TEXT PRIMARY KEY, user_id INTEGER, bytes INTEGER DEFAULT 0, scope TEXT);

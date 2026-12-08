@@ -1349,6 +1349,9 @@ function initDatabase() {
 
   // ── Migration: polls support ─────────────────────────
   addColumn('messages', 'poll_data', "TEXT DEFAULT NULL");
+  // Just the polls, so freeing a file can check the pictures they show
+  // without reading every message (releasableUploads).
+  db.exec("CREATE INDEX IF NOT EXISTS idx_messages_poll ON messages(id) WHERE poll_data IS NOT NULL");
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS poll_votes (

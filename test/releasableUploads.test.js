@@ -17,7 +17,8 @@ function fixture({ searchIndex = true } = {}) {
   const db = new Database(':memory:');
   db.exec(`
     CREATE TABLE upload_ownership (rel_path TEXT PRIMARY KEY, user_id INTEGER, bytes INTEGER, scope TEXT);
-    CREATE TABLE messages (id INTEGER PRIMARY KEY, content TEXT, is_archived INTEGER DEFAULT 0);
+    CREATE TABLE messages (id INTEGER PRIMARY KEY, content TEXT, is_archived INTEGER DEFAULT 0, poll_data TEXT);
+    CREATE INDEX idx_messages_poll ON messages(id) WHERE poll_data IS NOT NULL;
     CREATE TABLE users (id INTEGER PRIMARY KEY, avatar TEXT, border TEXT, banner TEXT);
     CREATE TABLE user_personas (id INTEGER PRIMARY KEY, avatar TEXT);
     CREATE TABLE webhooks (id INTEGER PRIMARY KEY, avatar_url TEXT);
@@ -81,6 +82,32 @@ test('a file waiting in a scheduled message is kept', () => {
   assert.deepEqual(releasableUploads(db, ['mine.png'], [1]), []);
 });
 
+test('a poll keeps the pictures its options show', () => {
+  const poll = (images) => JSON.stringify({ question: 'Which?', options: ['This', 'That'], multiVote: false, anonymous: false, images });
+  for (const searchIndex of [true, false]) {
+    const db = fixture({ searchIndex });
+    db.prepare('INSERT INTO upload_ownership (rel_path, user_id, bytes, scope) VALUES (?, 1, 0, ?)').run('p.png', 'channel');
+    db.prepare('INSERT INTO messages (content, poll_data) VALUES (?, ?)').run('📊 Poll: Which?', poll(['/uploads/p.png', null]));
+    assert.deepEqual(releasableUploads(db, ['p.png', 'mine.png'], [1]), ['mine.png']);
+    assert.deepEqual(releasableUploads(db, ['p.png'], [], { anyOwner: true }), []);
+  }
+  // As with a link, a poll posted after a self destructing message does not
+  // keep that message's file.
+  const db = fixture();
+  const sent = db.prepare('INSERT INTO messages (content) VALUES (?)').run('/uploads/mine.png').lastInsertRowid;
+  db.prepare('INSERT INTO messages (content, poll_data) VALUES (?, ?)').run('📊 Poll: Which?', poll(['/uploads/mine.png']));
+  assert.deepEqual(releasableUploads(db, ['mine.png'], [1], { ignoreMessagesAfter: sent }), ['mine.png']);
+  // The server makes the index this lookup reads, and a bot's delete or a
+  // replaced picture (relocateUnreferencedUploads in server.js) reads polls too.
+  const schema = fs.readFileSync(path.join(__dirname, '../src/database.js'), 'utf8');
+  assert.match(schema, /CREATE INDEX IF NOT EXISTS idx_messages_poll ON messages\(id\) WHERE poll_data IS NOT NULL/);
+  const src = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const start = src.indexOf('async function relocateUnreferencedUploads(');
+  const relocate = src.slice(start, src.indexOf('\n}\n', start));
+  assert.match(relocate, /OR poll_data IS NOT NULL/);
+  assert.match(relocate, /message\.poll_data\b/);
+});
+
 test('a delete finds the messages naming a file through the search index, not by reading them all', () => {
   const db = fixture();
   // Keep each lookup on messages with the values it ran with.
@@ -94,10 +121,11 @@ test('a delete finds the messages naming a file through the search index, not by
     return stmt;
   };
   assert.deepEqual(releasableUploads(db, ['mine.png', 'reposted.png'], [1]), ['mine.png']);
-  assert.equal(ran.length, 2);
+  assert.equal(ran.length, 3);
   for (const { sql, args } of ran) {
     const plan = prepare('EXPLAIN QUERY PLAN ' + sql).all(...args).map(row => row.detail);
-    assert.deepEqual(plan.filter(step => step.startsWith('SCAN ') && !step.includes('VIRTUAL TABLE')), [], plan.join('; '));
+    // The poll index holds only the messages that are polls.
+    assert.deepEqual(plan.filter(step => step.startsWith('SCAN ') && !step.includes('VIRTUAL TABLE') && !step.includes('INDEX idx_messages_poll')), [], plan.join('; '));
   }
 });
 

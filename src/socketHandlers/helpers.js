@@ -359,6 +359,8 @@ function releasableUploads(db, relPaths, ownerIds, { ignoreMessagesAfter = null,
     const scan = db.prepare('SELECT 1 FROM messages WHERE instr(content, ?) > 0 AND (id < ? OR is_archived = 1) LIMIT 1');
     inMessages = (ref) => scan.get(ref, before);
   }
+  // A poll names its pictures in poll_data, not in its text.
+  const inPolls = db.prepare('SELECT 1 FROM messages WHERE poll_data IS NOT NULL AND instr(poll_data, ?) > 0 AND (id < ? OR is_archived = 1) LIMIT 1');
   const usedOutsideMessages = uploadUsedOutsideMessages(db);
   const out = [];
   for (const relPath of new Set(relPaths || [])) {
@@ -368,7 +370,7 @@ function releasableUploads(db, relPaths, ownerIds, { ignoreMessagesAfter = null,
     if (!anyOwner && (own.user_id === null ? !authorless : !owners.has(own.user_id))) continue;
     const ref = '/uploads/' + relPath;
     try {
-      if (inMessages(ref)) continue;
+      if (inMessages(ref) || inPolls.get(ref, before)) continue;
       if (usedOutsideMessages(relPath)) continue;
     } catch { continue; }
     out.push(relPath);
