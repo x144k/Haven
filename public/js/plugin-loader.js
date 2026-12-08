@@ -428,7 +428,7 @@ window.HavenPluginLoader = (function () {
       if (shouldInject && !existing.linkEl) {
         const linkEl = document.createElement('link');
         linkEl.rel = 'stylesheet';
-        linkEl.href = `/themes/${encodeURIComponent(meta.file)}?_=${Date.now()}`;
+        linkEl.href = `/themes/${encodeURIComponent(meta.file)}`;
         linkEl.id = `haven-theme-${meta.file}`;
         document.head.appendChild(linkEl);
         existing.linkEl = linkEl;
@@ -445,7 +445,7 @@ window.HavenPluginLoader = (function () {
     if (shouldInject) {
       linkEl = document.createElement('link');
       linkEl.rel = 'stylesheet';
-      linkEl.href = `/themes/${encodeURIComponent(meta.file)}?_=${Date.now()}`;
+      linkEl.href = `/themes/${encodeURIComponent(meta.file)}`;
       linkEl.id = `haven-theme-${meta.file}`;
       document.head.appendChild(linkEl);
     }
@@ -473,7 +473,7 @@ window.HavenPluginLoader = (function () {
     t.enabled = true;
     const linkEl = document.createElement('link');
     linkEl.rel = 'stylesheet';
-    linkEl.href = `/themes/${file}?_=${Date.now()}`;
+    linkEl.href = `/themes/${file}`;
     linkEl.id = `haven-theme-${file}`;
     document.head.appendChild(linkEl);
     t.linkEl = linkEl;
@@ -954,7 +954,7 @@ window.HavenPluginLoader = (function () {
       if (document.getElementById(`haven-theme-${file}`)) continue; // already present
       const linkEl = document.createElement('link');
       linkEl.rel = 'stylesheet';
-      linkEl.href = `/themes/${encodeURIComponent(file)}?_=${Date.now()}`;
+      linkEl.href = `/themes/${encodeURIComponent(file)}`;
       linkEl.id = `haven-theme-${file}`;
       document.head.appendChild(linkEl);
       if (t) { t.enabled = true; t.suppressed = false; t.linkEl = linkEl; }

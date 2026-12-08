@@ -2109,7 +2109,7 @@ function applyPublishedThemeBase(file, persist = true, meta = null) {
   stale.forEach((link, i) => { link.id = `haven-theme-stale-${i}-${Date.now()}`; });
   const linkEl = document.createElement('link');
   linkEl.rel = 'stylesheet';
-  linkEl.href = `/themes/${encodeURIComponent(file)}?_=${Date.now()}`;
+  linkEl.href = `/themes/${encodeURIComponent(file)}`;
   linkEl.id = `haven-theme-${file}`;
   // 'haven' is the stable layout base; the sheet loads after it and overrides the :root variables.
   const settle = () => {

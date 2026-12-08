@@ -737,6 +737,30 @@ test('unpublished tweak themes still stack on a built-in theme', async () => {
   assert.equal(result.links[0].id, 'haven-theme-fonts.theme.css');
 });
 
+test('theme stylesheets are linked at their plain URL, so the browser can reuse its copy', async () => {
+  const fonts = { file: 'fonts.theme.css', published: false, palette: false, compatible: true, compatibility: 'legacy' };
+  const night = { file: 'night.theme.css', published: true, palette: true, compatible: true, compatibility: 'compatible', themeApi: 1 };
+  const started = await runPluginLoader({
+    theme: 'file:night.theme.css',
+    viewer: 'admin',
+    enabledThemes: ['night.theme.css', 'fonts.theme.css'],
+    themes: [night, fonts],
+  });
+  started.loader.disableTheme('fonts.theme.css');
+  started.loader.enableTheme('fonts.theme.css');
+  // A tweak the server first refused and then accepts is linked by the refresh.
+  const refreshed = await runPluginLoader({
+    theme: 'matrix',
+    enabledThemes: ['fonts.theme.css'],
+    themeResponses: [[{ ...fonts, compatible: false, compatibility: 'unsupported' }], [fonts]],
+  });
+  await refreshed.loader.refresh();
+
+  const links = [...started.links, ...refreshed.links];
+  assert.ok(links.length >= 4);
+  for (const link of links) assert.equal(link.href, `/themes/${link.id.slice('haven-theme-'.length)}`);
+});
+
 test('turning a palette theme on in Settings saves it as the account theme', async () => {
   const emitted = [];
   const socket = {

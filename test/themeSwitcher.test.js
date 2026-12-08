@@ -275,3 +275,9 @@ test('an account with a saved highlight color gets it on Custom and a damaged on
   bad.runTimers();
   assert.equal(bad.root.style.props.get('--accent'), page.context.generateCustomPalette(120, 0.8, 0.9, 0.8, false)['--accent']);
 });
+
+test('a published theme is linked at the URL the pre-paint copy loaded, so the browser can reuse it', () => {
+  const page = loadThemePage();
+  const link = page.context.applyPublishedThemeBase('Night Sky.theme.css', false, { compatible: true });
+  assert.equal(link.href, '/themes/Night%20Sky.theme.css');
+});
