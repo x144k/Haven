@@ -75,7 +75,6 @@ async _joinVoice() {
     this.notifications.playDirect('voice_join');
     this._updateVoiceButtons(true);
     this._syncMuteDeafenButtons();
-    this._updateVoiceStatus(true);
     this._updateVoiceBar();
     // Server's broadcastVoiceUsers (fired on our voice-join) prunes stale
     // entries and emits both voice-users-update + voice-count-update, so
@@ -108,7 +107,6 @@ _leaveVoice() {
   this._mutedByDeafen = false;
   this.notifications.playDirect('voice_leave');
   this._updateVoiceButtons(false);
-  this._updateVoiceStatus(false);
   this._updateVoiceBar();
   this._hideMusicPanel();
   // Optimistic local clear, mirroring the optimistic seed done in _joinVoice.
@@ -193,7 +191,7 @@ _toggleDeafen() {
 
 // ── Voice UI reconciler ──────────────────────────────────
 //
-// The voice UI is written imperatively by _updateVoiceButtons/_updateVoiceStatus/
+// The voice UI is written imperatively by _updateVoiceButtons/
 // _updateVoiceBar from several unrelated call sites, and nothing ever recomputes
 // it. If it is torn down while the session is actually alive (which is what
 // produced "Haven shows Join Voice but I can still hear and talk to everyone"),
@@ -244,7 +242,6 @@ _reconcileVoiceUi() {
     if (barShowsVoice || joinVisible !== joinExpected) {
       console.warn('[Voice] UI shows voice but media is dead, clearing chrome');
       this._updateVoiceButtons(false);
-      this._updateVoiceStatus(false);
       this._updateVoiceBar();
     }
     return;
@@ -255,7 +252,6 @@ _reconcileVoiceUi() {
   });
 
   this._updateVoiceButtons(true);
-  this._updateVoiceStatus(true);
   this._updateVoiceBar();
   this._syncMuteDeafenButtons();
 
@@ -440,19 +436,6 @@ _updateVoiceButtons(inVoice) {
     }
   }
   this._syncFullscreenCallControls?.();
-},
-
-_updateVoiceStatus(inVoice) {
-  const led = document.getElementById('status-voice-led');
-  const text = document.getElementById('status-voice-text');
-  if (!led || !text) return;
-  if (inVoice) {
-    this._setLed('status-voice-led', 'on');
-    text.textContent = t('voice.status_active');
-  } else {
-    this._setLed('status-voice-led', 'off');
-    text.textContent = t('voice.status_off');
-  }
 },
 
 _getVoiceChannelLabel() {

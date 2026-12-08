@@ -161,13 +161,6 @@ _clearThreadMentionsForParent(channelCode, parentId) {
   this._renderChannels?.();
   this._updateThreadMentionsPill();
 },
-_clearThreadMentionsForChannel(channelCode) {
-  if (!this._threadMentions || !this._threadMentions[channelCode]) return;
-  delete this._threadMentions[channelCode];
-  this._persistThreadMentions();
-  this._renderChannels?.();
-  this._updateThreadMentionsPill();
-},
 // The bell is kept per device. Mentions in threads this account has since
 // read past, on any device, are dropped (server: threadReadState.js).
 _pruneReadThreadMentions() {

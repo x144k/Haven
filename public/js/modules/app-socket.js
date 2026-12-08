@@ -513,7 +513,6 @@ _listenSession() {
           const ok = await this.voice.join(rejoinChannel);
           if (ok) {
             this._updateVoiceButtons(true);
-            this._updateVoiceStatus(true);
             this._updateVoiceBar();
           }
         } catch (e) {
@@ -535,7 +534,6 @@ _listenSession() {
               const ok = await this.voice.join(currentSavedChannel);
               if (ok) {
                 this._updateVoiceButtons(true);
-                this._updateVoiceStatus(true);
                 this._updateVoiceBar();
               }
             }
@@ -626,7 +624,6 @@ _listenSession() {
               const ok = await this.voice.join(savedVoiceChannel);
               if (ok) {
                 this._updateVoiceButtons(true);
-                this._updateVoiceStatus(true);
                 this._updateVoiceBar();
               }
             }
@@ -775,7 +772,6 @@ _listenSession() {
         console.warn('[Voice] socket still down after 2s, soft-leaving voice');
         this.voice._softLeave();
         this._updateVoiceButtons(false);
-        this._updateVoiceStatus(false);
         this._updateVoiceBar();
       }, 2000);
     }

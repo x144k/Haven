@@ -994,7 +994,6 @@ test('leaving voice clears fullscreen controls through the existing local leave 
     voiceChannelUsers: { room: [] },
     currentChannel: 'room',
     _updateVoiceButtons() {},
-    _updateVoiceStatus() {},
     _updateVoiceBar() {},
     _hideMusicPanel() {},
     _renderVoiceUsers() {},
@@ -1003,7 +1002,6 @@ test('leaving voice clears fullscreen controls through the existing local leave 
     _cleanupFullscreenCallTiles: () => { fullscreenCleanupCalls++; },
   }, loadVoiceMethods(document));
   app._updateVoiceButtons = () => {};
-  app._updateVoiceStatus = () => {};
   app._updateVoiceBar = () => {};
 
   app._leaveVoice();

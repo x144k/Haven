@@ -37,7 +37,6 @@ _bindVoiceControls() {
   });
 
   // Music controls
-  document.getElementById('music-share-btn')?.addEventListener('click', () => this._openMusicModal());
   document.getElementById('share-music-btn').addEventListener('click', () => this._shareMusic());
   document.getElementById('share-music-playlist-btn')?.addEventListener('click', () => this._shareMusicPlaylist());
   document.getElementById('cancel-music-btn').addEventListener('click', () => this._closeMusicModal());
@@ -275,7 +274,6 @@ _bindVoiceControls() {
   this.voice.onAfkMove = (channelCode) => {
     this._showToast(t('voice.moved_to_afk'), 'info');
     this._updateVoiceButtons(false);
-    this._updateVoiceStatus(false);
     this._updateVoiceBar();
     // Switch to the AFK channel and rejoin voice there
     this.switchChannel(channelCode);
@@ -286,7 +284,6 @@ _bindVoiceControls() {
   this.voice.onVoiceKicked = (channelCode, reason) => {
     this._showToast(reason || t('voice.disconnected_other_client'), 'info');
     this._updateVoiceButtons(false);
-    this._updateVoiceStatus(false);
     this._updateVoiceBar();
   };
   // Re-render voice user list when webcam status changes

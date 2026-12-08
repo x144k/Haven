@@ -544,8 +544,6 @@ _applyServerSettings() {
       tunnelProvider.value = this.serverSettings.tunnel_provider;
     }
     this._refreshTunnelStatus();
-
-    if (typeof this._renderPermThresholds === 'function') this._renderPermThresholds();
   }
 
   // Server invite code: always update even while modal is open (live action, not Save flow)

@@ -178,7 +178,6 @@ _listenFeatureEvents() {
         );
       }
       this._updateVoiceButtons(false);
-      this._updateVoiceStatus(false);
       this._updateVoiceBar();
     }, 0);
   });

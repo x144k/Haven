@@ -7,8 +7,6 @@ const PERM_GROUPS = [
   { key: 'server', perms: ['manage_roles', 'manage_server', 'view_audit_log'] },
 ];
 
-const GRID_PERMS = PERM_GROUPS.flatMap(g => g.perms);
-
 const MEMBER_STARTER = [
   'edit_own_messages', 'delete_own_messages', 'send_self_destruct', 'upload_files',
   'use_voice', 'use_tts', 'view_history', 'view_channel_members',
@@ -407,25 +405,6 @@ async _resetUserPerms(user) {
   this._roleEmit('reset-user-server-perms', { userId: user.id }, (res) => {
     if (res?.error) { this._showToast(res.error, 'error'); return; }
     this._showToast(t('settings.admin.perm_matrix.reset_done', { name: user.displayName }), 'success');
-    this._loadPermPanel();
-  });
-},
-
-_saveUserPerms(user, detailRoot) {
-  const boxes = detailRoot.querySelectorAll('[data-user-perm]');
-  const permissions = [];
-  boxes.forEach(b => { if (b.checked) permissions.push(b.dataset.userPerm); });
-  // `known` is what the grid shows; the server keeps every other permission
-  // (transfer_admin, anything added later) exactly as it is.
-  this._roleEmit('set-user-server-perms', { userId: user.id, permissions, known: GRID_PERMS }, (res) => {
-    if (res?.error) {
-      this._showToast(res.error, 'error');
-      this._loadPermPanel();
-      return;
-    }
-    user.permissions = res.permissions || permissions;
-    if (res.roleIds) user.roleIds = res.roleIds;
-    // Fetched again so the exception marks follow the change.
     this._loadPermPanel();
   });
 },

@@ -1183,16 +1183,10 @@ _handleWebcamStream(userId, stream) {
         tile.remove();
         this._updateWebcamVisibility();
 
-        // If this is our own camera tile, stop the actual stream and reset
-        // the camera button state so it doesn't still appear active.
+        // If this is our own camera tile, stop the actual stream. Stopping it
+        // resets the camera button through _handleWebcamStream.
         if (userId === this.user.id) {
           this.voice.stopWebcam();
-          const btn = document.getElementById('webcam-toggle');
-          if (btn) {
-            btn.textContent = '📷';
-            btn.title = t('voice.panel.camera');
-            btn.classList.remove('sharing');
-          }
         }
       });
       tile.appendChild(closeBtn);

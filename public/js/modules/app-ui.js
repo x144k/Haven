@@ -904,19 +904,6 @@ async _uploadImage(file, targetCode, bundled = false, personaPrefix = '', spoile
 // ── General File Upload ───────────────────────────────
 // ═══════════════════════════════════════════════════════
 
-_setupFileUpload() {
-  // Merged into upload-btn, no separate file button needed.
-  // The unified upload button opens a file picker that accepts all types;
-  // images are queued (with preview), other files upload immediately.
-},
-
-_handleFileUpload(input) {
-  if (!input.files.length || !this.currentChannel) return;
-  const file = input.files[0];
-  this._uploadGeneralFile(file);
-  input.value = '';
-},
-
 /** Upload any file via /api/upload-file (used by drag & drop, paste, and 📎 button) */
 _uploadGeneralFile(file, targetCode, { prefix = '', ferryDiscordUserId = null } = {}) {
   const code = targetCode || this.currentChannel;

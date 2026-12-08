@@ -86,9 +86,6 @@ _searchSetState(key, patch) {
   return this._searchState[key];
 },
 _searchClearContext(key) { delete this._searchState[key]; },
-// The invalidation entry point wired to `channels-list` (see _searchInvalidate).
-// clearAll() will also back live ban/kick handling in phase 2.
-_searchClearAll() { this._searchState = Object.create(null); },
 
 // ── Toggle from the header 🔍 button ──
 _searchToggle() {

@@ -484,12 +484,6 @@ _searchDmCacheLocally(query) {
   this._searchReceiveResults(`dm:${this.currentChannel}`, { results: matches, query, isDM: true });
 },
 
-_highlightSearch(escapedHtml, query) {
-  if (!query) return escapedHtml;
-  const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return escapedHtml.replace(new RegExp(`(${safeQuery})`, 'gi'), '<mark>$1</mark>');
-},
-
 // Returns true when the raw message consists only of emoji
 // (Unicode emoji and/or :custom: tokens) plus optional whitespace.
 // Capped at 27 to avoid jumbo-sizing a wall of emoji.
@@ -990,11 +984,6 @@ async _sampleAvatarColor(file) {
   } catch {
     return null; // an image the browser cannot decode has no colour to offer
   }
-},
-
-_isScrolledToBottom() {
-  const el = document.getElementById('messages');
-  return el.scrollHeight - el.clientHeight - el.scrollTop < 150;
 },
 
 _scrollToBottom(force) {

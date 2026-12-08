@@ -1434,9 +1434,4 @@ async _commitAvatarSettings() {
   }
 },
 
-_applyAvatarShape() {
-  // No-op: shapes are now per-user and rendered from server data per message.
-  // This function is kept as a safe stub in case it's called elsewhere.
-},
-
 };

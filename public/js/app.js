@@ -456,7 +456,6 @@ class HavenApp {
     this._setupIOSKeyboard();
     this._setupMobileBridge();
     this._setupStatusPicker();
-    this._setupFileUpload();
     this._setupIdleDetection();
     this._setupSoundManagement();
     this._setupEmojiManagement();
