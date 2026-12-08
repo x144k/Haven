@@ -405,7 +405,7 @@ _fetchLinkPreviews(containerEl) {
 
 // The preview data for one link, from the cache, a fetch already on its way,
 // or the network, in that order. Shared by the chat cards and the forum topic
-// cards (#5745). Resolves to null when there is nothing to show.
+// cards (#5745). Resolves to null or false when there is nothing to show.
 _linkPreviewData(url) {
   if (!this._linkPreviewCache) this._linkPreviewCache = new Map();
   if (!this._linkPreviewInflight) this._linkPreviewInflight = new Map();
@@ -421,7 +421,9 @@ _linkPreviewData(url) {
   // and retries 429s with backoff so every preview eventually resolves.
   const p = this._scheduleLinkPreview(url)
     .then(data => {
-      if (data) this._linkPreviewCache.set(url, { data, ts: Date.now() });
+      // A refusal (false) is kept too; a network error or a 429 that ran out
+      // of retries (null) is not, so the next redraw tries again.
+      if (data || data === false) this._linkPreviewCache.set(url, { data, ts: Date.now() });
       // Light cap so the cache can't grow unbounded over a long session.
       if (this._linkPreviewCache.size > 500) {
         const firstKey = this._linkPreviewCache.keys().next().value;
@@ -439,7 +441,8 @@ _linkPreviewData(url) {
 // Caps how many /api/link-preview requests are in flight at once and retries
 // 429s with backoff, so a screen full of links resolves reliably instead of
 // stampeding the server's per-IP limit and dropping the overflow. Returns a
-// Promise that resolves to the preview data (or null on hard failure).
+// Promise that resolves to the preview data (false when the server refuses
+// the link, null on any other hard failure).
 _scheduleLinkPreview(url) {
   if (!this._lpQueue) this._lpQueue = [];
   if (this._lpActive == null) this._lpActive = 0;
@@ -484,7 +487,10 @@ _runLinkPreviewTask(task) {
         return;
       }
       if (r.ok) r.json().then(done, () => done(null));
-      else done(null);
+      // 400 and 403 are the server refusing this link: a host it may not
+      // fetch, or one the preview allowlist holds back. false lets
+      // _linkPreviewData keep that answer instead of asking on every redraw.
+      else done(r.status === 400 || r.status === 403 ? false : null);
     })
     .catch(() => done(null));
 },
