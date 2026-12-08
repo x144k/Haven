@@ -2384,11 +2384,16 @@ function _usernameFromClaims(db, claims) {
   let base = '';
   for (const c of candidates) {
     if (typeof c !== 'string') continue;
-    const cleaned = c.trim().replace(/[^a-zA-Z0-9_]/g, '');
-    if (cleaned.length >= 3) { base = cleaned.slice(0, 20); break; }
+    const cleaned = c.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
+    // One with a word the admin has blocked is skipped, as at /register.
+    if (cleaned.length >= 3 && !nameRefusal(db, cleaned)) { base = cleaned; break; }
   }
   // Nothing usable in the claims: fall back to the subject, which always exists.
-  if (!base) base = `sso_${String(claims.sub).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}`;
+  if (!base) {
+    base = `sso_${String(claims.sub).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}`;
+    // A subject can be a login name or an email, so it is checked too.
+    if (nameRefusal(db, base)) base = `sso_${crypto.randomBytes(6).toString('hex')}`;
+  }
   if (base.length < 3) base = `${base}_sso`;
 
   // The ADMIN_USERNAME name stays reserved, as at /register.
@@ -2401,7 +2406,8 @@ function _usernameFromClaims(db, claims) {
   for (let i = 2; i < 1000; i++) {
     const suffix = String(i);
     const candidate = base.slice(0, 20 - suffix.length) + suffix;
-    if (!taken(candidate)) return candidate;
+    // A digit can finish a blocked word (3 reads as e), so each is checked.
+    if (!taken(candidate) && !nameRefusal(db, candidate)) return candidate;
   }
   return `sso_${crypto.randomBytes(6).toString('hex')}`;
 }
