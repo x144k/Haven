@@ -935,56 +935,10 @@ _sendDMPiPMessage() {
 
     // Pre-process content-transforming slash commands client-side so they
     // survive E2E encryption (server can't parse encrypted slash commands).
-    // Mirror of the same block in _sendMessage. (#5297)
+    // The table is shared with _sendMessage (_clientSlashText). (#5297)
     if (isDm) {
-      const slashMatch = content.match(/^\/([a-zA-Z]+)(?:\s+(.*))?$/);
-      if (slashMatch) {
-        const cmd = slashMatch[1].toLowerCase();
-        const arg = (slashMatch[2] || '').trim();
-        const displayName = this.user?.displayName || this.user?.username || '';
-        const clientSlash = {
-          spoiler:    () => arg ? `||${arg}||` : null,
-          shrug:      () => `${arg ? arg + ' ' : ''}¯\\_(ツ)_/¯`,
-          tableflip:  () => `${arg ? arg + ' ' : ''}(╯°□°)╯︵ ┻━┻`,
-          unflip:     () => `${arg ? arg + ' ' : ''}┬─┬ ノ( ゜-゜ノ)`,
-          lenny:      () => `${arg ? arg + ' ' : ''}( ͡° ͜ʖ ͡°)`,
-          disapprove: () => `${arg ? arg + ' ' : ''}ಠ_ಠ`,
-          bbs:        () => t('commands.output.bbs', { name: displayName }),
-          boobs:      () => `( . Y . )`,
-          butt:       () => `( . )( . )`,
-          brb:        () => t('commands.output.brb', { name: displayName }),
-          afk:        () => t('commands.output.afk', { name: displayName }),
-          me:         () => arg ? `_${displayName} ${arg}_` : null,
-          flip:       () => t('commands.output.flip', {
-            name: displayName,
-            side: t(Math.random() < 0.5 ? 'commands.output.heads' : 'commands.output.tails'),
-          }),
-          roll:       () => {
-            const m = (arg || '1d6').match(/^(\d{1,2})?d(\d{1,4})$/i);
-            if (!m) return t('commands.output.roll_simple', {
-              name: displayName,
-              result: Math.floor(Math.random() * 6) + 1,
-            });
-            const count = Math.min(parseInt(m[1] || '1'), 20);
-            const sides = Math.min(parseInt(m[2]), 1000);
-            const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
-            const total = rolls.reduce((a, b) => a + b, 0);
-            return t('commands.output.roll', {
-              name: displayName,
-              count,
-              sides,
-              rolls: rolls.join(', '),
-              total,
-            });
-          },
-          hug:        () => arg ? t('commands.output.hug', { name: displayName, target: arg }) : null,
-          wave:       () => t('commands.output.wave', { name: displayName, text: arg ? ` ${arg}` : '' }),
-        };
-        if (clientSlash[cmd]) {
-          const transformed = clientSlash[cmd]();
-          if (transformed !== null) content = transformed;
-        }
-      }
+      const transformed = this._clientSlashText(content);
+      if (transformed !== null) content = transformed;
     }
 
     content = this._autoEmoteWords(content);
