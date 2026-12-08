@@ -1710,8 +1710,11 @@ class VoiceManager {
     this._joiningChannelCode = channelCode;
     this._ensureStunProbed();
     try {
-      const preservedMuteState = this.isMuted;
-      const preservedDeafenState = this.isDeafened;
+      // After a reload or a soft leave both flags start off, so the session's
+      // mute and deafen come back from storage (_rememberMuteDeafen).
+      const remembered = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+      const preservedMuteState = this.isMuted || remembered('haven_voice_muted');
+      const preservedDeafenState = this.isDeafened || remembered('haven_voice_deafened');
 
       // #5380: "Always join muted" user preference. If set, force mute on
       // every join so users who like to lurk-first never accidentally hot-mic.
@@ -1860,12 +1863,16 @@ class VoiceManager {
 
       // Persist voice channel for auto-rejoin after page refresh or server restart
       try { localStorage.setItem('haven_voice_channel', channelCode); } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
+      this._rememberMuteDeafen();
 
       this.socket.emit('voice-join', { code: channelCode, ...this.getRelayClientInfo() });
-      // Inform peers / UI about our mute state so they show the muted icon
-      // immediately instead of waiting for someone to query.
+      // Inform peers / UI about our mute and deafen state so they show the
+      // icons immediately instead of waiting for someone to query.
       if (this.isMuted) {
         try { this.socket.emit('voice-mute-state', { code: channelCode, muted: true }); } catch (err) { console.warn('[Voice] could not send mute state', err); }
+      }
+      if (this.isDeafened) {
+        try { this.socket.emit('voice-deafen-state', { code: channelCode, deafened: true }); } catch (err) { console.warn('[Voice] could not send deafen state', err); }
       }
 
       // Start local talk indicator (use raw stream for accurate detection).
@@ -1996,8 +2003,12 @@ class VoiceManager {
     // Clear cached silent track
     this._cachedSilentTrack = null;
     
-    // Clear persisted voice channel
-    try { localStorage.removeItem('haven_voice_channel'); } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
+    // Clear persisted voice channel, mute and deafen
+    try {
+      localStorage.removeItem('haven_voice_channel');
+      localStorage.removeItem('haven_voice_muted');
+      localStorage.removeItem('haven_voice_deafened');
+    } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
     
     // Clear any pending disconnect-recovery timers
     if (this._disconnectTimers) {
@@ -2012,7 +2023,8 @@ class VoiceManager {
    * Soft-leave: clean up local voice state WITHOUT emitting to the server.
    * Used when the socket disconnects unexpectedly (e.g. mobile screen timeout)
    * so the client state is reset and the auto-rejoin on reconnect can work.
-   * Intentionally keeps haven_voice_channel in localStorage for that rejoin.
+   * Intentionally keeps haven_voice_channel, and the remembered mute and
+   * deafen, in localStorage for that rejoin.
    */
   _softLeave() {
     if (!this.inVoice) return;
@@ -2177,7 +2189,21 @@ class VoiceManager {
     if (this.isListenerOnly) { this.isMuted = true; return true; }
     this.isMuted = !this.isMuted;
     this._applyMuteStateToLocalTracks();
+    this._rememberMuteDeafen();
     return this.isMuted;
+  }
+
+  // Kept for the voice session, so the automatic rejoin after a reload, a
+  // reconnect or a phone coming back does not open the mic or bring the
+  // sound back. Only while in voice: leave() clears both.
+  _rememberMuteDeafen() {
+    if (!this.inVoice) return;
+    try {
+      if (this.isMuted) localStorage.setItem('haven_voice_muted', '1');
+      else localStorage.removeItem('haven_voice_muted');
+      if (this.isDeafened) localStorage.setItem('haven_voice_deafened', '1');
+      else localStorage.removeItem('haven_voice_deafened');
+    } catch { /* storage blocked (private mode): nothing is remembered, nothing else breaks */ }
   }
 
   _applyMuteStateToLocalTracks() {
@@ -2208,6 +2234,7 @@ class VoiceManager {
       this.isDeafened ? (el.dataset.prevVolume = el.volume, el.volume = 0) : (el.dataset.prevVolume !== undefined && (el.volume = parseFloat(el.dataset.prevVolume)), delete el.dataset.prevVolume);
     });
     if (this._botAudio) this._botAudio.audio.volume = this.isDeafened ? 0 : 1;
+    this._rememberMuteDeafen();
     return this.isDeafened;
   }
 

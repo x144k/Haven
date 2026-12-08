@@ -514,6 +514,7 @@ _listenSession() {
           const ok = await this.voice.join(rejoinChannel);
           if (ok) {
             this._updateVoiceButtons(true);
+            this._syncMuteDeafenButtons();
             this._updateVoiceBar();
           }
         } catch (e) {
@@ -535,6 +536,7 @@ _listenSession() {
               const ok = await this.voice.join(currentSavedChannel);
               if (ok) {
                 this._updateVoiceButtons(true);
+                this._syncMuteDeafenButtons();
                 this._updateVoiceBar();
               }
             }
@@ -625,6 +627,7 @@ _listenSession() {
               const ok = await this.voice.join(savedVoiceChannel);
               if (ok) {
                 this._updateVoiceButtons(true);
+                this._syncMuteDeafenButtons();
                 this._updateVoiceBar();
               }
             }
