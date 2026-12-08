@@ -53,6 +53,7 @@ module.exports = function registerBackup(deps) {
 
     return new Promise((resolve, reject) => {
       let tmpDb = null;
+      let archive = null;
       let settled = false;
       const cleanup = () => {
         if (!tmpDb) return;
@@ -63,9 +64,21 @@ module.exports = function registerBackup(deps) {
         }
       };
       // Resolve/reject exactly once, always after the temp DB clone is removed.
+      // Settling before the archive has ended (a closed download or a failed
+      // write) leaves nothing reading it, and it would wait forever with its
+      // buffer full and the current file open. So it is unpiped first (the
+      // pipe's own 'close' handler, which runs after this one, would pause it
+      // again; the caller closes the destination), aborted to drop the queued
+      // entries, and resumed so the entry in progress drains and closes its
+      // file. After an archive error or a warning it is stopped the same way.
       const finish = (err) => {
         if (settled) return;
         settled = true;
+        if (archive && !archive.readableEnded) {
+          archive.unpipe(destStream);
+          archive.abort();
+          archive.resume();
+        }
         cleanup();
         if (err) reject(err);
         else resolve(plan);
@@ -75,7 +88,7 @@ module.exports = function registerBackup(deps) {
         const { getDb } = require('../database');
         const db = getDb();
 
-        const archive = archiver('zip', { zlib: { level: 6 } });
+        archive = archiver('zip', { zlib: { level: 6 } });
         // 'finish' fires for both fs write streams and the HTTP response once all
         // bytes are written; 'close' covers a client that disconnects mid-stream.
         destStream.on('finish', () => finish());
@@ -175,7 +188,7 @@ module.exports = function registerBackup(deps) {
         }
 
         if (has('files') && storage.getStorage().kind === 's3') {
-          addBucketFiles(archive).then(() => archive.finalize(), finish);
+          addBucketFiles(archive, () => settled).then(() => { if (!settled) archive.finalize(); }, finish);
           return;
         }
         if (has('files') && fs.existsSync(UPLOADS_DIR)) {
@@ -218,20 +231,43 @@ module.exports = function registerBackup(deps) {
   // one after another, each read only once the one before is in the zip, so
   // a single download is open at a time. On a large bucket this is slow, and
   // the bucket is the better backup of the files themselves.
-  async function addBucketFiles(archive) {
+  // If the backup ends early (`stopped`), no more files are fetched. The
+  // aborted archive drops the entries still queued and sends no more 'entry'
+  // events, so the wait ends instead when the archive ends, once the entry in
+  // progress is in, or when it reports an error. The downloads it never
+  // finished reading are closed then, as the loop may already have returned
+  // with some still in the archive. They are closed again when the loop
+  // stops, which catches a download fetched after the stop; if the archive is
+  // still reading a bucket file then, that download is closed too and the
+  // archive never ends, though it holds nothing open.
+  async function addBucketFiles(archive, stopped) {
     const rows = require('../database').getDb()
       .prepare("SELECT rel_path FROM media_objects WHERE state = 'live' ORDER BY rel_path").all();
+    const unread = new Set();
+    const closeUnread = () => { if (stopped()) for (const stream of unread) stream.destroy(); };
+    archive.once('end', closeUnread);
+    archive.once('error', closeUnread);
     for (const { rel_path: rel } of rows) {
+      if (stopped()) break;
       try {
         const body = await storage.getStream(rel);
         if (!body) continue;
-        const added = new Promise((resolve) => archive.once('entry', resolve));
+        unread.add(body.stream);
+        if (stopped()) break;
+        body.stream.once('end', () => unread.delete(body.stream));
+        const added = new Promise((resolve) => {
+          const done = () => { archive.off('entry', done); archive.off('end', done); archive.off('error', done); resolve(); };
+          archive.on('entry', done);
+          archive.on('end', done);
+          archive.on('error', done);
+        });
         archive.append(body.stream, { name: `uploads/${rel}` });
         await added;
       } catch (err) {
         console.warn(`[Backup] Skipped uploads/${rel}:`, err.message);
       }
     }
+    closeUnread();
   }
 
   // A restored database's media index describes the files of the server the
@@ -271,7 +307,7 @@ module.exports = function registerBackup(deps) {
     const output = fs.createWriteStream(outPath);
     return pipeBackupArchive(plan, output)
       .then(() => ({ filePath: outPath, filename: plan.filename, mode: plan.mode, include: plan.include }))
-      .catch((err) => { try { fs.unlinkSync(outPath); } catch { /* partial zip may not exist; the real error is rethrown */ } throw err; });
+      .catch((err) => { output.destroy(); try { fs.unlinkSync(outPath); } catch { /* partial zip may not exist; the real error is rethrown */ } throw err; });
   }
 
   // A backup download, or an auto-backup's, starts here: the admin's password
