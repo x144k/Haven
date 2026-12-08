@@ -265,3 +265,20 @@ test('saving sound preferences keeps only names of library sounds', async () => 
     [quiet]: { hidden: true, customOrder: 0 },
   } } });
 });
+
+// SQLite would keep a string order as text up to the 128 KB body limit in
+// every row, so only whole numbers are kept and anything else becomes null.
+test('saving sound preferences keeps an order only when it is a whole number', async () => {
+  const prefs = { Custom: { hidden: false, customOrder: 2 }, [quiet]: { hidden: true, customOrder: 'x'.repeat(1000) } };
+  const res = await fetch(base + '/api/user-sound-prefs', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefs }),
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.deepEqual({ status: res.status, body: await res.json() }, { status: 200, body: { ok: true } });
+  assert.deepEqual(await list('/api/user-sound-prefs'), { status: 200, body: { prefs: {
+    Custom: { hidden: false, customOrder: 2 },
+    [quiet]: { hidden: true, customOrder: null },
+  } } });
+});

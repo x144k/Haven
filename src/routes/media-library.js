@@ -234,14 +234,14 @@ module.exports = function registerMediaLibrary(deps) {
           await lockUserPreferences(tx, user.id);
           const upsert = soundPreferenceUpsert(tx);
           for (const [name, pref] of entries) {
-            await upsert.run(user.id, name, pref.hidden ? 1 : 0, pref.customOrder ?? null);
+            await upsert.run(user.id, name, pref.hidden ? 1 : 0, Number.isInteger(pref.customOrder) ? pref.customOrder : null);
           }
         });
       } else {
         const upsert = soundPreferenceUpsert(db);
         db.transaction(() => {
           for (const [name, pref] of entries) {
-            upsert.run(user.id, name, pref.hidden ? 1 : 0, pref.customOrder ?? null);
+            upsert.run(user.id, name, pref.hidden ? 1 : 0, Number.isInteger(pref.customOrder) ? pref.customOrder : null);
           }
         })();
       }
