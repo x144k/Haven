@@ -1460,9 +1460,10 @@ _showVoiceUserMenu(anchorEl, userId, username, channelCode) {
           }
         }
       } else if (btn.dataset.action === 'voice-kick') {
-        // Voice Kick: remove this user from voice (server enforces level check)
-        if (this.voice && this.voice.inVoice) {
-          this.socket.emit('voice-kick', { code: this.voice.currentChannel, userId });
+        // Voice Kick: remove this user from the room the list shows them in,
+        // whether or not we are in its call (server enforces level check)
+        if (channelCode) {
+          this.socket.emit('voice-kick', { code: channelCode, userId });
           this._closeVoiceUserMenu();
         }
       }

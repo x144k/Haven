@@ -604,6 +604,7 @@ test('kicking a bot from voice clears its dynamic audio queue', t => {
     getUserHighestRole: () => null,
     broadcastVoiceUsers() {},
     broadcastStreamInfo() {},
+    voiceCodesVisibleTo: () => new Set(['11111111']),
     emitOnlineUsers() {},
     handleVoiceLeave() {},
     touchVoiceActivity() {},

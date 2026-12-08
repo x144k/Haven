@@ -454,13 +454,15 @@ module.exports = function register(socket, ctx) {
     if (!isInt(data.userId)) return;
     if (data.userId === socket.user.id) return;
 
-    const voiceRoom = voiceUsers.get(data.code);
-    if (!voiceRoom || !voiceRoom.has(socket.user.id)) return;
+    // From any voice room whose roster the moderator can see, in that call
+    // or not. It used to ignore a kicker who was not in the room.
+    if (!voiceCodesVisibleTo(socket.user.id).has(data.code)) return;
 
-    const target = voiceRoom.get(data.userId);
+    const voiceRoom = voiceUsers.get(data.code);
+    const target = voiceRoom && voiceRoom.get(data.userId);
     if (!target) return socket.emit('error-msg', 'User is not in voice');
 
-    const kickCh = db.prepare('SELECT id FROM channels WHERE code = ?').get(data.code);
+    const kickCh = db.prepare('SELECT id, name FROM channels WHERE code = ?').get(data.code);
     const channelId = kickCh ? kickCh.id : null;
     if (!socket.user.isAdmin && !userHasPermission(socket.user.id, 'kick_user', channelId)) {
       return socket.emit('error-msg', 'You don\'t have permission to kick users from voice');
@@ -509,11 +511,12 @@ module.exports = function register(socket, ctx) {
 
     broadcastVoiceUsers(data.code);
     broadcastStreamInfo(data.code);
+    // The name as read before the broadcast: emptying a temporary room
+    // deletes its channel.
     if (typeof ctx.logAudit === 'function') {
-      const vch = channelId ? db.prepare('SELECT name FROM channels WHERE id = ?').get(channelId) : null;
       ctx.logAudit({ actor: socket.user, action: 'voice_kick',
         target_type: 'user', target_id: data.userId, target_name: target.username,
-        details: { channel: vch ? vch.name : null } });
+        details: { channel: kickCh ? kickCh.name : null } });
     }
     socket.emit('error-msg', `Kicked ${target.username} from voice`);
   });
