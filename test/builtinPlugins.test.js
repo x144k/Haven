@@ -32,7 +32,7 @@ function catalog() {
 
 test('every catalog entry has its module, with the same id and a form only when it has settings to show', async () => {
   const entries = catalog();
-  assert.equal(entries.length, 16);
+  assert.equal(entries.length, 17);
   const files = fs.readdirSync(DIR).filter(file => file.endsWith('.js') && file !== 'settings-ui.js');
   assert.deepEqual(files.sort(), entries.map(entry => entry.file).sort(), 'no module without an entry, no entry without a module');
   for (const entry of entries) {

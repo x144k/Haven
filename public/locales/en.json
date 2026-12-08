@@ -5593,6 +5593,13 @@
       "name": "Mention Badges",
       "description": "Pings stand out in the channel list: unread channels get a bold name, and only an @mention of your name, a reply to you or a DM gets a red count. Other unread counts are plain. Announcement channels keep their gold count."
     },
+    "NotificationPrompt": {
+      "name": "Notification Prompt",
+      "description": "Offers once to turn on notifications for DMs and mentions, in a browser or in Haven added to your home screen. Each device asks once per account.",
+      "text": "Get notified about DMs and mentions",
+      "enable": "Enable",
+      "not_now": "Not now"
+    },
     "ConsoleShortcuts": {
       "name": "Console Shortcuts",
       "description": "For tinkerers: $app, $socket, $plugins and $api in the browser console, and an optional log of socket traffic."
