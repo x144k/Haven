@@ -134,7 +134,10 @@ async function stopTunnel() {
   return true;
 }
 
-async function startTunnel(port, provider = 'localtunnel', ssl = false) {
+// cloudflared is the default: localtunnel 2.0.2 opens its relay connections
+// with plain TCP, so TLS for the public loca.lt URL ends at the relay and
+// everything between it and this machine crosses the internet unencrypted.
+async function startTunnel(port, provider = 'cloudflared', ssl = false) {
   if (starting) return getTunnelStatus();
   starting = true;
   status = { ...status, error: null, provider };

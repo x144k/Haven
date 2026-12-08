@@ -1173,7 +1173,7 @@ app.post('/api/tunnel/sync', express.json(), async (req, res) => {
   try {
     // Use values from the request body directly (DB may not have saved yet)
     const enabled = req.body.enabled === true;
-    const provider = req.body.provider || 'localtunnel';
+    const provider = req.body.provider || 'cloudflared';
     if (!enabled) await stopTunnel();
     else await startTunnel(PORT, provider, useSSL);
     res.json(getTunnelStatus());

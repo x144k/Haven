@@ -1289,7 +1289,7 @@ async _unsubscribePush() {
 
 /** Sync tunnel enabled/provider state to server */
 async _syncTunnelState(enabled) {
-  const provider = document.getElementById('tunnel-provider-select')?.value || 'localtunnel';
+  const provider = document.getElementById('tunnel-provider-select')?.value || 'cloudflared';
   const statusEl = document.getElementById('tunnel-status-display');
   const btn = document.getElementById('tunnel-toggle-btn');
   if (statusEl) statusEl.textContent = t(enabled ? 'settings.admin.tunnel_starting' : 'settings.admin.tunnel_stopping');
