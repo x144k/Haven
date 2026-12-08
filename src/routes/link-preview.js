@@ -169,7 +169,8 @@ module.exports = function registerLinkPreview(deps) {
       res.set('Cache-Control', 'public, max-age=604800, immutable');
       res.set('X-Content-Type-Options', 'nosniff');
       res.set('Cross-Origin-Resource-Policy', 'same-origin');
-      return res.sendFile(item.path);
+      // A fetch that could not be cached hands over its bytes instead.
+      return item.path ? res.sendFile(item.path) : res.end(item.body);
     };
 
     const cached = mediaProxy.get(url);

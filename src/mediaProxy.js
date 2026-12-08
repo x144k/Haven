@@ -31,6 +31,7 @@ const path = require('path');
 const { DATA_DIR } = require('./paths');
 const { safeGet } = require('./safeFetch');
 const { sniffImageType } = require('./imageMetadata');
+const diskGuard = require('./diskGuard');
 
 const CACHE_DIR = path.join(DATA_DIR, 'media-cache');
 try { fs.mkdirSync(CACHE_DIR, { recursive: true }); } catch (err) {
@@ -278,6 +279,7 @@ async function withFetchSlot(fn) {
 // of the redirect chain and connects to the exact address it checked, so a
 // member cannot point the proxy (or a redirect from it) at the server's own
 // network. `options.allowPrivate` mirrors ALLOW_PRIVATE_PREVIEWS.
+// Returns { path, type, size }, or { body, type, size } when it was not cached.
 async function fetchAndCache(url, options = {}) {
   const key = _keyFor(url);
 
@@ -312,6 +314,10 @@ async function fetchAndCache(url, options = {}) {
     const contentType = String(res.headers['content-type'] || '');
     const rawType = _typeForBuffer(contentType, buf);
     if (!rawType) throw new Error(`unsupported content-type: ${contentType.split(';')[0].trim().toLowerCase() || 'none'}`);
+
+    // Writing into the disk reserve (src/diskGuard.js) could leave the database
+    // unable to write, so the image is served but not kept.
+    if (!diskGuard.hasHeadroom(buf.length)) return { body: buf, type: rawType, size: buf.length };
 
     const file = `${key}.${EXT_FOR_TYPE[rawType] || 'bin'}`;
     const meta = { file, size: buf.length, type: rawType, ts: Date.now(), url };
