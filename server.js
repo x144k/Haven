@@ -2625,6 +2625,7 @@ app.post('/api/moderation/mute', modLimiter, express.json({ limit: '16kb' }), (r
       }
     }
   }
+  socketRuntime?.liveAccess?.dropTimedOut(userId);
 
   res.json({ success: true, message: `Muted ${target.username} until ${expiresAt}` });
 });
@@ -2903,6 +2904,7 @@ app.post('/api/webhooks/:token/moderation/mute', webhookLimiter, express.json({ 
       if (s.user && s.user.id === userId) s.emit('muted', { duration: Math.round(durationMs / 60000), reason: safeReason, expiresAt });
     }
   }
+  socketRuntime?.liveAccess?.dropTimedOut(userId);
   res.json({ success: true, message: `Muted ${target.username} until ${expiresAt}` });
 });
 

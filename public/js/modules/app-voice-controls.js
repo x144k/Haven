@@ -286,6 +286,13 @@ _bindVoiceControls() {
     this._updateVoiceButtons(false);
     this._updateVoiceBar();
   };
+  // The server refused the call or ended it (voice off in the channel, the
+  // channel gone, a timeout): the voice bar goes now instead of at the next
+  // UI check, up to 5 seconds later.
+  this.voice.onChannelGone = () => {
+    this._updateVoiceButtons(false);
+    this._updateVoiceBar();
+  };
   // Re-render voice user list when webcam status changes
   this.voice.onWebcamStatusChange = () => {
     if (this._lastVoiceUsers) this._renderVoiceUsers(this._lastVoiceUsers);

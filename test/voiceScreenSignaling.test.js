@@ -77,7 +77,8 @@ function createRelayHarness(overrides = {}) {
   };
   registerVoice(socket, {
     io,
-    db: { prepare: () => ({ get: () => ({ streams_enabled: 1 }) }) },
+    // Every lookup finds a row, except the one for a timeout.
+    db: { prepare: (sql) => ({ get: () => (/FROM mutes/.test(sql) ? undefined : { streams_enabled: 1 }) }) },
     state,
     userHasPermission: () => true,
     getUserEffectiveLevel: () => 0,
@@ -185,7 +186,7 @@ test('joining voice in the same channel tells the user\'s other client before th
 test('a full room still lets the user move their call to another client', () => {
   const log = [];
   const { handlers, outgoing, state, io, socket } = createRelayHarness({
-    db: { prepare: () => ({ get: () => ({ streams_enabled: 1, voice_user_limit: 2 }) }) },
+    db: { prepare: (sql) => ({ get: () => (/FROM mutes/.test(sql) ? undefined : { streams_enabled: 1, voice_user_limit: 2 }) }) },
     handleVoiceLeave(leaving, code) { log.push(['leave', leaving.id, code]); }
   });
   io.sockets.sockets.set('phone-socket', { id: 'phone-socket', emit(event, payload) { log.push([event, payload]); } });

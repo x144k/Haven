@@ -7,7 +7,9 @@
 // removes access calls cutOff, or dropFromVoice when only the call is at
 // stake, so the live side follows the database.
 
-module.exports = function createLiveAccess({ io, state, handleVoiceLeave }) {
+const { getActiveMute, muteNotice } = require('../db/messagePosting');
+
+module.exports = function createLiveAccess({ io, db, state, handleVoiceLeave }) {
   const { voiceUsers, pendingVoiceLeave } = state;
 
   function socketsOf(userId) {
@@ -63,5 +65,21 @@ module.exports = function createLiveAccess({ io, state, handleVoiceLeave }) {
     dropFromVoice(userId, list, reason);
   }
 
-  return { socketsOf, dropFromVoice, cutOff };
+  // A timeout keeps someone out of the server's voice rooms as well as its
+  // text, so giving one ends their call there, with the notice a refused
+  // join gets. A DM call goes on, as their DMs do (#5640). Every path that
+  // gives a timeout calls this once the mute is written.
+  function dropTimedOut(userId) {
+    const notice = muteNotice(getActiveMute(db, userId));
+    if (!notice) return;
+    const codes = [];
+    for (const [code, room] of voiceUsers) {
+      if (!room.has(userId)) continue;
+      const ch = db.prepare('SELECT is_dm FROM channels WHERE code = ?').get(code);
+      if (!(ch && ch.is_dm)) codes.push(code);
+    }
+    dropFromVoice(userId, codes, notice);
+  }
+
+  return { socketsOf, dropFromVoice, cutOff, dropTimedOut };
 };

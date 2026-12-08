@@ -574,6 +574,7 @@ class VoiceManager {
     if (!recoveredCode && sameSession && this.inVoice) {
       console.warn('[Voice] Server confirmed voice channel is gone, leaving locally:', pending.code);
       try { this.leave(); } catch (e) { console.warn('[Voice] leave() during deferred voice-channel-gone failed:', e); }
+      if (this.onChannelGone) this.onChannelGone();
     }
   }
 
@@ -696,6 +697,7 @@ class VoiceManager {
       }
       console.warn('[Voice] Server says voice channel is gone, leaving locally:', data && data.code);
       try { this.leave(); } catch (e) { console.warn('[Voice] leave() during voice-channel-gone failed:', e); }
+      if (this.onChannelGone) this.onChannelGone();
     });
 
     // We just joined: create peer connections + send offers to all existing users

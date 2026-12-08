@@ -1,6 +1,7 @@
 'use strict';
 
 const { isString, isInt } = require('./helpers');
+const { getActiveMute, muteNotice } = require('../db/messagePosting');
 
 module.exports = function register(socket, ctx) {
   const { io, db, state, userHasPermission, getUserEffectiveLevel, getUserHighestRole,
@@ -102,6 +103,13 @@ module.exports = function register(socket, ctx) {
     } catch { return true; }
   }
 
+  // A timeout keeps its member out of the server's voice rooms as well as its
+  // text. A DM call stays open, as DMs do (#5640).
+  function timeoutRefusal(channelId) {
+    const ch = db.prepare('SELECT is_dm FROM channels WHERE id = ?').get(channelId);
+    return ch && ch.is_dm ? null : muteNotice(getActiveMute(db, socket.user.id));
+  }
+
   // Rejoining after a reconnect and the server's own heal put someone back in
   // a voice room without going through voice-join, so they make the same
   // checks it makes. They used to check only membership, so someone refused
@@ -115,6 +123,8 @@ module.exports = function register(socket, ctx) {
       return 'You don\'t have permission to use voice chat';
     }
     if (socket.user.isGuest && !guestsMayUseVoice()) return 'Guests cannot join voice on this server';
+    const timedOut = timeoutRefusal(channelId);
+    if (timedOut) return timedOut;
     const lim = db.prepare('SELECT voice_user_limit FROM channels WHERE id = ?').get(channelId);
     const room = voiceUsers.get(code);
     if (lim && lim.voice_user_limit > 0 && !(room && room.has(socket.user.id)) && (room ? room.size : 0) >= lim.voice_user_limit) {
@@ -158,6 +168,14 @@ module.exports = function register(socket, ctx) {
     // admin can keep them to text with one switch instead (#5687).
     if (socket.user.isGuest && !guestsMayUseVoice()) {
       return socket.emit('error-msg', 'Guests cannot join voice on this server');
+    }
+    // The app counts itself in the call as it asks, so it is told to leave
+    // again, as when voice is off in the channel.
+    const timedOut = timeoutRefusal(vch.id);
+    if (timedOut) {
+      socket.emit('error-msg', timedOut);
+      socket.emit('voice-channel-gone', { code });
+      return;
     }
     if (vchSettings && vchSettings.voice_user_limit > 0) {
       // Their own entry from another client (a phone, or the page before a

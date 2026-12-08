@@ -307,7 +307,7 @@ function setupSocketHandlers(io, db, opts = {}) {
 
   const dmCalls = createDmCalls({ io, db, voiceUsers, sendPushNotifications });
   // Taking people out of a channel's rooms and voice call when they lose it.
-  const liveAccess = createLiveAccess({ io, state, handleVoiceLeave });
+  const liveAccess = createLiveAccess({ io, db, state, handleVoiceLeave });
 
   // ── Rich presence ───────────────────────────────────────
   // Owns the in-memory "what is this user doing" map and the Steam/Spotify
@@ -2741,6 +2741,7 @@ function setupSocketHandlers(io, db, opts = {}) {
             "INSERT INTO mutes (user_id, muted_by, reason, expires_at) VALUES (?, ?, ?, datetime('now', ?))"
           ).run(socket.user.id, actorId, reason, `+${outcome.muteMinutes} minutes`);
           socket.emit('muted', { duration: outcome.muteMinutes, reason });
+          liveAccess.dropTimedOut(socket.user.id);
           require('../staffTimeoutNotice').notifyStaffOfTimeout(io, userHasPermission, { userId: socket.user.id, username: socket.user.displayName || socket.user.username, minutes: outcome.muteMinutes, reason, auto: true });
           logAudit({ actor: socket.user, action: 'automod_mute', target_type: 'user',
             target_id: socket.user.id, target_name: socket.user.displayName,
@@ -3107,7 +3108,7 @@ function setupSocketHandlers(io, db, opts = {}) {
 
   // Handed back so server.js can mount the account-linking HTTP routes against
   // the same engine instance the socket layer is using.
-  return { activity, state, userHasPermission, getUserEffectiveLevel, rotatePrivateCodesAfterRemoval, removeChannelMember: (channel, userId, opts) => removeChannelMember({ io, db, state, getEnrichedChannels, emitOnlineUsers, liveAccess }, channel, userId, opts), broadcastChannelLists, syncRoleGateMemberships, settingEffects, logAudit, roleGateAllows, refreshRoleHolders: roleRefresh.refreshRoleHolders, sendPushNotifications, messageLog };
+  return { activity, state, userHasPermission, getUserEffectiveLevel, rotatePrivateCodesAfterRemoval, removeChannelMember: (channel, userId, opts) => removeChannelMember({ io, db, state, getEnrichedChannels, emitOnlineUsers, liveAccess }, channel, userId, opts), broadcastChannelLists, syncRoleGateMemberships, settingEffects, logAudit, roleGateAllows, refreshRoleHolders: roleRefresh.refreshRoleHolders, sendPushNotifications, messageLog, liveAccess };
 }
 
 module.exports = { setupSocketHandlers, sanitizeText, sanitizeSoundName, sanitizeBorderTransform, toReplyContext };

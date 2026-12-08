@@ -977,6 +977,7 @@ module.exports = function register(socket, ctx) {
         s.emit('muted', { duration: durationMinutes, reason });
       }
     }
+    ctx.liveAccess?.dropTimedOut(data.userId);
 
     socket.emit('error-msg', `Gave ${targetUser.username} a ${durationMinutes} min timeout`);
     notifyStaffOfTimeout(io, userHasPermission, { userId: data.userId, username: targetUser.username, minutes: durationMinutes, reason, by: socket.user });
