@@ -13,6 +13,15 @@ module.exports = function registerLinkPreview(deps) {
   let _previewGateErrorLogged = false;
   const PREVIEW_MAX_SIZE = 256 * 1024; // only read first 256 KB of page
 
+  // Past 500 entries the oldest goes, so a member asking for distinct URLs
+  // cannot grow the cache without bound; expired entries are only skipped on
+  // lookup. A Map keeps insertion order, and storing a URL again moves it last.
+  function cachePreview(url, data) {
+    linkPreviewCache.delete(url);
+    linkPreviewCache.set(url, { data, ts: Date.now() });
+    if (linkPreviewCache.size > 500) linkPreviewCache.delete(linkPreviewCache.keys().next().value);
+  }
+
   // Decode common HTML entities in OG-scraped attribute values.
   // Without this, image URLs containing '&amp;' get double-encoded on the client.
   const { decodeHtmlEntities, decodePage, metaValues, oembedHref, pageTitle } = require('../linkPreviewText');
@@ -511,7 +520,7 @@ module.exports = function registerLinkPreview(deps) {
         const contentType = String(resp.headers['content-type'] || '');
         if (resp.status < 200 || resp.status >= 300 ||
             (!contentType.includes('text/html') && !contentType.includes('application/xhtml'))) {
-          linkPreviewCache.set(url, { data: { title: null, description: null, image: null, siteName: null }, ts: Date.now() });
+          cachePreview(url, { title: null, description: null, image: null, siteName: null });
           return res.json({ title: null, description: null, image: null, siteName: null });
         }
 
@@ -599,15 +608,7 @@ module.exports = function registerLinkPreview(deps) {
       }
 
       data = cleanPreviewUrls(data, previewBase || url);
-      linkPreviewCache.set(url, { data, ts: Date.now() });
-
-      // Prune old cache entries if over 500
-      if (linkPreviewCache.size > 500) {
-        const now = Date.now();
-        for (const [k, v] of linkPreviewCache) {
-          if (now - v.ts > PREVIEW_CACHE_TTL) linkPreviewCache.delete(k);
-        }
-      }
+      cachePreview(url, data);
 
       res.json(data);
     } catch {
