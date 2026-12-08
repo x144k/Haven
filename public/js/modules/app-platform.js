@@ -1160,6 +1160,15 @@ async _e2eSetupListeners() {
     this._e2ePwPendingAction = () => this._syncE2EFromServer();
     this._showE2EPasswordModal();
   });
+
+  // A DM drawn before this point (a push tap on a cold start opens one that
+  // early) can still show what could not be decrypted: the keys were not
+  // ready, or the partner key it asked for came back before anything
+  // listened for it. Fetching that key again has public-key-result above
+  // load it again, a group DM too. A history still on its way is handled
+  // when it lands.
+  const ch = this.channels.find(c => c.code === this.currentChannel);
+  if (ch?.is_dm && this._oldestMsgId) this._fetchDMPartnerKey(ch); // fire-and-forget
 },
 
 /**
