@@ -2,7 +2,7 @@
 // A push tap on a cold start can open a DM before this device's encryption
 // keys have loaded. Its history came in with nothing to decrypt it and stayed
 // that way until something loaded it again, such as switching away and back.
-// Now it is loaded again once the keys are ready.
+// Now it is loaded again once the keys are ready, in the pop-out too.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -18,13 +18,18 @@ const flush = () => new Promise(setImmediate);
 
 // The app with one DM open and its keys still loading: loaded() finishes
 // loading them. The server answers a key lookup with bob's key, except
-// after loseKeyAnswer(), when the next answer never comes.
-async function makeApp(dm) {
+// after loseKeyAnswer(), when the next answer never comes. With pip the
+// DM is open in the pop-out, and with main false only there, over #general.
+async function makeApp(dm, { pip = false, main = !pip } = {}) {
   const handlers = {};
   const emitted = [];
   const drawn = [];
+  const pipDrawn = [];
   let finish;
   let lost = 0;
+  // The pop-out shows its loading placeholder until its history is drawn.
+  let pipLoading = pip;
+  global.document.querySelector = (sel) => (sel === '#dm-pip-messages .dm-pip-loading' && pipLoading ? {} : null);
   global.HavenE2E = class {
     static isEncrypted(content) { return content === SEALED; }
     get ready() { return !!this._ready; }
@@ -53,8 +58,8 @@ async function makeApp(dm) {
     ...(await load('app-groups.js')),
     ...(await load('app-socket-channels.js')),
     user: { id: 1 },
-    channels: [dm],
-    currentChannel: dm.code,
+    channels: [dm, { code: 'general1', name: 'general' }],
+    currentChannel: main ? dm.code : 'general1',
     socket,
     e2e: null,
     _dmPublicKeys: {},
@@ -62,7 +67,7 @@ async function makeApp(dm) {
     _e2eNoKey: new Set(),
     _e2eListenersAttached: false,
     _e2eWrappingKey: null,
-    _activeDMPip: null,
+    _activeDMPip: pip ? dm.code : null,
     _pendingChannelHistoryCode: null,
     _forumLoadingMore: false,
     _historyBefore: null,
@@ -71,13 +76,14 @@ async function makeApp(dm) {
     _groupDecrypted: null,
     _pendingE2ENotice: null,
     _renderMessages: (messages) => drawn.push(messages.map((m) => m.content)),
+    _renderDMPiPHistory: (messages) => { pipLoading = false; pipDrawn.push(messages.map((m) => m.content)); },
   };
   const app = new Proxy(base, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('_') ? () => {} : undefined)) });
   base._listenChannelsAndMessages.call(app);
   const history = () => Promise.all(handlers['message-history'].map((h) => h({ channelCode: dm.code, messages: [{ id: 1, user_id: 7, content: SEALED }] })));
   const sent = (name) => emitted.filter(([ev]) => ev === name).length;
   const fire = (ev) => handlers[ev].forEach((h) => h());
-  return { app, history, sent, drawn, fire, loaded: () => finish(), loseKeyAnswer: () => { lost++; } };
+  return { app, history, sent, drawn, pipDrawn, fire, loaded: () => finish(), loseKeyAnswer: () => { lost++; } };
 }
 
 let log;
@@ -187,4 +193,69 @@ test('a key request lost with the connection does not keep the DM from asking ag
   await history();
   const waiting = ['platform.e2e.waiting_for_key'];
   assert.deepEqual(drawn, [waiting, waiting, ['hi alice']]);
+});
+
+test('a 1:1 DM drawn in the pop-out while the keys load is loaded again and decrypted once they have', async () => {
+  const { app, history, sent, drawn, pipDrawn, loaded } = await makeApp({ code: 'dm000001', is_dm: 1, dm_target: BOB }, { pip: true });
+  const starting = app._initE2E();
+  await history();
+  assert.deepEqual(pipDrawn, [[SEALED]]);
+  loaded();
+  await starting;
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[SEALED], ['hi alice']]);
+  assert.deepEqual(drawn, []);
+});
+
+test('a group DM drawn in the pop-out while the keys load is loaded again once they have, and only once', async () => {
+  const { app, history, sent, pipDrawn, loaded } = await makeApp({ code: 'grp00001', is_dm: 1, is_group: 1, dm_target: null }, { pip: true });
+  const starting = app._initE2E();
+  await history();
+  assert.deepEqual(pipDrawn, [['groups.no_key']]);
+  loaded();
+  await starting;
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+});
+
+test('a DM drawn in the pop-out while encryption was locked is loaded again once it is unlocked', async () => {
+  const { app, history, sent, pipDrawn, loaded } = await makeApp({ code: 'dm000001', is_dm: 1, dm_target: BOB }, { pip: true });
+  await history();
+  assert.deepEqual(pipDrawn, [[SEALED]]);
+  app.e2e = new HavenE2E();
+  const unlocking = app.e2e.init();
+  loaded();
+  await unlocking;
+  await app._e2eSetupListeners();
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[SEALED], ['hi alice']]);
+});
+
+test('a DM in the pop-out whose history has not come yet when the keys load is not asked for twice', async () => {
+  const { app, sent, loaded } = await makeApp({ code: 'dm000001', is_dm: 1, dm_target: BOB }, { pip: true });
+  const starting = app._initE2E();
+  loaded();
+  await starting;
+  await flush();
+  assert.equal(sent('get-messages'), 0);
+});
+
+test('a DM open in both the main view and the pop-out is loaded again once, for both', async () => {
+  const { app, history, sent, drawn, pipDrawn, loaded } = await makeApp({ code: 'dm000001', is_dm: 1, dm_target: BOB }, { pip: true, main: true });
+  const starting = app._initE2E();
+  await history();
+  loaded();
+  await starting;
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[SEALED], ['hi alice']]);
+  assert.deepEqual(drawn, [[SEALED], ['hi alice']]);
 });

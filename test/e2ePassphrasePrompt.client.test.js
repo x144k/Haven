@@ -72,6 +72,7 @@ async function makeApp({ backup = 'correct horse', broken = false, reachable = t
     _e2ePwPrompt: 0,
     _e2ePwBusy: null,
     _e2ePwFirstKey: null,
+    _activeDMPip: null,
     _e2eSetupListeners: async () => {},
     _appendE2ENotice: () => {},
     _showToast: (key, kind) => toasts.push([key, kind]),

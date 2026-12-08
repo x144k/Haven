@@ -60,6 +60,7 @@ async function makeApp() {
     _e2eNoKey: new Set(),
     _e2eListenersAttached: false,
     _oldestMsgId: null,
+    _activeDMPip: null,
     _e2ePwAttempts: [],
     _e2ePwPendingAction: null,
     _e2eResetPending: false,

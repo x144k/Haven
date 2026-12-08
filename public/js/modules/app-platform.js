@@ -1186,6 +1186,11 @@ async _e2eSetupListeners() {
   // when it lands.
   const ch = this.channels.find(c => c.code === this.currentChannel);
   if (ch?.is_dm && this._oldestMsgId) this._fetchDMPartnerKey(ch); // fire-and-forget
+  // public-key-result reloads only the main view, so a DM open in the
+  // pop-out alone is asked for again here; its history fetches the key. Its
+  // loading placeholder means a history still on its way.
+  const pip = this._activeDMPip !== this.currentChannel && this._activeDMPip;
+  if (pip && !document.querySelector('#dm-pip-messages .dm-pip-loading')) this.socket.emit('get-messages', { code: pip });
 },
 
 /**
