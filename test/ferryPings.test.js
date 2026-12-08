@@ -38,6 +38,7 @@ require.cache[wsPath] = {
 const Database = require('better-sqlite3');
 const { sanitizeText } = require('../src/socketHandlers/helpers');
 const ferry = require('../src/ferry');
+const { fileKey, fileUrlsIn } = require('../src/importFiles');
 const { buildHavenContent } = ferry;
 
 const db = new Database(':memory:');
@@ -156,6 +157,32 @@ test('a Discord role or channel name cannot ping everyone or another role', () =
   // Discord's own @everyone still pings next to a role.
   assert.equal(buildHavenContent({ guild_id: GUILD_ID, content: '@everyone <@&222222222222222222>', mention_everyone: true }),
     '@everyone @​hunters');
+});
+
+test('a picture or file link cannot ping, and still leads to the file', () => {
+  // A bot can point its embed's picture anywhere. In a link the @ is written
+  // %40, as a zero-width space would cut the link short.
+  assert.equal(buildHavenContent({ content: 'live', embeds: [{ type: 'rich', image: { url: 'https://example.com/@everyone.png' } }] }),
+    'live\nhttps://example.com/%40everyone.png');
+  assert.equal(buildHavenContent({ content: '', embeds: [{ type: 'image', thumbnail: { url: 'https://example.com/@here.png?u=@Mod' } }] }),
+    'https://example.com/%40here.png?u=%40Mod');
+  assert.equal(buildHavenContent({ content: '', components: [{ type: 12, items: [{ media: { url: 'https://example.com/@Mod/a.png' } }] }] }),
+    'https://example.com/%40Mod/a.png');
+  // Markup that sanitizing removes cannot hide one, Discord's own @everyone
+  // does not cover one, and a link without one is left as it is.
+  assert.equal(buildHavenContent({ content: '@everyone', mention_everyone: true, attachments: [
+    { url: 'https://cdn.discordapp.com/attachments/1/2/@<style></style>here.png' },
+    { url: 'https://example.com/@someone/a.png' },
+  ] }), '@everyone\nhttps://cdn.discordapp.com/attachments/1/2/%40here.png\nhttps://example.com/@someone/a.png');
+  // A copy is found by the link as keepFiles reads it back, and the file
+  // name its line shows gets the zero-width space.
+  const msg = { content: '', attachments: [{ url: 'https://cdn.discordapp.com/attachments/1/2/@everyone.pdf?ex=1' }] };
+  const links = fileUrlsIn(buildHavenContent(msg));
+  assert.deepEqual(links, ['https://cdn.discordapp.com/attachments/1/2/%40everyone.pdf?ex=1']);
+  msg._files = new Map([[fileKey(links[0]), '[file:@everyone.pdf](/uploads/1-a.pdf|14 B)']]);
+  assert.equal(buildHavenContent(msg), '[file:@​everyone.pdf](/uploads/1-a.pdf|14 B)');
+  assert.equal(buildHavenContent({ content: '', message_snapshots: [{ message: { content: 'look', embeds: [{ type: 'rich', image: { url: 'https://example.com/@here.png' } }] } }] }),
+    '> *Forwarded*\n> look\n> https://example.com/%40here.png', 'in a forward');
 });
 
 test('the cut to 4,000 characters cannot make a ping', () => {

@@ -1493,8 +1493,23 @@ function buildHavenContent(msg) {
   // A picture referenced from both a component and an attachment goes once.
   // The authored half is sanitized already. A second pass is not safe, since
   // one pass can leave a tag behind that the next removes.
-  const uniqueMedia = [...new Set(media.filter(Boolean).map(url => msg._files?.get(importFiles.fileKey(url)) || url))];
-  return cutToLimit([...authored, ...uniqueMedia.map(cleanOf)].join('\n'));
+  //
+  // Each picture and file link is sanitized and then checked for pings like
+  // the text, never as Discord's own @everyone: a bot can point its embed's
+  // picture at "https://example.com/@everyone.png". In a link the @ of a ping
+  // is written %40 instead of getting the zero-width space, which the
+  // client's link pattern stops at and a browser sends as part of the
+  // address. Servers decode %40 back to @ when they read the path or query,
+  // so the link still leads to the same file. keepFiles reads the links back
+  // out of this text, so a copy is looked up by the link as written here.
+  // The line that shows a copy can carry the file's name, and is checked the
+  // usual way, with the zero-width space.
+  const uniqueMedia = [...new Set(media.filter(Boolean).map((url) => {
+    const link = neutralizeLiteralPings(cleanOf(url)).replace(/@\u200B/g, '%40');
+    const copy = msg._files?.get(importFiles.fileKey(link));
+    return copy ? neutralizeLiteralPings(cleanOf(copy)) : link;
+  }))];
+  return cutToLimit([...authored, ...uniqueMedia].join('\n'));
 }
 
 // Haven's sanitizeText, once the server has passed it in.
