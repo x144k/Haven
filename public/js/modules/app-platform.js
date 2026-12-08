@@ -1315,8 +1315,9 @@ _requireE2E(action) {
 
 /**
  * Show the E2E password prompt modal.
+ * @param {boolean} [forReset] - Arm a key reset for the unlock (see _performE2EKeyReset)
  */
-_showE2EPasswordModal() {
+_showE2EPasswordModal(forReset = false) {
   const modal = document.getElementById('e2e-password-modal');
   const input = document.getElementById('e2e-pw-input');
   const errorEl = document.getElementById('e2e-pw-error');
@@ -1330,6 +1331,10 @@ _showE2EPasswordModal() {
   // A submit still checking a passphrase belongs to the prompt as it was.
   this._e2ePwPrompt = (this._e2ePwPrompt || 0) + 1;
   this._e2ePwFirstKey = null;
+  // Opened for anything but a reset, such as the sync after a key change in
+  // another session, it disarms a reset prompt it replaces, or the unlock
+  // would reset the keys in place of what it now asks for.
+  this._e2eResetPending = forReset;
 
   // (#12) An SSO account has no Haven password. Its key is wrapped with the
   // separate encryption passphrase set at first sign-in. Ask for that instead,
@@ -1888,8 +1893,7 @@ async _performE2EKeyReset(typedKey = null) {
     // then retry the reset (no need to show RESET confirmation again).
     // Use a custom pending action that bypasses _requireE2E.
     this._e2ePwPendingAction = null; // clear normal pending action
-    this._e2eResetPending = true;
-    this._showE2EPasswordModal();
+    this._showE2EPasswordModal(true);
     return false;
   }
 

@@ -272,6 +272,25 @@ test('pressing Enter again while the passphrase is being checked sends it once',
   assert.equal(said(), 'platform.e2e.passphrase_confirm_reset');
 });
 
+// A key change in another session asks for the passphrase to sync, and can
+// open the prompt over one a reset opened. The unlock then synced nothing
+// and reset the keys, under a toast that said it would sync.
+test('a key change elsewhere that opens the prompt over a reset prompt disarms the reset, and the unlock syncs', async () => {
+  const { app, log, toasts, enter, parts } = await makeApp();
+  const handlers = {};
+  app.socket = { on: (ev, fn) => { handlers[ev] = fn; } };
+  app._e2eListenersAttached = false;
+  app._syncE2EFromServer = () => log.push('sync');
+  await (await load('app-platform.js'))._e2eSetupListeners.call(app);
+  await app._performE2EKeyReset();
+  await handlers['e2e-key-sync']();
+  assert.deepEqual(toasts, [['platform.e2e.keys_changed', 'error']]);
+  assert.equal(parts['.e2e-pw-desc'].textContent, 'platform.e2e.passphrase_desc');
+  await enter('correct horse');
+  await flush();
+  assert.deepEqual(log, ['check', 'init wrap:correct horse', 'sync']);
+});
+
 test('closing the prompt while the passphrase is being checked keeps and resets nothing', async () => {
   const { app, session, log, toasts, checking, enter } = await makeApp();
   await app._performE2EKeyReset();
