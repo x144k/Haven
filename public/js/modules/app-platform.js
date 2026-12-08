@@ -1097,14 +1097,22 @@ _e2eDropWrappingKey(wrappingKey) {
  *  asks again, and so on until the server answers: then it is saved, or
  *  dropped as _initE2E drops one, and this tab goes on with the key an
  *  auto-login would use. A connect during the check or init() has already
- *  happened (app-socket.js stamps each one), so it is not waited for. */
-_e2eCheckOnReconnect(wrappingKey, connectedAt) {
+ *  happened (app-socket.js stamps each one), so it is not waited for. A
+ *  check can also go unanswered while the socket stays connected, and then
+ *  no connect comes, so it is also asked again retryIn ms later if still
+ *  connected. The wait doubles after each unanswered try, up to 5 minutes.
+ *  Whichever of the two comes first calls off the other, so only one check
+ *  is waiting at a time. */
+_e2eCheckOnReconnect(wrappingKey, connectedAt, retryIn = 30000) {
+  let timer = null;
   const recheck = async () => {
+    clearTimeout(timer);
+    this.socket.off('connect', recheck);
     const since = this._lastConnectTime;
     const result = await (this.e2e || new HavenE2E()).checkWrappingKey(this.socket, wrappingKey);
     // An unlock, a reset or a password change has set another key meanwhile.
     if (this._e2eWrappingKey !== wrappingKey) return;
-    if (result === 'network') { this._e2eCheckOnReconnect(wrappingKey, since); return; }
+    if (result === 'network') { this._e2eCheckOnReconnect(wrappingKey, since, Math.min(retryIn * 2, 5 * 60 * 1000)); return; }
     sessionStorage.removeItem('haven_e2e_wrap');
     if (result !== 'bad-password') {
       try { localStorage.setItem('haven_sync_key', wrappingKey); } catch { /* private mode */ }
@@ -1116,7 +1124,11 @@ _e2eCheckOnReconnect(wrappingKey, connectedAt) {
     if (this._e2eWrappingKey === null) this._e2eWrappingKey = savedKey;
   };
   if (this._lastConnectTime !== connectedAt && this.socket.connected) recheck();
-  else this.socket.once('connect', recheck);
+  else {
+    this.socket.once('connect', recheck);
+    // While the socket is down, the connect asks once it is back.
+    timer = setTimeout(() => { if (this.socket.connected) recheck(); }, retryIn);
+  }
 },
 
 /** Publish our key and wire up partner-key listeners (idempotent). */

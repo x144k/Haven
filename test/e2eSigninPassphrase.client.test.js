@@ -27,7 +27,11 @@ async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reac
   const synced = [];
   const net = { reachable };
   const onConnect = [];
-  const socket = { connected: true, once: (event, fn) => { if (event === 'connect') onConnect.push(fn); } };
+  const socket = {
+    connected: true,
+    once: (event, fn) => { if (event === 'connect') onConnect.push(fn); },
+    off: (event, fn) => { if (event === 'connect' && onConnect.includes(fn)) onConnect.splice(onConnect.indexOf(fn), 1); },
+  };
   let app;
   const reconnect = () => {
     app._lastConnectTime += 1;
@@ -71,7 +75,13 @@ async function signIn({ typed, saved = null, user = { id: 1, isSso: true }, reac
   return { app, session, local, log, toasts, synced, net, onConnect, reconnect };
 }
 
-test.afterEach(() => { for (const name of ['t', 'sessionStorage', 'localStorage', 'HavenE2E']) delete global[name]; });
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test.beforeEach(() => { test.mock.timers.enable({ apis: ['setTimeout'] }); });
+test.afterEach(() => {
+  test.mock.timers.reset();
+  for (const name of ['t', 'sessionStorage', 'localStorage', 'HavenE2E']) delete global[name];
+});
 
 test('a passphrase from sign-in that does not open the backup is not kept', async () => {
   const { app, session, local, log, toasts } = await signIn({ typed: 'correct hoarse' });
@@ -194,6 +204,74 @@ test('each reconnect asks again until the server answers', async () => {
   assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
   await reconnect();
   assert.equal(log.length, 4);
+});
+
+// The server dropped the request (its allowance for key lookups was spent)
+// or could not read the backup, so the check gave up while the socket stayed
+// connected, and no connect is coming.
+test('a check that goes unanswered while the connection stays up is asked again after a while', async () => {
+  const { session, local, log, net, onConnect } = await signIn({ typed: 'correct horse', reachable: false });
+  net.reachable = true;
+  test.mock.timers.tick(29999);
+  await settle();
+  assert.equal(log.length, 2);
+  assert.equal(local.has('haven_sync_key'), false);
+  test.mock.timers.tick(1);
+  await settle();
+  assert.deepEqual(log, ['check', 'init wrap:correct horse', 'check']);
+  assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
+  assert.equal(session.has('haven_e2e_wrap'), false);
+  // Nor does a later connect ask again.
+  assert.equal(onConnect.length, 0);
+});
+
+test('a passphrase the backup refuses when asked again after a while is dropped, as at a reconnect', async () => {
+  const { app, local, toasts, net } = await signIn({ typed: 'correct hoarse', saved: 'wrap:correct hoarse', reachable: false });
+  net.reachable = true;
+  test.mock.timers.tick(30000);
+  await settle();
+  assert.equal(local.has('haven_sync_key'), false);
+  assert.equal(app._e2eWrappingKey, null);
+  assert.deepEqual(toasts, [['platform.e2e.earlier_passphrase_wrong', 'error']]);
+});
+
+test('each unanswered try waits twice as long for the next, up to five minutes', async () => {
+  const { log } = await signIn({ typed: 'correct horse', reachable: false });
+  for (const wait of [30000, 60000, 120000, 240000, 300000, 300000]) {
+    const tries = log.length;
+    test.mock.timers.tick(wait - 1);
+    await settle();
+    assert.equal(log.length, tries);
+    test.mock.timers.tick(1);
+    await settle();
+    assert.equal(log.length, tries + 1);
+  }
+});
+
+test('a reconnect before the timer asks once, and calls the timer off', async () => {
+  const { log, reconnect } = await signIn({ typed: 'correct horse', reachable: false });
+  await reconnect();
+  assert.equal(log.length, 3);
+  // The reconnect's own unanswered try waits 60 s, and the first timer is gone.
+  test.mock.timers.tick(30000);
+  await settle();
+  assert.equal(log.length, 3);
+  test.mock.timers.tick(30000);
+  await settle();
+  assert.equal(log.length, 4);
+});
+
+test('while the socket is down the timer leaves the asking to the reconnect', async () => {
+  const { app, local, log, net, reconnect } = await signIn({ typed: 'correct horse', reachable: false });
+  app.socket.connected = false;
+  test.mock.timers.tick(30000);
+  await settle();
+  assert.equal(log.length, 2);
+  app.socket.connected = true;
+  net.reachable = true;
+  await reconnect();
+  assert.equal(log.length, 3);
+  assert.equal(local.get('haven_sync_key'), 'wrap:correct horse');
 });
 
 test('a key set meanwhile by an unlock, a reset or a password change is left alone at the reconnect', async () => {
