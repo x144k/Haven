@@ -3677,6 +3677,9 @@ class VoiceManager {
       _offerChannelCode: null,
     });
 
+    // Someone we deafened stays deafened on a new connection.
+    if (this.deafenedUsers.has(userId)) this.deafenUser(userId);
+
     // If we're the initiator, create and send an offer
     if (createOffer) {
       await this._renegotiate(userId, connection);
@@ -4200,6 +4203,11 @@ class VoiceManager {
     const newTrack = this.localStream.getAudioTracks()[0];
     const swaps = [];
     for (const [, peer] of this.peers) {
+      // A deafened peer keeps its silent track: undeafen brings the new mic.
+      if (peer._originalAudioTrack) {
+        peer._originalAudioTrack = newTrack;
+        continue;
+      }
       const senders = peer.connection.getSenders();
       const audioSender = senders.find(s => s.track && s.track.kind === 'audio' &&
         (!this.screenStream || !this.screenStream.getAudioTracks().includes(s.track)));

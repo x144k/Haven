@@ -428,6 +428,7 @@ test('signaling state guards defer cleanup and drain during recovery', async () 
   voice.isWebcamActive = false;
   voice.screenSharers = new Set();
   voice.webcamUsers = new Set();
+  voice.deafenedUsers = new Set();
   voice._screenDelivered = new Set();
   let drainCalls = 0;
   voice._drainQueuedRenegotiation = () => { drainCalls++; };
@@ -731,6 +732,7 @@ function createVoicePair() {
     voice.isWebcamActive = false;
     voice.screenSharers = new Set();
     voice.webcamUsers = new Set();
+    voice.deafenedUsers = new Set();
     voice._screenDelivered = new Set();
     voice.screenGainNodes = new Map();
     voice.gainNodes = new Map();

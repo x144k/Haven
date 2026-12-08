@@ -54,6 +54,7 @@ async function createViewer() {
   voice.isWebcamActive = false;
   voice.screenSharers = new Set();
   voice.webcamUsers = new Set();
+  voice.deafenedUsers = new Set();
   voice.screenStreamIds = new Map();
   voice.webcamStreamIds = new Map();
   voice._screenDelivered = new Set();
