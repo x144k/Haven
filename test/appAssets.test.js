@@ -63,7 +63,7 @@ test('the app page links every script and stylesheet under the current id', asyn
   assert.doesNotMatch(page, /src="\/js\//);
   assert.doesNotMatch(page, /href="\/css\//);
   assert.match(page, new RegExp(`href="/v/${id}/css/style\\.css`));
-  assert.match(page, /<script src="\/socket\.io\/socket\.io\.js"><\/script>/);
+  assert.match(page, /<script src="\/socket\.io\/socket\.io\.min\.js"><\/script>/);
 
   // style.css names its 33 parts by absolute /css/ URLs; under the prefix
   // they must point there too, or each would be revalidated as before.
