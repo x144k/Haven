@@ -145,6 +145,7 @@ const { canAccessVoiceChannel, getAccessibleVoiceChannels } = require('./src/bot
 const { CREATOR_NOT_BANNED_SQL, tokenStillReaches } = require('./src/botAccess');
 const { getActiveMute } = require('./src/db/messagePosting');
 const { cleanWebhookName, cleanWebhookAvatarUrl } = require('./src/webhookFields');
+const { MAX_BOT_COMMANDS, commandLimitReached } = require('./src/botCommands');
 const { validHighScore, isKnownGame } = require('./src/highScores');
 const protectedMessages = require('./src/protectedMessages');
 const {
@@ -2983,6 +2984,7 @@ app.post('/api/webhooks/:token/commands', webhookLimiter, express.json({ limit: 
   const subcommandsJson = cleanSubs.length ? JSON.stringify(cleanSubs) : null;
 
   const { getDb } = require('./src/database');
+  if (commandLimitReached(getDb(), webhook.id, cmd)) return res.status(400).json({ error: `A bot can register up to ${MAX_BOT_COMMANDS} commands` });
   try {
     getDb().prepare('INSERT OR REPLACE INTO bot_commands (webhook_id, command, description, subcommands_json) VALUES (?, ?, ?, ?)').run(webhook.id, cmd, desc, subcommandsJson);
     res.json({ success: true, command: cmd, description: desc, subcommands: cleanSubs });

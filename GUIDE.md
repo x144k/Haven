@@ -2013,6 +2013,9 @@ The callback payload format is unchanged. Haven still sends `command` as the
 base command (`rss`) and the full remaining text in `args` (for example
 `"add https://example.com/feed.xml"`).
 
+A bot can register up to 100 commands. Registering a name the bot already
+has replaces that command and does not count against the limit.
+
 **List:**
 ```
 GET https://your-server.com/api/webhooks/<token>/commands
