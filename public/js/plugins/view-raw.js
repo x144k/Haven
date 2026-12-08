@@ -9,10 +9,7 @@ function close() {
 }
 
 function copy(text, ctx) {
-  const done = () => ctx.toast(ctx.t('plugins.ViewRaw.copied', 'Copied the raw text'), 'success');
-  const fallback = () => ctx.app?._copyTextFallback?.(text, done);
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
-  else fallback();
+  ctx.app?._copyText?.(text, () => ctx.toast(ctx.t('plugins.ViewRaw.copied', 'Copied the raw text'), 'success'));
 }
 
 function show(target, ctx) {

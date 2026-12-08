@@ -316,3 +316,25 @@ test('Silent Typing hides typing where it was asked to', async () => {
   assert.equal(typing('dms', true), false);
   assert.equal(typing('dms', false), true);
 });
+
+test('View Raw copies with the app\'s copy: Haven Desktop\'s clipboard first, and a word when it fails', async () => {
+  const def = (await load('view-raw.js')).default;
+  const copied = [];
+  const toasts = [];
+  const window = { havenDesktop: { clipboardWriteText: async (text) => { copied.push(text); return { ok: true }; } } };
+  // No clipboard API and a refused select-and-copy, as in a Desktop page.
+  const document = { body: { appendChild() {} }, createElement: () => ({ style: {}, focus() {}, select() {}, remove() {} }), execCommand: () => false };
+  const app = appModule('app-ui.js', { window, navigator: {}, document, t: key => key });
+  app._showToast = (message, type) => toasts.push([message, type]);
+  const ctx = { app, toast: (message, type) => app._showToast(message, type), t: (key, fallback) => fallback };
+  const copyRaw = async () => {
+    def.messageMenu({ id: 5, content: '**bold** `code`' }, ctx).find(item => item.label === 'Copy raw text').action();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  };
+  await copyRaw();
+  assert.deepEqual(copied, ['**bold** `code`'], 'Desktop\'s clipboard gets the text as typed');
+  assert.deepEqual(toasts, [['Copied the raw text', 'success']]);
+  delete window.havenDesktop;
+  await copyRaw();
+  assert.deepEqual(toasts.at(-1), ['common.copy_failed', 'error'], 'a copy that did not work says so');
+});
