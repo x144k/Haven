@@ -1459,9 +1459,11 @@ function setupSocketHandlers(io, db, opts = {}) {
       displayContent = maskSpoilers(displayContent);
       const body = pushBody(displayContent);
       const title = `${senderUsername} in #${channelName}`;
+      // public/sw.js opens url when a tap finds no app window open, and the
+      // bare /app shows no channel, so it links to the channel.
       const payload = JSON.stringify({
         title, body, channelCode,
-        tag: `haven-${channelCode}`, url: '/app'
+        tag: `haven-${channelCode}`, url: `/app?channel=${encodeURIComponent(channelCode)}`
       });
 
       for (const sub of subs) {
