@@ -76,6 +76,15 @@ function dropIndex(db) {
   `);
 }
 
+// Only content is indexed, so only an UPDATE that sets content re-indexes.
+// Flag, title, move and unlink updates leave the index alone.
+const UPDATE_TRIGGER = `
+    CREATE TRIGGER messages_au AFTER UPDATE OF content ON messages BEGIN
+      INSERT INTO messages_fts(messages_fts, rowid, content) VALUES ('delete', old.id, old.content);
+      INSERT INTO messages_fts(rowid, content) VALUES (new.id, new.content);
+    END;
+`;
+
 function createIndex(db, tokenizer) {
   const clause = TOKENIZE_CLAUSE[tokenizer] || TOKENIZE_CLAUSE[DEFAULT_TOKENIZER];
   db.exec(`
@@ -91,11 +100,21 @@ function createIndex(db, tokenizer) {
     CREATE TRIGGER messages_ad AFTER DELETE ON messages BEGIN
       INSERT INTO messages_fts(messages_fts, rowid, content) VALUES ('delete', old.id, old.content);
     END;
-    CREATE TRIGGER messages_au AFTER UPDATE ON messages BEGIN
-      INSERT INTO messages_fts(messages_fts, rowid, content) VALUES ('delete', old.id, old.content);
-      INSERT INTO messages_fts(rowid, content) VALUES (new.id, new.content);
-    END;
-  `);
+  ` + UPDATE_TRIGGER);
+}
+
+// Indexes built before UPDATE_TRIGGER named its column re-index a message on
+// every UPDATE. Swap in the narrow trigger; the index itself is unchanged, so
+// no rebuild is needed.
+function narrowUpdateTrigger(db) {
+  const row = db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'messages_au'"
+  ).get();
+  if (row && /UPDATE OF content/i.test(row.sql)) return;
+  db.transaction(() => {
+    db.exec('DROP TRIGGER IF EXISTS messages_au;' + UPDATE_TRIGGER);
+  })();
+  console.log('[search] Update trigger now re-indexes content edits only.');
 }
 
 // Reconcile the on-disk index with the configured tokenizer. Safe to call every
@@ -110,6 +129,7 @@ function ensureSearchIndex(db) {
   console.log(`[search] Current tokenizer: "${existing || 'none'}" | configured: "${desired}".`);
 
   if (existing === desired) {
+    narrowUpdateTrigger(db);
     console.log('[search] Tokenizer unchanged, no migration needed.');
     return;
   }
