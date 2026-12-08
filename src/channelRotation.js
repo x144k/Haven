@@ -1,6 +1,7 @@
 'use strict';
 
 const { protectedCount, keepChannel } = require('./protectedMessages');
+const { channelUploadsByAuthor, releaseChannelUploads } = require('./socketHandlers/helpers');
 
 function persistChannelCodeRotation(db, channelId, oldCode, newCode) {
   if (oldCode === newCode) throw new Error('New channel code must differ from the current code');
@@ -112,11 +113,22 @@ function createTempChannelDeleteCallback({ db, io, state, channelId, log = conso
         pendingTempDelete.delete(code);
         return false;
       }
+      // Its messages go either way below, and their files with them, as with
+      // delete-channel (#5487). The callback stays synchronous, since the
+      // empty temp-voice sweep reads its answer, so the release is not awaited.
+      let doomedUploads = new Map();
+      try {
+        doomedUploads = channelUploadsByAuthor(db, [channel.id]);
+      } catch (err) {
+        // Never block the delete; the channel's files just stay in uploads/.
+        warn('[Temporary] attachment scan failed:', err.message);
+      }
       if (protectedCount(db, [channel.id])) {
         // Protected messages outlive the channel's timer: it stays as an
         // ordinary channel and only the rest of its messages go.
         pendingTempDelete.delete(code);
         keepChannel(db, channel, 'temporary voice channel emptied');
+        releaseChannelUploads(db, doomedUploads, '[Temporary]');
         io.to(`channel:${code}`).emit('channel-messages-cleared', { code, reason: 'auto-clear' });
         return false;
       }
@@ -127,6 +139,7 @@ function createTempChannelDeleteCallback({ db, io, state, channelId, log = conso
         db.prepare('DELETE FROM channel_members WHERE channel_id = ?').run(channel.id);
         db.prepare('DELETE FROM channels WHERE id = ?').run(channel.id);
       })();
+      releaseChannelUploads(db, doomedUploads, '[Temporary]');
       state.botAudioManager?.stopChannel(code, 'channel-deleted');
       clearChannelRuntimeState(state, code);
       const audience = typeof io.except === 'function' ? io.except('bot-sockets') : io;

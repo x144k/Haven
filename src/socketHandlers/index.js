@@ -13,7 +13,7 @@ const { sendFcm, isFcmEnabled } = require('../fcm');
 const { DATA_DIR } = require('../paths');
 const HAVEN_VERSION = require('../../package.json').version;
 
-const { sanitizeText, sanitizeSoundName, utcStamp, isString, isInt, isValidUploadPath, sanitizeBorderTransform, parseBorderTransform, cleanHexColor, cleanProfileTheme, profileLinksFromRow, VALID_ROLE_PERMS, filterIdleOnline, maskSpoilers, toReplyContext } = require('./helpers');
+const { sanitizeText, sanitizeSoundName, utcStamp, isString, isInt, isValidUploadPath, sanitizeBorderTransform, parseBorderTransform, cleanHexColor, cleanProfileTheme, profileLinksFromRow, VALID_ROLE_PERMS, filterIdleOnline, maskSpoilers, toReplyContext, channelUploadsByAuthor, releaseChannelUploads } = require('./helpers');
 const { socketClientIp } = require('../clientIp');
 const automod = require('../automod');
 const { pushBody } = require('../pushBody');
@@ -1911,6 +1911,15 @@ function setupSocketHandlers(io, db, opts = {}) {
         "SELECT id, code, auto_delete_mode, auto_delete_interval_hours FROM channels WHERE expires_at IS NOT NULL AND datetime(expires_at) <= datetime('now')"
       ).all();
       for (const ch of expired) {
+        // Each branch below deletes messages, so their files go too, as with
+        // delete-channel (#5487). A file a kept message still links to stays.
+        let doomedUploads = new Map();
+        try {
+          doomedUploads = channelUploadsByAuthor(db, [ch.id]);
+        } catch (err) {
+          // Never block the cleanup; the channel's files just stay in uploads/.
+          console.warn('[Temporary] attachment scan failed:', err.message);
+        }
         if (ch.auto_delete_mode === 'clear') {
           // (#5390) clear-messages mode: wipe message-related rows but keep
           // the channel, its members, permissions, roles, and integrations
@@ -1956,6 +1965,7 @@ function setupSocketHandlers(io, db, opts = {}) {
           syncMusicActivity(ch.code);
           console.log(`[Temporary] Channel "${ch.code}" expired and was deleted`);
         }
+        releaseChannelUploads(db, doomedUploads, '[Temporary]');
       }
     } catch (err) {
       console.error('Temporary channel cleanup error:', err);

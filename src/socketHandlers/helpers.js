@@ -388,6 +388,49 @@ function uploadUsedOutsideMessages(db) {
   return (relPath) => !!used.get({ p: '/uploads/' + relPath, f: relPath });
 }
 
+const { isSafeUploadRelPath } = require('../storage/paths');
+const UPLOAD_PATH_RE = /\/uploads\/((?!(?:bot-audio|deleted-attachments|stickers)\/)(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+)/g;
+
+// The files the messages in these channels point at, kept per author, read
+// before the rows go. A file only goes with its own uploader's messages
+// (releasableUploads), so posting another member's avatar or emoji in a
+// channel of your own and deleting it cannot take that file from everyone.
+function channelUploadsByAuthor(db, channelIds) {
+  const byAuthor = new Map();
+  const marks = channelIds.map(() => '?').join(',');
+  const msgs = db.prepare(`SELECT user_id, content FROM messages WHERE channel_id IN (${marks})`).all(...channelIds);
+  for (const row of msgs) {
+    if (!Number.isInteger(row.user_id)) continue;
+    const text = row.content || '';
+    UPLOAD_PATH_RE.lastIndex = 0;
+    let m;
+    while ((m = UPLOAD_PATH_RE.exec(text)) !== null) {
+      if (!isSafeUploadRelPath(m[1])) continue;
+      if (!byAuthor.has(row.user_id)) byAuthor.set(row.user_id, new Set());
+      byAuthor.get(row.user_id).add(m[1]);
+    }
+  }
+  return byAuthor;
+}
+
+// After the delete: move out the files nothing else points at anymore. The
+// same file can be linked from more than one message (a copy pasted image
+// URL), so a file still used elsewhere stays. Mirrors auto-cleanup (#5423).
+// releasableUploads returns at most 200 files per call, so each author's
+// files go 200 at a time. src/storage is loaded here rather than at the top
+// because loading it creates the data folders (src/paths.js).
+async function releaseChannelUploads(db, byAuthor, label) {
+  for (const [authorId, rels] of byAuthor) {
+    try {
+      const storage = require('../storage');
+      const files = [...rels];
+      for (let i = 0; i < files.length; i += 200) {
+        for (const rel of releasableUploads(db, files.slice(i, i + 200), [authorId])) await storage.softDelete(rel);
+      }
+    } catch (err) { console.warn(`${label} attachment cleanup failed:`, err.message); /* the files stay in uploads/; nothing is lost */ }
+  }
+}
+
 function normalizeWordGroups(raw) {
   let groups;
   try { groups = JSON.parse(raw); } catch { return null; }
@@ -427,5 +470,6 @@ module.exports = {
   sanitizeBorderTransform, parseBorderTransform, cleanHexColor, cleanProfileTheme, cleanProfileLinks, profileLinksFromRow, VALID_ROLE_PERMS, ADMIN_ONLY_PERMS, CHANNEL_NAME_RE, roleMenuContent,
   normalizeWordGroups, validEscalation, filterIdleOnline,
   replyAuthorUsername, toReplyContext, stripRoleMentions, releasableUploads, uploadUsedOutsideMessages, maskSpoilers,
+  channelUploadsByAuthor, releaseChannelUploads,
   NEW_DMS_PER_HOUR,
 };

@@ -231,7 +231,7 @@ test('a temporary-channel timer deletes by stable id after code rotation', () =>
   try {
     db.exec(`
       CREATE TABLE channels (id INTEGER PRIMARY KEY, code TEXT UNIQUE, is_temp_voice INTEGER);
-      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
+      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, user_id INTEGER, content TEXT, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
       CREATE TABLE reactions (message_id INTEGER);
       CREATE TABLE pinned_messages (channel_id INTEGER);
       CREATE TABLE channel_members (channel_id INTEGER);
@@ -282,7 +282,7 @@ test('temporary-channel deletion rolls back completely on failure', () => {
   try {
     db.exec(`
       CREATE TABLE channels (id INTEGER PRIMARY KEY, code TEXT UNIQUE, is_temp_voice INTEGER);
-      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
+      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, user_id INTEGER, content TEXT, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
       CREATE TABLE reactions (message_id INTEGER);
       CREATE TABLE pinned_messages (channel_id INTEGER);
       CREATE TABLE channel_members (channel_id INTEGER);
@@ -326,7 +326,7 @@ test('an expired temp-delete timer clears its marker when the room is occupied',
   try {
     db.exec(`
       CREATE TABLE channels (id INTEGER PRIMARY KEY, code TEXT UNIQUE, is_temp_voice INTEGER);
-      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
+      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, user_id INTEGER, content TEXT, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
       CREATE TABLE reactions (message_id INTEGER);
       CREATE TABLE pinned_messages (channel_id INTEGER);
       CREATE TABLE channel_members (channel_id INTEGER);
@@ -373,7 +373,7 @@ test('a temporary channel holding protected messages is kept, and only the rest 
   try {
     db.exec(`
       CREATE TABLE channels (id INTEGER PRIMARY KEY, code TEXT UNIQUE, is_temp_voice INTEGER, expires_at TEXT);
-      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
+      CREATE TABLE messages (id INTEGER PRIMARY KEY, channel_id INTEGER, user_id INTEGER, content TEXT, is_archived INTEGER DEFAULT 0, thread_id INTEGER);
       CREATE TABLE reactions (message_id INTEGER);
       CREATE TABLE pinned_messages (message_id INTEGER, channel_id INTEGER);
       CREATE TABLE channel_members (channel_id INTEGER);

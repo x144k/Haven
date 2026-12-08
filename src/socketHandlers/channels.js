@@ -5,46 +5,8 @@ const UPLOAD_PATH_EXACT_RE = /^\/uploads\/((?!(?:bot-audio|deleted-attachments|s
 
 const storage = require('../storage');
 const { isSafeUploadRelPath } = storage;
-const { isString, isInt, releasableUploads, CHANNEL_NAME_RE, NEW_DMS_PER_HOUR } = require('./helpers');
+const { isString, isInt, releasableUploads, channelUploadsByAuthor, releaseChannelUploads, CHANNEL_NAME_RE, NEW_DMS_PER_HOUR } = require('./helpers');
 const { removeChannelMember } = require('../channelMemberRemoval');
-
-// The files the messages in these channels point at, kept per author, read
-// before the rows go. A file only goes with its own uploader's messages
-// (releasableUploads), so posting another member's avatar or emoji in a
-// channel of your own and deleting it cannot take that file from everyone.
-function channelUploadsByAuthor(db, channelIds) {
-  const byAuthor = new Map();
-  const marks = channelIds.map(() => '?').join(',');
-  const msgs = db.prepare(`SELECT user_id, content FROM messages WHERE channel_id IN (${marks})`).all(...channelIds);
-  for (const row of msgs) {
-    if (!Number.isInteger(row.user_id)) continue;
-    const text = row.content || '';
-    UPLOAD_PATH_RE.lastIndex = 0;
-    let m;
-    while ((m = UPLOAD_PATH_RE.exec(text)) !== null) {
-      if (!isSafeUploadRelPath(m[1])) continue;
-      if (!byAuthor.has(row.user_id)) byAuthor.set(row.user_id, new Set());
-      byAuthor.get(row.user_id).add(m[1]);
-    }
-  }
-  return byAuthor;
-}
-
-// After the delete: move out the files nothing else points at anymore. The
-// same file can be linked from more than one message (a copy pasted image
-// URL), so a file still used elsewhere stays. Mirrors auto-cleanup (#5423).
-// releasableUploads returns at most 200 files per call, so each author's
-// files go 200 at a time.
-async function releaseChannelUploads(db, byAuthor, label) {
-  for (const [authorId, rels] of byAuthor) {
-    try {
-      const files = [...rels];
-      for (let i = 0; i < files.length; i += 200) {
-        for (const rel of releasableUploads(db, files.slice(i, i + 200), [authorId])) await storage.softDelete(rel);
-      }
-    } catch (err) { console.warn(`${label} attachment cleanup failed:`, err.message); /* the files stay in uploads/; nothing is lost */ }
-  }
-}
 const { clearChannelRuntimeState } = require('../channelRotation');
 const { reachableChannel } = require('./channelAccess');
 const protectedMessages = require('../protectedMessages');
