@@ -37,7 +37,8 @@ async function makeApp() {
   const base = {
     ...(await load('app-platform.js')),
     // An SSO account unlocks with a passphrase the server never sees, so
-    // nothing is fetched. The fake init() below takes only the right one.
+    // nothing is fetched: the fake key backup below opens only with the
+    // right one.
     user: { id: 1, isSso: true },
     channels: [{ code: 'dm000001', is_dm: 1, dm_target: { id: 7, username: 'bob' } }],
     currentChannel: 'dm000001',
@@ -53,6 +54,9 @@ async function makeApp() {
     _e2ePwAttempts: [],
     _e2ePwPendingAction: null,
     _e2eResetPending: false,
+    _e2ePwPrompt: 1,
+    _e2ePwBusy: null,
+    _e2ePwFirstKey: null,
     // Resolves later, as publishing the key does.
     _e2eSetupListeners: async () => { await null; log.push('listeners'); },
     _showToast: (key, kind) => toasts.push([key, kind]),
@@ -96,6 +100,7 @@ test.beforeEach(() => {
     static async deriveWrappingKey(passphrase) { return `wrap:${passphrase}`; }
     get ready() { return !!this._ready; }
     async init(socket, wrappingKey) { this._ready = wrappingKey === 'wrap:correct horse'; return this._ready; }
+    async checkWrappingKey(socket, wrappingKey) { return wrappingKey === 'wrap:correct horse' ? 'ok' : 'bad-password'; }
     requestPartnerKey(socket, userId) {
       return new Promise((resolve) => {
         const answer = (data) => { if (data.userId === userId) { socket.off('public-key-result', answer); resolve(data.jwk); } };

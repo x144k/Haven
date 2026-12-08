@@ -674,6 +674,26 @@ class HavenE2E {
   async clearGenerateCooldown() { await this._cooldownSet(null); }
 
   /**
+   * Whether wrappingKey opens the server backup, changing nothing here or on
+   * the server. A passphrase can only be checked this way: the server never
+   * sees it. Returns 'ok' if it does, else 'bad-password', 'no-backup' or
+   * 'network' as syncFromServer names them, or 'error' when the backup does
+   * not even decode (syncFromServer counts that as 'bad-password'): only a
+   * failed AES-GCM decrypt says the key is wrong.
+   */
+  async checkWrappingKey(socket, wrappingKey) {
+    const probe = await this._fetchBackupWithState(socket);
+    if (probe.status === 'unknown') return 'network';
+    if (probe.status === 'none') return 'no-backup';
+    try {
+      await this._unwrap(wrappingKey, probe.data.encryptedKey, probe.data.salt);
+      return 'ok';
+    } catch (err) {
+      return err?.name === 'OperationError' ? 'bad-password' : 'error';
+    }
+  }
+
+  /**
    * Sync keys from the server backup (clears local keys first).
    * Used when another device changed the key and this device needs to catch up.
    *

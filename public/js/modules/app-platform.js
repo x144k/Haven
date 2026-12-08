@@ -1313,6 +1313,9 @@ _showE2EPasswordModal() {
   errorEl.textContent = '';
   submitBtn.disabled = false;
   submitBtn.textContent = t('platform.e2e.unlock');
+  // A submit still checking a passphrase belongs to the prompt as it was.
+  this._e2ePwPrompt = (this._e2ePwPrompt || 0) + 1;
+  this._e2ePwFirstKey = null;
 
   // (#12) An SSO account has no Haven password. Its key is wrapped with the
   // separate encryption passphrase set at first sign-in. Ask for that instead,
@@ -1322,7 +1325,10 @@ _showE2EPasswordModal() {
     const titleEl = modal.querySelector('h3 span');
     const descEl = modal.querySelector('.e2e-pw-desc');
     if (titleEl) titleEl.textContent = t('platform.e2e.passphrase_required');
-    if (descEl) descEl.textContent = t(this.user?.isSso ? 'platform.e2e.passphrase_desc' : 'platform.e2e.passphrase_desc_own');
+    if (descEl) {
+      descEl.textContent = t(this._e2eResetPending ? 'platform.e2e.reset_passphrase_desc'
+        : this.user?.isSso ? 'platform.e2e.passphrase_desc' : 'platform.e2e.passphrase_desc_own');
+    }
     input.placeholder = t('platform.e2e.passphrase_placeholder');
   }
 
@@ -1356,6 +1362,10 @@ async _submitE2EPassword() {
     errorEl.style.display = 'block';
     return;
   }
+  // One submit at a time: Enter still works while the button is disabled,
+  // and the same entry sent twice must not pass for typing it again.
+  if (this._e2ePwBusy && this._e2ePwBusy === this._e2ePwPrompt) return;
+  const prompt = this._e2ePwPrompt;
 
   // Rate limit check
   const now = Date.now();
@@ -1369,32 +1379,51 @@ async _submitE2EPassword() {
     return;
   }
 
-  // Record attempt
-  this._e2ePwAttempts.push(now);
-
+  this._e2ePwBusy = prompt;
   submitBtn.disabled = true;
   submitBtn.textContent = t('platform.e2e.verifying');
   errorEl.style.display = 'none';
 
   try {
-    // (#12) SSO accounts have nothing on the server to check this against:
-    // the passphrase is deliberately never sent anywhere, so the server has no
-    // copy and no hash of it. Unwrapping the key IS the check: a wrong
-    // passphrase fails the AES-GCM auth tag below, and init() leaves the
-    // existing backup untouched rather than regenerating over it.
-    const data = this._e2eUsesPassphrase()
-      ? { valid: true }
-      : await (await fetch('/api/auth/verify-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.token}` },
-          body: JSON.stringify({ password })
-        })).json();
+    const usesPassphrase = this._e2eUsesPassphrase();
+    let wrappingKey = null;
+    let valid;
+    // Checked by the backup (or, for a password, by the server), not only
+    // typed twice to become the lock.
+    let checked = true;
+    if (usesPassphrase) {
+      // (#12) The passphrase is never sent anywhere, so the server has no
+      // copy and no hash of it to check against. The key backup is the check,
+      // made before anything is kept or run: with keys already on this
+      // device, init() does not open the backup and would take any passphrase.
+      wrappingKey = await HavenE2E.deriveWrappingKey(password);
+      const verdict = await this._checkE2EPassphrase(wrappingKey, password, prompt);
+      if (verdict === 'gone') return;
+      if (verdict === 'again' || verdict === 'retry') {
+        submitBtn.disabled = false;
+        submitBtn.textContent = t('platform.e2e.unlock');
+        if (verdict === 'again') input.value = '';
+        input.focus();
+        return;
+      }
+      valid = verdict === 'ok' || verdict === 'confirmed';
+      checked = verdict === 'ok';
+    } else {
+      valid = (await (await fetch('/api/auth/verify-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.token}` },
+        body: JSON.stringify({ password })
+      })).json()).valid;
+    }
 
-    if (!data.valid) {
+    if (!valid) {
+      this._e2ePwAttempts.push(now);
       const remaining = 5 - this._e2ePwAttempts.length;
       errorEl.textContent = remaining > 0
-        ? t(remaining === 1 ? 'platform.e2e.incorrect_one' : 'platform.e2e.incorrect_other', { count: remaining })
-        : t('platform.e2e.locked_out');
+        ? (usesPassphrase
+          ? t(remaining === 1 ? 'platform.e2e.incorrect_passphrase_one' : 'platform.e2e.incorrect_passphrase_other', { count: remaining })
+          : t(remaining === 1 ? 'platform.e2e.incorrect_one' : 'platform.e2e.incorrect_other', { count: remaining }))
+        : t(usesPassphrase ? 'platform.e2e.locked_out_passphrase' : 'platform.e2e.locked_out');
       errorEl.style.display = 'block';
       submitBtn.disabled = remaining <= 0;
       submitBtn.textContent = t('platform.e2e.unlock');
@@ -1405,18 +1434,24 @@ async _submitE2EPassword() {
 
     // Password correct: derive wrapping key and init E2E
     submitBtn.textContent = t('platform.e2e.unlocking');
-    const wrappingKey = await HavenE2E.deriveWrappingKey(password);
-    sessionStorage.setItem('haven_e2e_wrap', wrappingKey);
-    this._e2eWrappingKey = wrappingKey;
+    if (!wrappingKey) wrappingKey = await HavenE2E.deriveWrappingKey(password);
 
     // If a key reset is pending, skip normal init (it may fail if backup
     // is encrypted with a different password). Reset generates fresh keys.
+    // Once they are locked with the key it is kept, for auto-logins too. A
+    // checked key is kept as an unlock keeps it even if the reset fails; a
+    // new passphrase is not, as the backup may still be the old one.
     if (this._e2eResetPending) {
       this._e2eResetPending = false;
       this._closeE2EPasswordModal();
-      await this._performE2EKeyReset();
+      const done = await this._performE2EKeyReset(wrappingKey);
+      if (done || checked) sessionStorage.setItem('haven_e2e_wrap', wrappingKey);
+      if (done) this._useE2EWrappingKey(wrappingKey);
+      else if (checked) this._e2eWrappingKey = wrappingKey;
       return;
     }
+    sessionStorage.setItem('haven_e2e_wrap', wrappingKey);
+    this._e2eWrappingKey = wrappingKey;
 
     // Re-initialize E2E with the wrapping key
     if (!this.e2e) this.e2e = new HavenE2E();
@@ -1446,7 +1481,39 @@ async _submitE2EPassword() {
     errorEl.style.display = 'block';
     submitBtn.disabled = false;
     submitBtn.textContent = t('platform.e2e.unlock');
+  } finally {
+    if (this._e2ePwBusy === prompt) this._e2ePwBusy = null;
   }
+},
+
+/** What the key backup says about a passphrase typed into the prompt: 'ok'
+ *  when it opens the backup, 'confirmed' when it was typed twice to become
+ *  the lock instead, 'wrong' for an incorrect one, 'again' or 'retry' once a
+ *  message asks for it again (with the entry cleared or kept), or 'gone'
+ *  when the prompt was closed or opened again meanwhile. */
+async _checkE2EPassphrase(wrappingKey, passphrase, prompt) {
+  const errorEl = document.getElementById('e2e-pw-error');
+  const say = (key) => { errorEl.textContent = t(key); errorEl.style.display = 'block'; };
+  // The second of two matching entries.
+  if (this._e2ePwFirstKey === wrappingKey) return 'confirmed';
+  const result = await (this.e2e || new HavenE2E()).checkWrappingKey(this.socket, wrappingKey);
+  if (prompt !== this._e2ePwPrompt) return 'gone';
+  const typedBefore = !!this._e2ePwFirstKey;
+  this._e2ePwFirstKey = null;
+  if (result === 'ok') return 'ok';
+  if (result === 'network') { say('platform.e2e.errors.network'); return 'retry'; }
+  if (result === 'error' && !this._e2eResetPending) { say('platform.e2e.unexpected_error'); return 'retry'; }
+  if (result === 'bad-password' && !this._e2eResetPending) return 'wrong';
+  // The passphrase is about to become the lock: of the new keys after a
+  // reset (the current backup does not open with it, or does not decode at
+  // all, so it may be a new one or a typo), or of the backup init() uploads
+  // when the server has none. As wherever else a passphrase is set, it
+  // needs 8 characters, typed twice.
+  if (passphrase.length < 8) { say('settings.e2e_passphrase.too_short'); return 'again'; }
+  this._e2ePwFirstKey = wrappingKey;
+  say(typedBefore ? 'platform.e2e.passphrase_confirm_mismatch'
+    : result === 'no-backup' ? 'platform.e2e.passphrase_confirm_new' : 'platform.e2e.passphrase_confirm_reset');
+  return 'again';
 },
 
 /** SSO accounts, and accounts that chose one, unlock E2E with a passphrase
@@ -1464,6 +1531,8 @@ _closeE2EPasswordModal() {
   document.getElementById('e2e-pw-input').value = '';
   this._e2ePwPendingAction = null;
   this._e2eResetPending = false;
+  this._e2ePwPrompt = (this._e2ePwPrompt || 0) + 1;
+  this._e2ePwFirstKey = null;
 },
 
 /**
@@ -1788,10 +1857,15 @@ _showE2EResetConfirmation() {
  * Actually reset E2E keys, re-publish, and post a notice in chat.
  * This must work even when E2E can't initialize (e.g. server backup
  * encrypted with old password). Reset generates fresh keys from scratch.
+ * Returns whether it went through; a failure is shown in a toast.
  */
-async _performE2EKeyReset() {
+async _performE2EKeyReset(typedKey = null) {
   // We need the wrapping key from memory, sessionStorage, or password prompt.
-  let wrappingKey = this._e2eWrappingKey || sessionStorage.getItem('haven_e2e_wrap') || null;
+  // A passphrase account always types it here: it may have forgotten its
+  // passphrase and need a new one, and one held from earlier may be stale.
+  const heldKey = this._e2eUsesPassphrase() ? null
+    : this._e2eWrappingKey || sessionStorage.getItem('haven_e2e_wrap') || null;
+  const wrappingKey = typedKey || heldKey;
   if (!wrappingKey) {
     // Wrapping key was cleared after init, so prompt for password directly,
     // then retry the reset (no need to show RESET confirmation again).
@@ -1799,25 +1873,25 @@ async _performE2EKeyReset() {
     this._e2ePwPendingAction = null; // clear normal pending action
     this._e2eResetPending = true;
     this._showE2EPasswordModal();
-    return;
-  }
-
-  // Ensure we have an E2E instance (may be null if init failed earlier)
-  if (!this.e2e) {
-    if (typeof HavenE2E !== 'undefined') {
-      this.e2e = new HavenE2E();
-      await this.e2e._openDB();
-    } else {
-      this._showToast(t('platform.e2e.module_unavailable'), 'error');
-      return;
-    }
+    return false;
   }
 
   try {
+    // Ensure we have an E2E instance (may be null if init failed earlier)
+    if (!this.e2e) {
+      if (typeof HavenE2E !== 'undefined') {
+        this.e2e = new HavenE2E();
+        await this.e2e._openDB();
+      } else {
+        this._showToast(t('platform.e2e.module_unavailable'), 'error');
+        return false;
+      }
+    }
+
     const ok = await this.e2e.resetKeys(this.socket, wrappingKey);
     if (!ok) {
       this._showToast(t('platform.e2e.reset_failed'), 'error');
-      return;
+      return false;
     }
     // Re-publish the new public key (force overwrite)
     await this.e2e.publishKey(this.socket, true);
@@ -1829,9 +1903,11 @@ async _performE2EKeyReset() {
 
     this._showToast(t('platform.e2e.keys_reset'), 'success');
     console.log('[E2E] Keys reset by user');
+    return true;
   } catch (err) {
     console.error('[E2E] Key reset error:', err);
     this._showToast(t('platform.e2e.reset_failed_detail', { error: err.message }), 'error');
+    return false;
   }
 },
 

@@ -41,6 +41,8 @@ async function setup() {
     currentChannel: null,
     _e2ePwPendingAction: null,
     _e2eResetPending: false,
+    _e2ePwPrompt: 1,
+    _e2ePwFirstKey: null,
   }, { get: (o, k) => (k in o ? o[k] : () => {}) });
   app._bindAppChrome();
   const press = () => keydown.forEach((fn) => fn({ key: 'Escape', preventDefault() {}, stopPropagation() {} }));
