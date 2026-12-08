@@ -42,12 +42,47 @@ test('the newest page and scrolling back read the index and sort nothing', () =>
   }
 });
 
-test('the three newest-first page reads in get-messages name the index', () => {
-  const handler = source.slice(source.indexOf("socket.on('get-messages'"), source.indexOf("socket.on('get-messages'") + 9000);
-  assert.equal((handler.match(/FROM messages m INDEXED BY idx_messages_channel_feed LEFT JOIN users u/g) || []).length, 3);
-  // Catching up after a reconnect asks for the few messages past an id: the
-  // id index is the right one there, so that read is left to the planner.
-  assert.match(handler, /FROM messages m LEFT JOIN users u ON m\.user_id = u\.id\s+WHERE m\.channel_id = \? AND m\.id > \? AND m\.thread_id IS NULL\s+ORDER BY m\.created_at ASC/);
+const start = source.indexOf("socket.on('get-messages'");
+const handler = source.slice(start, source.indexOf('socket.on(', start + 1));
+// The two reads forward from a message: scrolling down after a jump, and the
+// newer half of the jump itself.
+const forward = [...handler.matchAll(/db\.prepare\(`([^`]*ORDER BY m\.created_at ASC, m\.id ASC LIMIT \?)\s*`\)/g)].map(m => m[1]);
+
+test('every page read in get-messages names the index', () => {
+  assert.equal((handler.match(/FROM messages m INDEXED BY idx_messages_channel_feed LEFT JOIN users u/g) || []).length, 5);
+});
+
+test('reading forward from a message seeks the index to its time instead of sorting every newer message', () => {
+  assert.equal(forward.length, 2, 'after, and the newer half of around');
+  for (const sql of forward) {
+    const p = plan(sql, ...Array(sql.split('?').length - 1).fill(1));
+    assert.match(p, /idx_messages_channel_feed \(channel_id=\? AND created_at>\?\)/);
+    assert.doesNotMatch(p, /TEMP B-TREE/, 'no sort of every message newer than the cursor');
+  }
+});
+
+test('a page forward from a message holds the messages after it in time, even once it is deleted', () => {
+  db.prepare("INSERT INTO users (id, username, password_hash) VALUES (903, 'forwardtester', 'x')").run();
+  const ch = Number(db.prepare("INSERT INTO channels (name, code, created_by) VALUES ('forward', 'fwd00001', 903)").run().lastInsertRowid);
+  const ins = db.prepare('INSERT INTO messages (channel_id, user_id, content, created_at, thread_id) VALUES (?, 903, ?, ?, ?)');
+  const id = {};
+  for (const [name, at] of [['a', '2025-01-01 00:00:00'], ['b', '2025-01-02 00:00:00'], ['c', '2025-01-02 00:00:00'], ['d', '2025-01-03 00:00:00'], ['e', '2025-01-04 00:00:00']]) {
+    id[name] = Number(ins.run(ch, name, at, null).lastInsertRowid);
+  }
+  ins.run(ch, 'reply', '2025-01-02 12:00:00', id.b);
+  // Bound the way get-messages binds them: the channel and the id to read
+  // past, then the same pair again for the lookup of that message's time.
+  const page = (sql, cursor, n = 40) => db.prepare(sql).all(ch, cursor, ch, cursor, n).map(r => r.content);
+  for (const sql of forward) {
+    assert.deepEqual(page(sql, id.b), ['c', 'd', 'e'], 'a message from the same second follows, a thread reply does not');
+    assert.deepEqual(page(sql, id.b, 2), ['c', 'd']);
+    assert.deepEqual(page(sql, id.e), []);
+  }
+  // An import adds old messages after newer ones exist. They sort above the
+  // cursor, so they do not belong in the page below it.
+  ins.run(ch, 'imported', '2022-01-01 00:00:00', null);
+  db.prepare('DELETE FROM messages WHERE id = ?').run(id.b);
+  for (const sql of forward) assert.deepEqual(page(sql, id.b), ['c', 'd', 'e']);
 });
 
 test('pages come back in time order, newest first, whatever order the rows were stored in', () => {

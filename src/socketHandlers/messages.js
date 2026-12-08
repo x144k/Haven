@@ -370,7 +370,11 @@ module.exports = function register(socket, ctx) {
     // time, id), which is already in the order shown, and stop after one
     // page. Left to itself SQLite picked the id index and then sorted every
     // message in the channel by time: a second for a million messages on a
-    // desktop, long enough on a small board to drop the connection.
+    // desktop, long enough on a small board to drop the connection. The pages
+    // read forward from a message (after, and the newer half of around) start
+    // the same walk at that message's time. The time comes from the first
+    // top-level message at or past its id, so a message deleted since still
+    // finds its place.
     let messages;
     if (channel.is_forum) {
       messages = forumHistory(channel.id, { before, after, around: center, limit, sort, tags, tagMode });
@@ -388,10 +392,11 @@ module.exports = function register(socket, ctx) {
         SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
-        FROM messages m LEFT JOIN users u ON m.user_id = u.id
+        FROM messages m INDEXED BY idx_messages_channel_feed LEFT JOIN users u ON m.user_id = u.id
         WHERE m.channel_id = ? AND m.id > ? AND m.thread_id IS NULL
+          AND m.created_at >= (SELECT created_at FROM messages WHERE channel_id = ? AND id >= ? AND thread_id IS NULL ORDER BY id LIMIT 1)
         ORDER BY m.created_at ASC, m.id ASC LIMIT ?
-      `).all(channel.id, Math.max(after, floor), limit);
+      `).all(channel.id, Math.max(after, floor), channel.id, Math.max(after, floor), limit);
     } else if (around) {
       const half = Math.floor(limit / 2);
       const beforeMsgs = db.prepare(`
@@ -413,10 +418,11 @@ module.exports = function register(socket, ctx) {
         SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
-        FROM messages m LEFT JOIN users u ON m.user_id = u.id
+        FROM messages m INDEXED BY idx_messages_channel_feed LEFT JOIN users u ON m.user_id = u.id
         WHERE m.channel_id = ? AND m.id > ? AND m.thread_id IS NULL
+          AND m.created_at >= (SELECT created_at FROM messages WHERE channel_id = ? AND id >= ? AND thread_id IS NULL ORDER BY id LIMIT 1)
         ORDER BY m.created_at ASC, m.id ASC LIMIT ?
-      `).all(channel.id, Math.max(center, floor), half);
+      `).all(channel.id, Math.max(center, floor), channel.id, Math.max(center, floor), half);
       // Combine: beforeMsgs is DESC so reverse it, target, then afterMsgs ASC
       messages = [...beforeMsgs.reverse(), ...targetMsg, ...afterMsgs];
     } else {
