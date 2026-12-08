@@ -1146,6 +1146,8 @@ async _e2eSetupListeners() {
         // Re-fetch partner key so any in-view DM messages can decrypt immediately.
         const _syncCh = this.channels && this.channels.find(c => c.code === this.currentChannel);
         if (_syncCh && _syncCh.is_dm) await this._fetchDMPartnerKey(_syncCh);
+        // The first time through, the step after the listeners below does this.
+        if (this._e2eListenersAttached) this._retryDecryptDMPiP();
         this._showToast(t('platform.e2e.keys_synced_device'), 'success');
       } else {
         this._showToast(this._e2eSyncErrorMessage(synced.reason), 'error', null, 8000);
@@ -1219,6 +1221,7 @@ async _e2eSetupListeners() {
           await this._fetchDMPartnerKey(ch);
           this.socket.emit('get-messages', { code: this.currentChannel });
         }
+        this._retryDecryptDMPiP();
         return;
       }
     }
@@ -1237,10 +1240,8 @@ async _e2eSetupListeners() {
   const ch = this.channels.find(c => c.code === this.currentChannel);
   if (ch?.is_dm && this._oldestMsgId) this._fetchDMPartnerKey(ch); // fire-and-forget
   // public-key-result reloads only the main view, so a DM open in the
-  // pop-out alone is asked for again here; its history fetches the key. Its
-  // loading placeholder means a history still on its way.
-  const pip = this._activeDMPip !== this.currentChannel && this._activeDMPip;
-  if (pip && !document.querySelector('#dm-pip-messages .dm-pip-loading')) this.socket.emit('get-messages', { code: pip });
+  // pop-out alone is asked for again here.
+  this._retryDecryptDMPiP();
 },
 
 /**
@@ -1300,6 +1301,7 @@ async _recoverE2EFromBackup() {
       await this._fetchDMPartnerKey(ch);
       this.socket.emit('get-messages', { code: this.currentChannel });
     }
+    this._retryDecryptDMPiP();
   } else {
     this._showToast(this._e2eSyncErrorMessage(synced.reason), 'error', null, 10000);
   }
@@ -1351,6 +1353,7 @@ async _syncE2EFromServer() {
       await this._fetchDMPartnerKey(ch);
       this.socket.emit('get-messages', { code: this.currentChannel });
     }
+    this._retryDecryptDMPiP();
   } else {
     this._showToast(this._e2eSyncErrorMessage(synced.reason), 'error', null, 8000);
   }
@@ -1787,6 +1790,17 @@ _retryDecryptForUser(userId) {
   this._loadingFuture = false;
   this._historyAfter = null;
   this.socket.emit('get-messages', { code: this.currentChannel });
+},
+
+/**
+ * Re-fetch the DM open in the pop-out after the keys change, when it is not
+ * also the main view's channel, whose history draws it too. Its history
+ * fetches the partner key. Its loading placeholder means a history still on
+ * its way.
+ */
+_retryDecryptDMPiP() {
+  const pip = this._activeDMPip !== this.currentChannel && this._activeDMPip;
+  if (pip && !document.querySelector('#dm-pip-messages .dm-pip-loading')) this.socket.emit('get-messages', { code: pip });
 },
 
 /**

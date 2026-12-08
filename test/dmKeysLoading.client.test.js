@@ -20,6 +20,8 @@ const flush = () => new Promise(setImmediate);
 // loading them. The server answers a key lookup with bob's key, except
 // after loseKeyAnswer(), when the next answer never comes. With pip the
 // DM is open in the pop-out, and with main false only there, over #general.
+// Keys marked stale, as after a key change on another device, decrypt
+// nothing and conflict on publish until synced from the backup.
 async function makeApp(dm, { pip = false, main = !pip } = {}) {
   const handlers = {};
   const emitted = [];
@@ -34,7 +36,8 @@ async function makeApp(dm, { pip = false, main = !pip } = {}) {
     static isEncrypted(content) { return content === SEALED; }
     get ready() { return !!this._ready; }
     init() { return new Promise((resolve) => { finish = () => { this._ready = true; resolve(true); }; }); }
-    publishKey() { return Promise.resolve({ ok: true, conflict: false }); }
+    publishKey() { return Promise.resolve({ ok: !this.stale, conflict: !!this.stale }); }
+    syncFromServer() { this.stale = false; return Promise.resolve({ ok: true, reason: 'synced' }); }
     requestPartnerKey(socket, userId) {
       return new Promise((resolve) => {
         const answer = (data) => { if (data.userId === userId) { socket.off('public-key-result', answer); resolve(data.jwk); } };
@@ -42,7 +45,7 @@ async function makeApp(dm, { pip = false, main = !pip } = {}) {
         socket.emit('get-public-key', { userId });
       });
     }
-    decrypt(content, userId, jwk) { return Promise.resolve(userId === 7 && jwk === BOB_KEY ? 'hi alice' : null); }
+    decrypt(content, userId, jwk) { return Promise.resolve(!this.stale && userId === 7 && jwk === BOB_KEY ? 'hi alice' : null); }
   };
   const socket = {
     on: (ev, fn) => { (handlers[ev] ||= []).push(fn); },
@@ -75,6 +78,7 @@ async function makeApp(dm, { pip = false, main = !pip } = {}) {
     _oldestMsgId: null,
     _groupDecrypted: null,
     _pendingE2ENotice: null,
+    _appendE2ENotice: () => {},
     _renderMessages: (messages) => drawn.push(messages.map((m) => m.content)),
     _renderDMPiPHistory: (messages) => { pipLoading = false; pipDrawn.push(messages.map((m) => m.content)); },
   };
@@ -258,4 +262,88 @@ test('a DM open in both the main view and the pop-out is loaded again once, for 
   await history();
   assert.deepEqual(pipDrawn, [[SEALED], ['hi alice']]);
   assert.deepEqual(drawn, [[SEALED], ['hi alice']]);
+});
+
+// Recover Keys from Backup and the key syncs after a key change on another
+// device loaded only the main view's DM again, so a DM open in the pop-out
+// kept what the old keys could not decrypt.
+const UNREADABLE = 'platform.e2e.unable_to_decrypt';
+
+// A 1:1 DM open in the pop-out alone, drawn with keys that are now stale.
+async function drawnWithStaleKeys() {
+  const made = await makeApp({ code: 'dm000001', is_dm: 1, dm_target: BOB }, { pip: true });
+  const starting = made.app._initE2E();
+  made.loaded();
+  await starting;
+  made.app.e2e.stale = true;
+  await made.history();
+  assert.deepEqual(made.pipDrawn, [[UNREADABLE]]);
+  made.app._e2eWrappingKey = 'wrap:correct horse';
+  return made;
+}
+
+test('Recover Keys from Backup loads a DM open in the pop-out again and decrypts it', async () => {
+  const { app, history, sent, drawn, pipDrawn } = await drawnWithStaleKeys();
+  await app._recoverE2EFromBackup();
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[UNREADABLE], ['hi alice']]);
+  assert.deepEqual(drawn, []);
+});
+
+test('the key sync after a key change in another session loads a DM open in the pop-out again', async () => {
+  const { history, sent, pipDrawn, fire } = await drawnWithStaleKeys();
+  fire('e2e-key-sync');
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[UNREADABLE], ['hi alice']]);
+});
+
+test('the key sync queued behind the password prompt loads a DM open in the pop-out again', async () => {
+  const { app, history, sent, pipDrawn } = await drawnWithStaleKeys();
+  await app._syncE2EFromServer();
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[UNREADABLE], ['hi alice']]);
+});
+
+test('unlocking after a key change elsewhere syncs on the conflict and loads a DM open in the pop-out again', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { app, history, sent, pipDrawn } = await drawnWithStaleKeys();
+  // The password prompt sets the listeners up again (_submitE2EPassword).
+  await app._e2eSetupListeners();
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[UNREADABLE], ['hi alice']]);
+});
+
+test('a key conflict synced as the keys first load loads a DM open in the pop-out only once', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { app, history, sent, pipDrawn, loaded } = await makeApp({ code: 'dm000001', is_dm: 1, dm_target: BOB }, { pip: true });
+  app._e2eWrappingKey = 'wrap:correct horse';
+  const starting = app._initE2E();
+  app.e2e.stale = true;
+  await history();
+  loaded();
+  await starting;
+  await flush();
+  assert.equal(sent('get-messages'), 1);
+  await history();
+  assert.deepEqual(pipDrawn, [[SEALED], ['hi alice']]);
+});
+
+test('a group DM open in both views is loaded again once after Recover Keys from Backup', async () => {
+  const { app, history, sent, loaded } = await makeApp({ code: 'grp00001', is_dm: 1, is_group: 1, dm_target: null }, { pip: true, main: true });
+  const starting = app._initE2E();
+  loaded();
+  await starting;
+  await history();
+  app._e2eWrappingKey = 'wrap:correct horse';
+  await app._recoverE2EFromBackup();
+  await flush();
+  assert.equal(sent('get-messages'), 1);
 });
