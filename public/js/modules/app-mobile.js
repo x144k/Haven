@@ -600,31 +600,38 @@ _handleMobileBack() {
     return;
   }
 
-  // 4. Voice settings panel
+  // 4. Voice settings panel. Its ⚙️ button shows it by clearing the inline
+  // display and is marked active while it is open. On a phone the panel is
+  // in the right drawer, so it counts only while the drawer is open.
+  const appBody = document.getElementById('app-body');
   const voicePanel = document.getElementById('voice-settings-panel');
-  if (voicePanel && voicePanel.classList.contains('open')) {
-    voicePanel.classList.remove('open');
+  if (voicePanel && voicePanel.style.display !== 'none' &&
+      (window.innerWidth > 900 || appBody.classList.contains('mobile-right-open'))) {
+    voicePanel.style.display = 'none';
+    document.getElementById('voice-settings-toggle')?.classList.remove('active');
     return;
   }
 
   // 5. Mobile sidebars (left or right)
-  const appBody = document.getElementById('app-body');
   if (appBody.classList.contains('mobile-sidebar-open') || appBody.classList.contains('mobile-right-open')) {
     this._closeMobilePanels();
     return;
   }
 
-  // 6. GIF picker
-  const gifPanel = document.getElementById('gif-panel');
-  if (gifPanel && gifPanel.style.display !== 'none' && gifPanel.style.display !== '') {
-    gifPanel.style.display = 'none';
+  // 6. GIF picker. Its own close also puts back one floated over a thread or
+  // the DM pop-out.
+  const gifPicker = document.getElementById('gif-picker');
+  if (gifPicker && gifPicker.style.display === 'flex') {
+    this._closeGifPicker();
     return;
   }
 
-  // 7. Emoji picker
-  const emojiPicker = document.querySelector('emoji-picker');
-  if (emojiPicker && emojiPicker.style.display !== 'none' && emojiPicker.style.display !== '') {
-    emojiPicker.style.display = 'none';
+  // 7. Emoji picker. Its toggle closes it and puts it back where it came
+  // from. Like Escape, Back calls it only while the picker is open, since
+  // it would open the picker otherwise.
+  const emojiPicker = document.getElementById('emoji-picker');
+  if (emojiPicker && emojiPicker.style.display === 'flex') {
+    this._toggleEmojiPicker();
     return;
   }
 

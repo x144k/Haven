@@ -35,11 +35,12 @@ async function setup() {
   };
   const els = {};
   const keydown = [];
+  const posted = [];
   // The modals these tests open, in page order (app.html).
   const page = ['admin-action-modal', 'settings-modal', 'perm-matrix-overlay', 'all-members-modal',
     'e2e-password-modal'];
   global.localStorage = { getItem: () => null, setItem() {} };
-  global.window = {};
+  global.window = { parent: { postMessage: (msg) => posted.push(msg) } };
   global.t = (k) => k;
   // .modal-overlay's z-index in the stylesheet; the dialogs set their own.
   global.getComputedStyle = (n) => ({ zIndex: n.style.zIndex || '100001' });
@@ -55,6 +56,11 @@ async function setup() {
     removeEventListener: (type, fn) => { if (keydown.includes(fn)) keydown.splice(keydown.indexOf(fn), 1); },
   };
   for (const id of page) els[id] = el(id);
+  // What Back checks after the modals, hidden as app.html starts them.
+  for (const id of ['search-container', 'theme-popup', 'voice-settings-panel', 'gif-picker', 'emoji-picker']) {
+    els[id] = el(id);
+    els[id].style.display = 'none';
+  }
   const app = new Proxy({
     ...(await load('app-ui.js')),
     ...(await load('app-platform.js')),
@@ -62,6 +68,9 @@ async function setup() {
     ...(await load('app-utilities.js')),
     ...(await load('app-perm-matrix.js')),
     ...(await load('app-perm-draft.js')),
+    ...(await load('app-gif-picker.js')),
+    ...(await load('app-emoji-picker.js')),
+    _isMobileApp: true,
     currentChannel: null,
     socket: { on() {} },
     _e2ePwPendingAction: null,
@@ -74,7 +83,7 @@ async function setup() {
   app._bindAppChrome();
   app._initPermMatrix();
   const press = () => [...keydown].forEach((fn) => fn({ key: 'Escape', preventDefault() {}, stopPropagation() {} }));
-  return { app, els, body, press };
+  return { app, els, body, press, posted };
 }
 
 test.afterEach(() => {
@@ -181,4 +190,96 @@ test('Escape answers the prompt dialog as Cancel with focus outside its box', as
   const waiting = Symbol('waiting');
   assert.equal(await Promise.race([answer, new Promise((r) => setTimeout(r, 20, waiting))]), null);
   assert.deepEqual(body, []);
+});
+
+// Back in the mobile app looked for an 'open' class on the voice settings,
+// a #gif-panel and an <emoji-picker> tag, none of which the page has. With
+// one of them open and nothing above it, Back left it open and told the
+// shell that nothing was left to close.
+for (const [name, id] of [
+  ['GIF picker', 'gif-picker'],
+  ['emoji picker', 'emoji-picker'],
+]) {
+  test(`Back in the mobile app closes the ${name}`, async () => {
+    const { app, els, posted } = await setup();
+    els[id].style.display = 'flex';
+    app._handleMobileBack();
+    assert.equal(els[id].style.display, 'none');
+    assert.deepEqual(posted, []);
+    app._handleMobileBack();
+    assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+  });
+}
+
+// On a phone the voice settings are in the right drawer. Back closed the
+// drawer and left them open in it.
+test('Back in the mobile app closes the voice settings, then their drawer', async () => {
+  const { app, els, posted } = await setup();
+  window.innerWidth = 390;
+  const open = new Set(['mobile-right-open']);
+  document.getElementById('app-body').classList = {
+    contains: (c) => open.has(c),
+    remove: (...c) => c.forEach((n) => open.delete(n)),
+  };
+  els['voice-settings-panel'].style.display = '';
+  app._handleMobileBack();
+  assert.equal(els['voice-settings-panel'].style.display, 'none');
+  assert.deepEqual([...open], ['mobile-right-open']);
+  app._handleMobileBack();
+  assert.deepEqual([...open], []);
+  assert.deepEqual(posted, []);
+  app._handleMobileBack();
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+// The drawer's ✕, a tap beside it or a swipe closes it and leaves the voice
+// settings open in it, out of sight.
+test('Back in the mobile app passes over the voice settings in a closed drawer', async () => {
+  const { app, els, posted } = await setup();
+  window.innerWidth = 390;
+  els['voice-settings-panel'].style.display = '';
+  app._handleMobileBack();
+  assert.equal(els['voice-settings-panel'].style.display, '');
+  assert.deepEqual(posted, [{ type: 'haven:back-exhausted' }]);
+});
+
+// Wider than 900px the right sidebar is in the page, not in a drawer.
+test('Back in the mobile app turns off the voice settings button with its panel', async () => {
+  const { app, els, posted } = await setup();
+  window.innerWidth = 1280;
+  const lit = new Set(['active']);
+  document.getElementById('voice-settings-toggle').classList = { remove: (c) => lit.delete(c) };
+  els['voice-settings-panel'].style.display = '';
+  app._handleMobileBack();
+  assert.equal(els['voice-settings-panel'].style.display, 'none');
+  assert.deepEqual([...lit], []);
+  assert.deepEqual(posted, []);
+});
+
+// Opened from a thread or the DM pop-out, either picker moves to the page
+// itself while open, and its own close puts it back.
+test('Back in the mobile app puts the GIF picker back where it came from', async () => {
+  const { app, els } = await setup();
+  const picker = els['gif-picker'];
+  const floating = new Set(['gif-picker-floating']);
+  const home = [];
+  picker.classList = { contains: (c) => floating.has(c), remove: (c) => floating.delete(c) };
+  picker.style.display = 'flex';
+  app._gifPickerHome = { parent: { insertBefore: (n) => home.push(n) }, next: null };
+  app._handleMobileBack();
+  assert.equal(picker.style.display, 'none');
+  assert.deepEqual(home, [picker]);
+  assert.equal(app._gifPickerHome, null);
+});
+
+test('Back in the mobile app puts the emoji picker back where it came from', async () => {
+  const { app, els } = await setup();
+  const picker = els['emoji-picker'];
+  const home = [];
+  picker.style = { display: 'flex', removeProperty() {} };
+  picker._havenOrigParent = { appendChild: (n) => home.push(n) };
+  app._handleMobileBack();
+  assert.equal(picker.style.display, 'none');
+  assert.deepEqual(home, [picker]);
+  assert.equal(picker._havenOrigParent, null);
 });
