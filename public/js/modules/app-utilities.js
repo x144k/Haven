@@ -38,7 +38,7 @@ async _bootstrapChannelPrefs() {
     });
     if (!resp.ok) { this._channelPrefsSynced = false; return; }
     const { muted: serverMuted = [], all: serverAll = [] } = await resp.json();
-    const local = JSON.parse(localStorage.getItem('haven_muted_channels') || '[]');
+    const local = JSON.parse(localStorage.getItem('haven_muted_channels') || '[]').filter(c => !serverAll.includes(c));
     const union = Array.from(new Set([...serverMuted, ...local]));
     localStorage.setItem('haven_muted_channels', JSON.stringify(union));
     localStorage.setItem('haven_unmuted_channels', JSON.stringify(Array.from(new Set([...serverAll, ...this._readChannelList('haven_unmuted_channels')])).filter(c => !union.includes(c))));

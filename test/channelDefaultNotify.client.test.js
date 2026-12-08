@@ -6,6 +6,7 @@ const test = require('node:test');
 const { pathToFileURL } = require('node:url');
 
 const load = async () => (await import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'modules', 'app-server-mute.js')).href)).default;
+const loadUtilities = async () => (await import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'modules', 'app-utilities.js')).href)).default;
 
 const makeApp = async (channels, stored = {}) => {
   const mod = await load();
@@ -48,6 +49,23 @@ test('toggling mute records the choice so the default stops applying', async () 
   app._setChannelMuted('a', true);
   assert.equal(store.haven_unmuted_channels, '[]');
   assert.equal(app._channelNotifyLevel('a'), 'muted');
+});
+
+test('an unmute from another device beats a mute this device still remembers', async () => {
+  const { app, store } = await makeApp(chans, { haven_token: 'tok', haven_muted_channels: '["memes","lfg"]' });
+  app._bootstrapChannelPrefs = (await loadUtilities())._bootstrapChannelPrefs;
+  const sent = [];
+  global.fetch = (url, opts = {}) => {
+    sent.push([opts.method || 'GET', url, opts.body]);
+    return Promise.resolve({ ok: true, json: async () => ({ muted: [], all: ['memes'] }) });
+  };
+  await app._bootstrapChannelPrefs();
+  assert.equal(store.haven_muted_channels, '["lfg"]');
+  assert.equal(store.haven_unmuted_channels, '["memes"]');
+  assert.deepEqual(sent, [
+    ['GET', '/api/user/channel-prefs', undefined],
+    ['PUT', '/api/user/channel-prefs/muted', '{"codes":["lfg"]}'],
+  ], 'a mute the server never heard of still goes up');
 });
 
 test('a mentions default only lets mentions, replies and DMs make noise', async () => {
