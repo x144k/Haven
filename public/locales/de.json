@@ -178,7 +178,6 @@
     "page_title": "Haven | Anmeldung"
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "Server",
       "join_channel": "Einem Kanal beitreten",
@@ -223,8 +222,6 @@
       "effect_speed": "Effektgeschwindigkeit",
       "layout": "Layout",
       "layout_original": "Original",
-      "braid_layout": "Geflochtenes Layout",
-      "compact_layout": "Kompaktes Layout",
       "match_theme": "An Theme anpassen",
       "no_effects": "Keine Effekte",
       "sacred_intensity": "Heilige Intensität",
@@ -306,9 +303,6 @@
       "upload_held_failed_other": "{{count}} Dateien konnten nicht verarbeitet werden.",
       "link": "Link",
       "embed_full": "Voll",
-      "embed_medium": "Mittel",
-      "embed_small": "Klein",
-      "embed_size_hint": "Größe der Einbettung (unter Einstellungen ▸ Linkvorschauen deaktivieren)",
       "collapse": "Einklappen",
       "loop": "Wiederholen",
       "loop_on": "Wird wiederholt (klicken zum Beenden)"
@@ -524,10 +518,7 @@
     "undeafen": "Taubschaltung aufheben",
     "screen_share": "Bildschirm teilen",
     "stop_share": "Teilen beenden",
-    "kicked_user": "{{user}} aus dem Sprachchat gekickt",
-    "full": "Sprachchat ist voll ({{current}}/{{max}})",
     "disabled": "Sprachchat ist in diesem Kanal deaktiviert",
-    "screen_share_disabled": "Bildschirmteilen ist in diesem Kanal deaktiviert",
     "streams_disabled": "Streams sind in diesem Kanal deaktiviert",
     "music_disabled": "Musik ist in diesem Kanal deaktiviert",
     "joined": "Sprachchat beigetreten",
@@ -651,25 +642,11 @@
     "topic_bar_show": "Themenleiste anzeigen",
     "sort_group": "Diese Gruppe sortieren",
     "quick_switcher_placeholder": "Zu Kanal oder Direktnachricht springen …",
-    "temp_voice_channel": "Temporärer Sprachkanal",
     "create_temp_channel": "Temporären Kanal erstellen",
     "create_temp_channel_title": "Temporären Sprachkanal erstellen",
     "create_temp_channel_hint": "Namen für den temporären Kanal eingeben",
-    "temp_channel_deleted": "Temporärer Kanal gelöscht (alle haben ihn verlassen)",
     "drag_to_reorder": "Zum Neuanordnen ziehen",
     "nested_unread": "Ungelesene Nachrichten in Unterkanälen"
-  },
-  "channel": {
-    "server_joined": "Servercode akzeptiert — {{count}} Kanal/Kanälen beigetreten",
-    "errors": {
-      "name_required": "Kanalname erforderlich",
-      "name_too_long": "Kanalname zu lang (max. 50)",
-      "name_invalid_chars": "Kanalname enthält ungültige Zeichen",
-      "invalid_code_format": "Ungültiges Kanalcode-Format",
-      "not_a_member": "Kein Mitglied dieses Kanals",
-      "text_disabled": "Textnachrichten sind in diesem Kanal deaktiviert",
-      "media_disabled": "Medien-Uploads sind in diesem Kanal deaktiviert"
-    }
   },
   "permissions": {
     "errors": {
@@ -723,11 +700,6 @@
     "view_audit_log": "Prüfprotokoll anzeigen",
     "manage_display_names": "Anzeigenamen verwalten",
     "use_ferry": "An Discord senden (Ferry)"
-  },
-  "slowmode": {
-    "wait": "Langsam-Modus — {{seconds}}s warten, bevor eine weitere Nachricht gesendet wird",
-    "too_many_requests": "Langsamer — zu viele Anfragen",
-    "muted_for": "Du bist noch {{minutes}} Minute(n) lang stummgeschaltet"
   },
   "welcome": {
     "title": "Willkommen bei Haven",
@@ -862,7 +834,6 @@
     "stream_mute": "Stream-Audio stummschalten/aufheben",
     "stream_volume": "Stream-Lautstärke (0–200%)",
     "pop_back_in": "Wieder einklappen",
-    "show_music_player": "Klicken, um den Musik-Player anzuzeigen",
     "music_pip_minimize": "Minimieren (zurück zum Panel)",
     "select_channel_first": "Zuerst einen Kanal auswählen",
     "uploads_disabled": "Medien-Uploads sind in diesem Kanal deaktiviert",
@@ -879,8 +850,6 @@
     "music_seeked": "Wiedergabeposition geändert.",
     "soundboard_disabled": "Das Soundboard ist für diesen Sprachkanal deaktiviert",
     "image_too_large": "Bild zu groß (max. {{maxMb}} MB)",
-    "max_images": "Maximal 5 Bilder auf einmal",
-    "max_files": "Maximal 5 Dateien auf einmal",
     "max_attachments": "Maximal 5 Anhänge auf einmal",
     "max_attachments_n": "Maximal {{n}} Anhänge auf einmal",
     "remove": "Entfernen",
@@ -904,17 +873,14 @@
     "direct_message": "Direktnachricht",
     "more_actions": "Weitere Aktionen",
     "flappy_score_title": "Flappy Container: {{score}}",
-    "you_tag": "du",
     "view_full_bio": "Vollständige Bio anzeigen",
     "show_less": "Weniger anzeigen",
     "no_bio": "Noch keine Bio — klicke auf Profil bearbeiten, um eine hinzuzufügen",
-    "edit_nickname": "Spitzname bearbeiten",
     "set_nickname": "Spitzname festlegen",
     "edit_profile": "Profil bearbeiten",
     "message_btn": "Nachricht",
     "profile_roles_label": "Rollen",
     "member_since_label": "Mitglied seit",
-    "streaming_live": "LIVE",
     "streaming_no_viewers": "Streamt",
     "streaming_viewers_one": "Streamt · {{count}} Zuschauer",
     "streaming_viewers_other": "Streamt · {{count}} Zuschauer",
@@ -934,7 +900,6 @@
       "mute": "Stummschalten",
       "ban": "Bannen",
       "delete_user": "Nutzer löschen",
-      "transfer_admin": "Admin übertragen",
       "add_to_channel": "Zum Kanal hinzufügen",
       "unmute": "Stummschaltung aufheben",
       "reset_password": "Passwort zurücksetzen"
@@ -959,8 +924,6 @@
     "display_name_reset": "Anzeigename zurückgesetzt",
     "display_name_updated": "Anzeigename geändert zu „{{name}}“",
     "no_search_matches": "Keine passenden Mitglieder",
-    "no_invite_channels": "Keine Kanäle zum Einladen verfügbar",
-    "add_to_channel_title": "{{name}} zum Kanal hinzufügen",
     "guest_badge": "GAST",
     "guest_hint": "Temporäres Gastkonto",
     "notes_to_self": "Eigene Notizen",
@@ -1054,7 +1017,6 @@
       "unknown": "Unbekannter Fehler",
       "key_fetch_failed": "Serverfehler beim Abrufen des Push-Schlüssels"
     },
-    "flash_download_failed": "Download fehlgeschlagen",
     "hide_server_address": "Serveradresse ausblenden",
     "show_server_address": "Serveradresse anzeigen",
     "performance_hud": "FPS: {{fps}}  Heap: {{memory}} MB  DOM: {{dom}}{{rgb}}"
@@ -1092,8 +1054,6 @@
   },
   "status_bar": {
     "server": "Server",
-    "voice": "Sprachchat",
-    "voice_off": "Aus",
     "ping": "Ping",
     "ping_unit": "ms",
     "channel": "Kanal",
@@ -1108,8 +1068,6 @@
   "settings": {
     "title": "Einstellungen",
     "nav": {
-      "user_group": "Nutzer",
-      "language": "Sprache",
       "layout": "Layout",
       "sounds": "Töne",
       "push": "Push",
@@ -1120,7 +1078,6 @@
       "plugins": "Plugins & Themes",
       "shortcuts": "Tastenkürzel",
       "desktop_app": "Desktop-App",
-      "admin_group": "Admin",
       "branding": "Branding",
       "presence": "Präsenz & Aktivität",
       "tos": "Nutzungsbedingungen",
@@ -1197,7 +1154,6 @@
       "more_info": "Mehr Infos"
     },
     "language_section": {
-      "title": "Sprache",
       "label": "Sprache",
       "auto": "Automatisch",
       "hint": "Änderungen werden sofort übernommen"
@@ -1227,17 +1183,6 @@
         "compact": "Schaltflächen in einer einzigen Plus-Schaltfläche bündeln",
         "compact_hint": "Upload, Emoji, GIF und weitere Optionen befinden sich hinter einer einzelnen Plus-Schaltfläche am Anfang des Nachrichtenfelds, damit das Eingabefeld mehr Platz erhält."
       }
-    },
-    "font_size": {
-      "title": "Schriftgröße",
-      "small": "Klein",
-      "small_hint": "Klein — 13px Basis",
-      "normal": "Normal",
-      "normal_hint": "Normal — 15px Basis (Standard)",
-      "large": "Groß",
-      "large_hint": "Groß — 17px Basis",
-      "xl": "XL",
-      "xl_hint": "Extra groß — 20px Basis"
     },
     "image_display": {
       "title": "Bildanzeige",
@@ -1437,7 +1382,6 @@
       "hide_menu_bar_hint": "Symbolleiste „Datei / Bearbeiten / Ansicht / Fenster / Hilfe“ ausblenden. Drücke Alt, um sie vorübergehend anzuzeigen."
     },
     "admin": {
-      "title": "Admin",
       "branding_title": "Server-Branding",
       "presence_title": "Präsenz & Aktivität",
       "auto_away_visible": "Sichtbarer Tab (Minuten)",
@@ -1675,21 +1619,16 @@
       "roles_none_yet": "Noch keine Rollen",
       "roles_select_dropdown": "-- Rolle auswählen --",
       "roles_assigning_to": "Rolle wird zugewiesen an: {{name}}",
-      "roles_revoked_badge": "Keine ✎",
       "roles_select_user": "← Nutzer auswählen",
       "roles_select_channel": "← Kanal auswählen",
       "roles_no_users": "Keine Nutzer gefunden",
       "roles_no_role": "Keine Rolle",
       "roles_no_shared_channels": "Keine gemeinsamen Kanäle",
-      "roles_modified_badge": "Geändert",
-      "roles_current_label": "Aktuell",
-      "roles_assign_label": "Rolle zuweisen",
       "roles_level_label": "Ebene",
       "roles_level_max_hint": "(unabhängig vom Preset, max. {{maxLevel}})",
       "roles_preset_default": "Preset-Standard: {{level}}",
       "roles_apply_to_subs": "Rolle auf alle Unterkanäle anwenden",
       "roles_perms_label": "Rollenberechtigungen",
-      "roles_perms_customize_hint": "(umschalten zum Anpassen)",
       "roles_server_wide": "Serverweit",
       "roles_save_errors": "{{count}} Fehler: {{error}}",
       "roles_changes_saved_one": "{{count}} Rollenänderung gespeichert",
@@ -2214,7 +2153,6 @@
       "tunnel_error": "Tunnel-Fehler",
       "tunnel_status_error": "Status konnte nicht überprüft werden",
       "tunnel_active_title": "Tunnel ist aktiv – zum Kopieren klicken",
-      "save_notice": "Die folgenden Änderungen werden erst angewendet, wenn du auf <strong>Einstellungen speichern</strong> klickst.",
       "default_locale": "Standardsprache",
       "no_locale": "Automatisch erkennen (Browser)",
       "default_locale_hint": "Neue Benutzer sehen Haven bei ihrem ersten Besuch in dieser Sprache. Sie können weiterhin selbst eine andere Sprache auswählen.",
@@ -2701,7 +2639,6 @@
       "avatar_edit_animated": "Animierte Bilder können nicht bearbeitet werden.",
       "border_title": "Rahmen",
       "border_hint": "JPG, PNG, GIF (auch animiert!), WebP · Max. 2 MB",
-      "crop_btn": "Zuschneiden",
       "edit_btn": "Bearbeiten",
       "animate_title": "Animiertes Profil",
       "animate_trigger": "Auslöser",
@@ -2947,7 +2884,6 @@
       "group_builtin": "Integriert",
       "group_custom": "Benutzerdefiniert",
       "preview_btn": "Vorschau",
-      "builtin_locked_title": "Integrierter Ton — kann nicht entfernt werden",
       "rename_btn": "Umbenennen",
       "delete_btn": "Löschen",
       "show_hidden": "Ausgeblendete anzeigen",
@@ -3050,7 +2986,6 @@
       "title": "Von Discord importieren",
       "file_tab": "Datei hochladen",
       "connect_tab": "Mit Discord verbinden",
-      "dropzone_text": "Datei hier ablegen oder durchsuchen",
       "dropzone_hint": ".json oder .zip — bis zu 500 MB",
       "uploading": "Wird hochgeladen...",
       "token_placeholder": "Discord-Token hier einfügen",
@@ -3059,7 +2994,6 @@
       "pick_server": "Server zum Importieren auswählen:",
       "select_channels": "Kanäle zum Abrufen auswählen:",
       "deselect_all": "Auswahl aufheben",
-      "select_all": "Alle auswählen",
       "fetch_btn": "Nachrichten abrufen",
       "back_to_servers": "← Zurück zu Servern",
       "preview_select_hint": "Kanäle zum Importieren auswählen. Du kannst sie vor dem Import umbenennen.",
@@ -3148,7 +3082,6 @@
       "no_match": "Keine Konten entsprechen diesen Filtern.",
       "match_count": "{n} Konto/Konten entsprechen den Filtern.",
       "capped": "Die ersten 2.000 werden angezeigt",
-      "and_more": "… und weitere",
       "msgs": "{n} Nachrichten",
       "has_activity": "Dieses Konto hat Nachrichten gesendet und gehört wahrscheinlich einer echten Person.",
       "select_all": "Alle",
@@ -3182,8 +3115,7 @@
       "exceeds_frame": "Der Rahmen ist größer als das Profilbild. Änderungen verworfen.",
       "no_edits": "Noch keine Bearbeitungen",
       "undo": "Diese und spätere Bearbeitungen rückgängig machen",
-      "discard": "Verwerfen",
-      "reset": "Zurücksetzen"
+      "discard": "Verwerfen"
     },
     "role_gate_notice": {
       "title": "Der Kanalzugriff funktioniert jetzt anders",
@@ -3401,7 +3333,6 @@
   "context_menu": {
     "channel": {
       "mute": "Kanal stummschalten",
-      "unmute": "Stummschaltung aufheben",
       "join_voice": "Sprachchat beitreten",
       "disconnect_voice": "Sprachchat trennen",
       "leave": "Kanal verlassen",
@@ -3423,9 +3354,7 @@
     },
     "dm": {
       "mute": "DM stummschalten",
-      "unmute": "DM Stummschaltung aufheben",
       "delete": "DM löschen",
-      "copy_link": "Direktnachrichten-Link kopieren",
       "mark_read": "Als gelesen markieren"
     }
   },
@@ -3526,7 +3455,6 @@
     "open_tab": "In neuem Tab öffnen",
     "edit": "Server bearbeiten",
     "remove": "Entfernen",
-    "sync_success": "Serverliste synchronisiert",
     "sync_failed": "Synchronisierung fehlgeschlagen"
   },
   "common": {
@@ -3598,12 +3526,7 @@
       "note": "Keine Zahlung erforderlich — GIPHYs kostenloser Tarif ist für einen privaten Server großzügig genug.",
       "saved": "Gespeichert! GIFs werden geladen…",
       "unavailable_title": "GIF-Suche nicht verfügbar",
-      "unavailable_desc": "Ein Admin muss den GIPHY API-Schlüssel einrichten, bevor die GIF-Suche funktioniert.",
-      "provider": "GIF-Anbieter",
-      "tenor_powered_by": "Tenor wird für neue Einrichtungsprozesse nicht mehr unterstützt. Verwende stattdessen einen GIPHY-API-Schlüssel.",
-      "tenor_step_1": "Gehe zu <a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a> und erstelle ein Projekt oder wähle eines aus",
-      "tenor_step_2": "Aktiviere die <b>Tenor API</b> und öffne dann <b>Anmeldedaten</b> → <b>Anmeldedaten erstellen</b> → <b>API-Schlüssel</b>",
-      "tenor_step_3": "Kopiere den API-Schlüssel und füge ihn unten ein"
+      "unavailable_desc": "Ein Admin muss den GIPHY API-Schlüssel einrichten, bevor die GIF-Suche funktioniert."
     },
     "powered_by": "Unterstützt von {{provider}}",
     "load_failed": "GIFs konnten nicht geladen werden"
@@ -3826,7 +3749,6 @@
       "init_error": "Fehler beim Initialisieren von Ruffle: {{error}}",
       "no_file": "Keine SWF-Datei angegeben",
       "emulator_failed": "Ruffle-Flash-Emulator konnte nicht geladen werden.",
-      "check_connection": "Prüfe deine Internetverbindung.",
       "not_installed": "Möglicherweise fehlt die Datei auf dem Server. Der Serverbetreiber kann sie installieren, indem er im Haven-Ordner „npm install“ ausführt."
     },
     "io": {
@@ -3988,7 +3910,6 @@
     "add_new": "Neuen Tag „{{name}}“ hinzufügen",
     "search_placeholder": "Tags suchen …",
     "none_found": "Keine passenden Tags",
-    "type_to_search": "Suchbegriff für Tags eingeben",
     "none_yet": "Noch keine Tags",
     "search_for": "Nach Tag „{{name}}“ suchen",
     "search_removed": "Trotzdem suchen",
@@ -4035,7 +3956,6 @@
     "name_placeholder": "Name der Persona",
     "upload_avatar": "Profilbild hochladen",
     "create": "Erstellen",
-    "avatar_too_large": "Das Profilbild muss kleiner als 2 MB sein",
     "name_required": "Name erforderlich",
     "save_failed": "Persona konnte nicht gespeichert werden",
     "dropdown_none": "Noch keine Personas",
@@ -4114,7 +4034,6 @@
     "reply_placeholder": "Antworten …",
     "send": "Senden",
     "self_title": "{{name}} (du)",
-    "offline_away": "Offline / Abwesend",
     "no_messages": "Noch keine Nachrichten.",
     "safety_notice": "Haven kann die Identität anderer Personen nicht bestätigen. Benutzernamen sind nicht eindeutig. Vergewissere dich daher, dass du die Person wirklich kennst, bevor du etwas teilst.",
     "safety_dismiss": "Verstanden, nicht erneut anzeigen",

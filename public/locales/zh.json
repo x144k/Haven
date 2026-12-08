@@ -182,7 +182,6 @@
     }
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "服务器",
       "join_channel": "加入频道",
@@ -224,8 +223,6 @@
       "layout": "布局",
       "effect_overlay": "效果叠加",
       "layout_original": "原始",
-      "braid_layout": "编织布局",
-      "compact_layout": "紧凑布局",
       "close": "关闭",
       "speed": "速度",
       "vibrancy": "鲜艳度",
@@ -339,9 +336,6 @@
       "upload_held_failed_other": "{{count}} 个文件无法处理。",
       "link": "链接",
       "embed_full": "完整",
-      "embed_medium": "中等",
-      "embed_small": "小",
-      "embed_size_hint": "嵌入尺寸（可用 设置 ▸ 链接预览 关闭）",
       "collapse": "折叠",
       "embed_volume": "音量",
       "protected_no_delete": "该消息受保护。请先取消保护。",
@@ -615,10 +609,7 @@
     "undeafen": "取消闭麦",
     "screen_share": "共享屏幕",
     "stop_share": "停止共享",
-    "kicked_user": "已将 {{user}} 踢出语音",
-    "full": "语音已满（{{current}}/{{max}}）",
     "disabled": "此频道已禁用语音",
-    "screen_share_disabled": "此频道已禁用屏幕共享",
     "streams_disabled": "此频道已禁用推流",
     "music_disabled": "此频道已禁用音乐",
     "joined": "已加入语音聊天",
@@ -816,11 +807,9 @@
     "cleanup_exempt_title": "免除自动清理",
     "muted_unsubscribed": "已静音 / 已退订",
     "temporary_expires": "临时频道，{{date}} 过期",
-    "temp_voice_channel": "临时语音频道",
     "create_temp_channel": "创建临时频道",
     "create_temp_channel_title": "创建临时语音频道",
     "create_temp_channel_hint": "输入临时频道名称",
-    "temp_channel_deleted": "临时频道已删除（所有人已离开）",
     "expand_collapse": "展开/折叠子频道",
     "channel_options": "频道选项",
     "unknown_user": "未知",
@@ -833,25 +822,12 @@
     "drag_to_reorder": "拖动以重新排序",
     "nested_unread": "内有未读消息"
   },
-  "channel": {
-    "server_joined": "服务器代码已接受。已加入 {{count}} 个频道",
-    "errors": {
-      "name_required": "频道名称必填",
-      "name_too_long": "频道名称过长（最多 50）",
-      "name_invalid_chars": "频道名称包含无效字符",
-      "invalid_code_format": "频道代码格式无效",
-      "not_a_member": "你不是此频道成员",
-      "text_disabled": "此频道已禁用文本消息",
-      "media_disabled": "此频道已禁用媒体上传"
-    }
-  },
   "tags": {
     "attachment_tags": "标签",
     "add_tag": "添加标签",
     "add_new": "添加新标签“{{name}}”",
     "search_placeholder": "搜索标签…",
     "none_found": "没有匹配的标签",
-    "type_to_search": "输入以搜索标签",
     "none_yet": "暂无标签",
     "search_for": "搜索标签“{{name}}”",
     "search_removed": "仍然搜索",
@@ -915,11 +891,6 @@
     "manage_display_names": "管理显示名称",
     "use_ferry": "发送到 Discord（Ferry）",
     "manage_badges": "管理徽章"
-  },
-  "slowmode": {
-    "wait": "慢速模式：请等待 {{seconds}} 秒后再发送下一条消息",
-    "too_many_requests": "请慢一点：请求过于频繁",
-    "muted_for": "你仍被禁言 {{minutes}} 分钟"
   },
   "welcome": {
     "title": "欢迎使用 Haven",
@@ -1063,7 +1034,6 @@
     "stream_mute": "静音/取消推流音频",
     "stream_volume": "推流音量（0-200%）",
     "pop_back_in": "收回",
-    "show_music_player": "点击显示音乐播放器",
     "music_pip_minimize": "最小化（回到面板）",
     "select_channel_first": "请先选择频道",
     "uploads_disabled": "此频道已禁用媒体上传",
@@ -1071,8 +1041,6 @@
     "file_too_large": "文件过大（最大 {{maxMb}} MB）",
     "file_type_blocked": "此服务器不允许上传 .{{ext}} 文件",
     "image_too_large": "图片过大（最大 {{maxMb}} MB）",
-    "max_images": "一次最多 5 张图片",
-    "max_files": "一次最多 5 个文件",
     "max_attachments": "一次最多 5 个附件",
     "max_attachments_n": "一次最多 {{n}} 个附件",
     "remove": "移除",
@@ -1096,17 +1064,14 @@
     "direct_message": "私信",
     "more_actions": "更多操作",
     "flappy_score_title": "Flappy Container：{{score}}",
-    "you_tag": "你",
     "view_full_bio": "查看完整简介",
     "show_less": "收起",
     "no_bio": "暂无简介。点击“编辑资料”添加",
-    "edit_nickname": "编辑昵称",
     "set_nickname": "设置昵称",
     "edit_profile": "编辑资料",
     "message_btn": "发消息",
     "profile_roles_label": "身份组",
     "member_since_label": "加入时间",
-    "streaming_live": "直播中",
     "streaming_no_viewers": "推流中",
     "stream_click_to_watch": "点击观看",
     "streaming_viewers_one": "推流中 · {{count}} 位观众",
@@ -1134,8 +1099,7 @@
       "unmute": "解除禁言",
       "ban": "封禁",
       "delete_user": "删除用户",
-      "reset_password": "重置密码",
-      "transfer_admin": "转移管理员"
+      "reset_password": "重置密码"
     },
     "voice_menu": {
       "volume": "音量",
@@ -1151,8 +1115,6 @@
       "deafen_hint": "闭麦 = 他们听不到你"
     },
     "no_search_matches": "没有匹配的成员",
-    "no_invite_channels": "没有可邀请加入的频道",
-    "add_to_channel_title": "将 {{name}} 添加到频道",
     "guest_badge": "访客",
     "guest_hint": "临时访客账号",
     "notes_to_self": "给自己的笔记",
@@ -1225,7 +1187,6 @@
     "name_placeholder": "人设名称",
     "upload_avatar": "上传头像",
     "create": "创建",
-    "avatar_too_large": "头像必须小于 2 MB",
     "name_required": "名称必填",
     "save_failed": "保存人设失败",
     "dropdown_none": "暂无人设",
@@ -1398,7 +1359,6 @@
     "flash_download_btn": "下载 Flash 游戏",
     "flash_ask_admin": "请服务器管理员安装",
     "flash_downloading": "下载中…",
-    "flash_download_failed": "下载失败",
     "flash_install_result": "Flash 游戏：已安装 {{installed}}，已有 {{already}}，失败 {{errors}}",
     "flash_install_failed": "Flash 游戏：已安装 {{installed}}，失败 {{errors}}。原因：{{reason}}",
     "flash_download_http": "下载失败：服务器返回 HTTP {{status}}",
@@ -1455,8 +1415,6 @@
   },
   "status_bar": {
     "server": "服务器",
-    "voice": "语音",
-    "voice_off": "关闭",
     "ping": "延迟",
     "ping_unit": "毫秒",
     "channel": "频道",
@@ -1526,8 +1484,6 @@
       "admin": "管理"
     },
     "nav": {
-      "user_group": "用户",
-      "language": "语言",
       "localization": "本地化",
       "layout": "布局",
       "sounds": "声音",
@@ -1541,7 +1497,6 @@
       "extension_updates": "扩展更新",
       "shortcuts": "快捷键",
       "desktop_app": "桌面应用",
-      "admin_group": "管理",
       "server_updates": "服务器更新",
       "branding": "品牌",
       "presence": "在线状态与活动",
@@ -1621,7 +1576,6 @@
       "title": "本地化"
     },
     "language_section": {
-      "title": "语言",
       "label": "语言",
       "auto": "自动",
       "hint": "更改立即生效"
@@ -1778,17 +1732,6 @@
       "order": "工具栏槽位顺序",
       "reset": "重置",
       "hint": "适用于消息和话题的悬停操作栏。"
-    },
-    "font_size": {
-      "title": "字号",
-      "small": "小",
-      "small_hint": "小：基准 13px",
-      "normal": "正常",
-      "normal_hint": "正常：基准 15px（默认）",
-      "large": "大",
-      "large_hint": "大：基准 17px",
-      "xl": "特大",
-      "xl_hint": "特大：基准 20px"
     },
     "image_display": {
       "title": "图片显示",
@@ -2184,7 +2127,6 @@
       "linux_vaapi_hint": "仅 Linux。让 Haven 桌面版使用显卡的 VA-API 视频编码器进行屏幕共享，即使 Chromium 的驱动黑名单不允许也如此，包括 Nvidia 显卡。可降低共享时的 CPU 占用，但某些驱动会输出黑屏或损坏画面，因此默认关闭。需要重启生效。"
     },
     "admin": {
-      "title": "管理",
       "update_title": "服务器更新",
       "update_hint": "检查新的 Haven 发布版本并就地更新。服务器会自动创建更新前备份并自行重启。",
       "update_check_btn": "检查更新",
@@ -2681,7 +2623,6 @@
       "modmode_reset_btn": "↺ 重置布局",
       "save_btn": "保存设置",
       "save_hint": "更改仅在点击保存后生效。关闭（✕）以取消。",
-      "save_notice": "下方更改需要点击<strong>保存设置</strong>才能生效。",
       "login_title_hint": "显示在登录界面 HAVEN 标志下方的自定义标题。",
       "login_show_icon": "在登录页显示服务器图标",
       "login_show_banner": "用服务器横幅作为登录页背景",
@@ -2858,7 +2799,6 @@
         "lead_roles": "设置每个身份组能做什么。持有身份组的人获得其列中勾选的权限。等级、颜色和图标在“更多选项”下。",
         "lead_users": "用顶部按钮给人分配身份组。复选框显示此人能做什么。更改会仅为他们创建例外：优先于其身份组，且不改变身份组。",
         "level": "Lv. {{level}}",
-        "level_hint": "身份组排名。人们只能对排名低于自己的成员执行操作，自动管理会跳过达到或高于豁免等级的人。",
         "exception_added": "仅他们",
         "exception_removed": "从他们处移除",
         "exception_hint": "与其身份组所赋予的不同。这是为此人单独设置的。",
@@ -3004,21 +2944,16 @@
       "roles_none_yet": "暂无身份组",
       "roles_select_dropdown": "-- 选择身份组 --",
       "roles_assigning_to": "正在为以下用户分配身份组：{{name}}",
-      "roles_revoked_badge": "无 ✎",
       "roles_select_user": "← 选择用户",
       "roles_select_channel": "← 选择频道",
       "roles_no_users": "未找到用户",
       "roles_no_role": "无身份组",
       "roles_no_shared_channels": "没有共享频道",
-      "roles_modified_badge": "已修改",
-      "roles_current_label": "当前",
-      "roles_assign_label": "分配身份组",
       "roles_level_label": "等级",
       "roles_level_max_hint": "（与预设无关，最高 {{maxLevel}}）",
       "roles_preset_default": "预设默认：{{level}}",
       "roles_apply_to_subs": "将身份组应用到所有子频道",
       "roles_perms_label": "身份组权限",
-      "roles_perms_customize_hint": "（切换以自定义）",
       "roles_server_wide": "服务器范围",
       "roles_save_errors": "{{count}} 个错误：{{error}}",
       "roles_changes_saved_one": "已保存 {{count}} 项身份组更改",
@@ -3225,7 +3160,6 @@
       "no_match": "没有账号匹配这些筛选条件。",
       "match_count": "{n} 个账号匹配。",
       "capped": "仅显示前 2000 个",
-      "and_more": "…以及更多",
       "msgs": "{n} 条消息",
       "has_activity": "此账号发布过消息，很可能是真实用户",
       "select_all": "全选",
@@ -3347,7 +3281,6 @@
       "avatar_edit_animated": "动态图片无法编辑。",
       "border_title": "边框",
       "border_hint": "JPG、PNG、GIF（可动！）、WebP · 最大 2 MB",
-      "crop_btn": "裁剪",
       "edit_btn": "编辑",
       "animate_title": "动态资料",
       "animate_trigger": "触发",
@@ -3407,8 +3340,7 @@
       "exceeds_frame": "边框超出头像框，更改已丢弃",
       "no_edits": "尚无编辑",
       "undo": "撤销此编辑及之后的编辑",
-      "discard": "放弃",
-      "reset": "重置"
+      "discard": "放弃"
     },
     "admin_action": {
       "title": "管理用户",
@@ -3690,7 +3622,6 @@
       "group_builtin": "内置",
       "group_custom": "自定义",
       "preview_btn": "试听",
-      "builtin_locked_title": "内置声音（无法移除）",
       "rename_btn": "重命名",
       "delete_btn": "删除",
       "show_hidden": "显示隐藏项",
@@ -3813,7 +3744,6 @@
       "title": "从 Discord 导入",
       "file_tab": "上传文件",
       "connect_tab": "连接到 Discord",
-      "dropzone_text": "将文件拖到此处或浏览",
       "dropzone_hint": ".json 或 .zip，最大 500 MB",
       "uploading": "上传中…",
       "token_placeholder": "在此粘贴你的 Discord 令牌",
@@ -3822,7 +3752,6 @@
       "pick_server": "选择要导入的服务器：",
       "select_channels": "选择要获取的频道：",
       "deselect_all": "全不选",
-      "select_all": "全选",
       "fetch_btn": "获取消息",
       "back_to_servers": "← 返回服务器",
       "preview_select_hint": "选择要导入的频道。导入前可以重命名。",
@@ -4038,7 +3967,6 @@
   "context_menu": {
     "channel": {
       "mute": "静音频道",
-      "unmute": "取消静音频道",
       "copy_link": "复制频道链接",
       "join_voice": "加入语音",
       "disconnect_voice": "断开语音",
@@ -4060,8 +3988,6 @@
     },
     "dm": {
       "mute": "静音私信",
-      "unmute": "取消静音私信",
-      "copy_link": "复制私信链接",
       "delete": "删除私信",
       "mark_read": "标记为已读"
     }
@@ -4310,7 +4236,6 @@
     "open_tab": "在新标签页打开",
     "edit": "编辑服务器",
     "remove": "移除",
-    "sync_success": "服务器列表已同步",
     "sync_up_to_date": "服务器列表已是最新",
     "sync_updated": "服务器列表已更新：新增 {{added}}，移除 {{removed}}，重命名 {{renamed}}",
     "sync_failed": "同步失败",
@@ -4377,11 +4302,6 @@
     "search_failed": "搜索失败",
     "setup": {
       "title": "设置 GIF 搜索",
-      "provider": "GIF 提供方",
-      "tenor_powered_by": "新设置不再支持 Tenor。请改用 GIPHY API 密钥。",
-      "tenor_step_1": "打开 <a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a> 并创建（或选择）一个项目",
-      "tenor_step_2": "启用 <b>Tenor API</b>，然后打开 <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>",
-      "tenor_step_3": "复制 API 密钥并粘贴到下方",
       "powered_by": "GIF 搜索由 <strong>GIPHY</strong> 提供支持，需要免费 API 密钥。",
       "step_1": "打开 <a href=\"https://developers.giphy.com/\" target=\"_blank\" rel=\"noopener\">developers.giphy.com</a>",
       "step_2": "创建账号（或登录）",
@@ -4412,7 +4332,6 @@
       "init_error": "Ruffle 初始化错误：{{error}}",
       "no_file": "未指定 SWF 文件",
       "emulator_failed": "加载 Ruffle Flash 模拟器失败。",
-      "check_connection": "请检查网络连接。",
       "not_installed": "服务器可能缺少它。服务器运营者可在 Haven 文件夹中运行 npm install 来添加。"
     },
     "io": {
@@ -4550,7 +4469,6 @@
     "reply_placeholder": "回复…",
     "send": "发送",
     "self_title": "{{name}}（你）",
-    "offline_away": "离线 / 离开",
     "no_messages": "暂无消息。",
     "safety_notice": "Haven 无法验证任何人的身份。用户名不唯一，分享任何内容前请确认你确实认识对方。",
     "safety_dismiss": "知道了，不再显示",

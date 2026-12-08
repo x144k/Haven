@@ -181,7 +181,6 @@
     }
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "서버",
       "join_channel": "채널 참여",
@@ -223,8 +222,6 @@
       "layout": "레이아웃",
       "effect_overlay": "효과 오버레이",
       "layout_original": "기본",
-      "braid_layout": "브레이드 레이아웃",
-      "compact_layout": "컴팩트 레이아웃",
       "close": "닫기",
       "speed": "속도",
       "vibrancy": "채도",
@@ -316,9 +313,6 @@
       "upload_held_failed_other": "파일 {{count}}개를 처리하지 못했습니다.",
       "link": "링크",
       "embed_full": "크게",
-      "embed_medium": "보통",
-      "embed_small": "작게",
-      "embed_size_hint": "임베드 크기 (끄려면 설정 ▸ 링크 미리보기 사용)",
       "collapse": "접기",
       "loop": "반복 재생",
       "loop_on": "반복 중 (클릭하면 멈춤)"
@@ -549,10 +543,7 @@
     "undeafen": "헤드셋 켜기",
     "screen_share": "화면 공유",
     "stop_share": "공유 중지",
-    "kicked_user": "{{user}}님을 음성 채널에서 추방했습니다",
-    "full": "음성 채널이 가득 찼습니다 ({{current}}/{{max}})",
     "disabled": "이 채널에서는 음성이 비활성화되어 있습니다",
-    "screen_share_disabled": "이 채널에서는 화면 공유가 비활성화되어 있습니다",
     "streams_disabled": "이 채널에서는 스트림이 비활성화되어 있습니다",
     "music_disabled": "이 채널에서는 음악이 비활성화되어 있습니다",
     "joined": "음성 채팅에 참여했습니다",
@@ -716,11 +707,9 @@
     "cleanup_exempt_title": "자동 정리에서 제외됨",
     "muted_unsubscribed": "알림 꺼짐 / 구독 취소됨",
     "temporary_expires": "임시 채널, {{date}} 만료",
-    "temp_voice_channel": "임시 음성 채널",
     "create_temp_channel": "임시 채널 만들기",
     "create_temp_channel_title": "임시 음성 채널 만들기",
     "create_temp_channel_hint": "임시 채널 이름을 입력하세요",
-    "temp_channel_deleted": "임시 채널이 삭제되었습니다 (모두 나감)",
     "expand_collapse": "하위 채널 펼치기/접기",
     "channel_options": "채널 옵션",
     "unknown_user": "알 수 없음",
@@ -733,25 +722,12 @@
     "drag_to_reorder": "드래그하여 순서 변경",
     "nested_unread": "안에 읽지 않은 메시지 있음"
   },
-  "channel": {
-    "server_joined": "서버 코드가 승인되었습니다. 채널 {{count}}개에 참여했습니다",
-    "errors": {
-      "name_required": "채널 이름이 필요합니다",
-      "name_too_long": "채널 이름이 너무 깁니다 (최대 50자)",
-      "name_invalid_chars": "채널 이름에 사용할 수 없는 문자가 있습니다",
-      "invalid_code_format": "채널 코드 형식이 올바르지 않습니다",
-      "not_a_member": "이 채널의 멤버가 아닙니다",
-      "text_disabled": "이 채널에서는 텍스트 메시지가 비활성화되어 있습니다",
-      "media_disabled": "이 채널에서는 미디어 업로드가 비활성화되어 있습니다"
-    }
-  },
   "tags": {
     "attachment_tags": "태그",
     "add_tag": "태그 추가",
     "add_new": "새 태그 \"{{name}}\" 추가",
     "search_placeholder": "태그 검색…",
     "none_found": "일치하는 태그가 없습니다",
-    "type_to_search": "입력하여 태그 검색",
     "none_yet": "아직 태그가 없습니다",
     "search_for": "태그 \"{{name}}\" 검색",
     "search_removed": "그래도 검색",
@@ -805,11 +781,6 @@
     "delete_channel": "채널 삭제",
     "read_only_override": "읽기 전용 무시",
     "view_audit_log": "감사 로그 보기"
-  },
-  "slowmode": {
-    "wait": "슬로우 모드: {{seconds}}초 후에 다음 메시지를 보낼 수 있습니다",
-    "too_many_requests": "천천히 해 주세요: 요청이 너무 많습니다",
-    "muted_for": "{{minutes}}분 동안 더 뮤트 상태입니다"
   },
   "welcome": {
     "title": "Haven에 오신 것을 환영합니다",
@@ -953,7 +924,6 @@
     "stream_mute": "스트림 오디오 음소거/해제",
     "stream_volume": "스트림 볼륨 (0-200%)",
     "pop_back_in": "되돌리기",
-    "show_music_player": "클릭하여 음악 플레이어 표시",
     "music_pip_minimize": "최소화 (패널로 돌아가기)",
     "select_channel_first": "먼저 채널을 선택하세요",
     "uploads_disabled": "이 채널에서는 미디어 업로드가 비활성화되어 있습니다",
@@ -961,8 +931,6 @@
     "file_too_large": "파일이 너무 큽니다 (최대 {{maxMb}} MB)",
     "file_type_blocked": "이 서버에서는 .{{ext}} 파일을 업로드할 수 없습니다",
     "image_too_large": "이미지가 너무 큽니다 (최대 {{maxMb}} MB)",
-    "max_images": "한 번에 최대 5개의 이미지",
-    "max_files": "한 번에 최대 5개의 파일",
     "max_attachments": "한 번에 최대 5개의 첨부 파일",
     "max_attachments_n": "한 번에 최대 {{n}}개의 첨부 파일",
     "remove": "제거",
@@ -986,17 +954,14 @@
     "direct_message": "다이렉트 메시지",
     "more_actions": "더 보기",
     "flappy_score_title": "Flappy Container: {{score}}",
-    "you_tag": "나",
     "view_full_bio": "전체 소개 보기",
     "show_less": "간단히 보기",
     "no_bio": "아직 소개가 없습니다. 프로필 수정을 클릭하여 추가하세요",
-    "edit_nickname": "별명 수정",
     "set_nickname": "별명 설정",
     "edit_profile": "프로필 수정",
     "message_btn": "메시지",
     "profile_roles_label": "역할",
     "member_since_label": "가입일",
-    "streaming_live": "LIVE",
     "streaming_no_viewers": "방송 중",
     "stream_click_to_watch": "클릭하여 시청",
     "streaming_viewers_one": "방송 중 · 시청자 {{count}}명",
@@ -1024,8 +989,7 @@
       "unmute": "뮤트 해제",
       "ban": "차단",
       "delete_user": "사용자 삭제",
-      "reset_password": "비밀번호 재설정",
-      "transfer_admin": "관리자 권한 이전"
+      "reset_password": "비밀번호 재설정"
     },
     "voice_menu": {
       "volume": "볼륨",
@@ -1041,8 +1005,6 @@
       "deafen_hint": "헤드셋 음소거 = 상대방이 내 소리를 듣지 못함"
     },
     "no_search_matches": "일치하는 멤버가 없습니다",
-    "no_invite_channels": "초대할 수 있는 채널이 없습니다",
-    "add_to_channel_title": "{{name}}님을 채널에 추가",
     "guest_badge": "게스트",
     "guest_hint": "임시 게스트 계정",
     "notes_to_self": "나에게 쓰는 메모",
@@ -1108,7 +1070,6 @@
     "name_placeholder": "페르소나 이름",
     "upload_avatar": "아바타 업로드",
     "create": "만들기",
-    "avatar_too_large": "아바타는 2 MB 미만이어야 합니다",
     "name_required": "이름을 입력해야 합니다",
     "save_failed": "페르소나를 저장하지 못했습니다",
     "dropdown_none": "아직 페르소나가 없습니다",
@@ -1278,7 +1239,6 @@
     "flash_download_btn": "Flash 게임 다운로드",
     "flash_ask_admin": "서버 관리자에게 설치를 요청하세요",
     "flash_downloading": "다운로드 중…",
-    "flash_download_failed": "다운로드 실패",
     "flash_install_result": "Flash 게임: {{installed}}개 설치됨, {{already}}개 이미 있음, {{errors}}개 실패",
     "flash_install_failed": "Flash 게임: {{installed}}개 설치됨, {{errors}}개 실패. 원인: {{reason}}",
     "flash_download_http": "다운로드 실패: 서버가 HTTP {{status}}(으)로 응답했습니다",
@@ -1336,8 +1296,6 @@
   },
   "status_bar": {
     "server": "서버",
-    "voice": "음성",
-    "voice_off": "끔",
     "ping": "핑",
     "ping_unit": "ms",
     "channel": "채널",
@@ -1403,8 +1361,6 @@
   "settings": {
     "title": "설정",
     "nav": {
-      "user_group": "사용자",
-      "language": "언어",
       "layout": "레이아웃",
       "sounds": "사운드",
       "push": "푸시",
@@ -1416,7 +1372,6 @@
       "extension_updates": "확장 업데이트",
       "shortcuts": "단축키",
       "desktop_app": "데스크톱 앱",
-      "admin_group": "관리자",
       "server_updates": "서버 업데이트",
       "branding": "브랜딩",
       "members": "멤버",
@@ -1452,7 +1407,6 @@
       "more_info": "자세히"
     },
     "language_section": {
-      "title": "언어",
       "label": "언어",
       "hint": "변경 사항이 즉시 적용됩니다"
     },
@@ -1466,17 +1420,6 @@
         "spacious": "넓게",
         "spacious_hint": "넓게: 여백이 더 넓음"
       }
-    },
-    "font_size": {
-      "title": "글꼴 크기",
-      "small": "작게",
-      "small_hint": "작게: 기본 13px",
-      "normal": "보통",
-      "normal_hint": "보통: 기본 15px (기본값)",
-      "large": "크게",
-      "large_hint": "크게: 기본 17px",
-      "xl": "아주 크게",
-      "xl_hint": "아주 크게: 기본 20px"
     },
     "image_display": {
       "title": "이미지 표시",
@@ -1638,7 +1581,6 @@
       "force_sdr_hint": "HDR 모니터에서 색이 바래거나 과포화되는 문제를 해결합니다. 다시 시작해야 합니다."
     },
     "admin": {
-      "title": "관리자",
       "branding_title": "서버 브랜딩",
       "server_name": "서버 이름",
       "login_title": "로그인 제목",
@@ -1705,7 +1647,6 @@
       "modmode_reset_btn": "↺ 레이아웃 초기화",
       "save_btn": "설정 저장",
       "save_hint": "변경 사항은 저장을 클릭해야 적용됩니다. 취소하려면 닫기(✕)를 누르세요.",
-      "save_notice": "아래 변경 사항을 적용하려면 <strong>설정 저장</strong>을 클릭해야 합니다.",
       "login_title_hint": "로그인 화면의 HAVEN 로고 아래에 표시되는 사용자 지정 제목입니다.",
       "login_show_icon": "로그인 페이지에 서버 아이콘 표시",
       "login_show_banner": "서버 배너를 로그인 페이지 배경으로 사용",
@@ -1824,21 +1765,16 @@
       "roles_none_yet": "아직 역할이 없습니다",
       "roles_select_dropdown": "역할 선택",
       "roles_assigning_to": "역할 지정 대상: {{name}}",
-      "roles_revoked_badge": "없음 ✎",
       "roles_select_user": "← 사용자 선택",
       "roles_select_channel": "← 채널 선택",
       "roles_no_users": "사용자를 찾을 수 없습니다",
       "roles_no_role": "역할 없음",
       "roles_no_shared_channels": "공유 채널 없음",
-      "roles_modified_badge": "수정됨",
-      "roles_current_label": "현재",
-      "roles_assign_label": "역할 지정",
       "roles_level_label": "레벨",
       "roles_level_max_hint": "(프리셋과 별개, 최대 {{maxLevel}})",
       "roles_preset_default": "프리셋 기본값: {{level}}",
       "roles_apply_to_subs": "모든 하위 채널에 역할 적용",
       "roles_perms_label": "역할 권한",
-      "roles_perms_customize_hint": "(전환해서 사용자 지정)",
       "roles_server_wide": "서버 전체",
       "roles_save_errors": "오류 {{count}}개: {{error}}",
       "roles_changes_saved_one": "역할 변경 {{count}}건이 저장되었습니다",
@@ -2241,7 +2177,6 @@
       "group_builtin": "기본 제공",
       "group_custom": "사용자 지정",
       "preview_btn": "미리 듣기",
-      "builtin_locked_title": "기본 제공 사운드 (제거할 수 없음)",
       "rename_btn": "이름 변경",
       "delete_btn": "삭제"
     },
@@ -2337,7 +2272,6 @@
       "title": "Discord에서 가져오기",
       "file_tab": "파일 업로드",
       "connect_tab": "Discord에 연결",
-      "dropzone_text": "파일을 여기에 놓거나 찾아보기",
       "dropzone_hint": ".json 또는 .zip, 최대 500 MB",
       "uploading": "업로드하는 중...",
       "token_placeholder": "Discord 토큰을 여기에 붙여넣으세요",
@@ -2346,7 +2280,6 @@
       "pick_server": "가져올 서버를 선택하세요:",
       "select_channels": "가져올 채널을 선택하세요:",
       "deselect_all": "모두 선택 해제",
-      "select_all": "모두 선택",
       "fetch_btn": "메시지 가져오기",
       "back_to_servers": "← 서버 목록으로",
       "preview_select_hint": "가져올 채널을 선택하세요. 가져오기 전에 이름을 바꿀 수 있습니다.",
@@ -2388,7 +2321,6 @@
   "context_menu": {
     "channel": {
       "mute": "채널 알림 끄기",
-      "unmute": "채널 알림 켜기",
       "copy_link": "채널 링크 복사",
       "join_voice": "음성 참여",
       "disconnect_voice": "음성 연결 끊기",
@@ -2410,8 +2342,6 @@
     },
     "dm": {
       "mute": "DM 알림 끄기",
-      "unmute": "DM 알림 켜기",
-      "copy_link": "DM 링크 복사",
       "delete": "DM 삭제",
       "mark_read": "읽음으로 표시"
     }
@@ -2654,7 +2584,6 @@
     "open_tab": "새 탭에서 열기",
     "edit": "서버 편집",
     "remove": "제거",
-    "sync_success": "서버 목록을 동기화했습니다",
     "sync_up_to_date": "서버 목록이 최신 상태입니다",
     "sync_updated": "서버 목록 업데이트: {{added}}개 추가, {{removed}}개 제거, {{renamed}}개 이름 변경",
     "sync_failed": "동기화하지 못했습니다",
@@ -2721,11 +2650,6 @@
     "search_failed": "검색하지 못했습니다",
     "setup": {
       "title": "GIF 검색 설정",
-      "provider": "GIF 제공업체",
-      "tenor_powered_by": "Tenor는 더 이상 새로 설정할 수 없습니다. 대신 GIPHY API 키를 사용하세요.",
-      "tenor_step_1": "<a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a>으로 이동하여 프로젝트를 만들거나 선택하세요",
-      "tenor_step_2": "<b>Tenor API</b>를 사용 설정한 다음, <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>를 여세요",
-      "tenor_step_3": "API 키를 복사해 아래에 붙여넣으세요",
       "powered_by": "GIF 검색은 <strong>GIPHY</strong>에서 제공되며 무료 API 키가 필요합니다.",
       "step_1": "<a href=\"https://developers.giphy.com/\" target=\"_blank\" rel=\"noopener\">developers.giphy.com</a>으로 이동하세요",
       "step_2": "계정을 만드세요 (또는 로그인)",
@@ -2756,7 +2680,6 @@
       "init_error": "Ruffle 초기화 오류: {{error}}",
       "no_file": "지정된 SWF 파일이 없습니다",
       "emulator_failed": "Ruffle Flash 에뮬레이터를 불러오지 못했습니다.",
-      "check_connection": "인터넷 연결을 확인하세요.",
       "not_installed": "서버에 설치되어 있지 않을 수 있습니다. 서버 운영자가 Haven 폴더에서 npm install을 실행하면 추가할 수 있습니다."
     },
     "io": {
@@ -2885,7 +2808,6 @@
     "reply_placeholder": "답장…",
     "send": "보내기",
     "self_title": "{{name}} (나)",
-    "offline_away": "오프라인 / 자리 비움",
     "no_messages": "아직 메시지가 없습니다.",
     "safety_notice": "Haven은 누구의 신원도 확인할 수 없습니다. 이름은 고유하지 않으므로, 무언가를 공유하기 전에 대화 상대가 누구인지 확실히 알고 있는지 확인하세요.",
     "safety_dismiss": "확인했습니다. 다시 표시하지 않기",

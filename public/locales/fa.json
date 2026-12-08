@@ -181,7 +181,6 @@
     }
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "سرور‌ها",
       "join_channel": "عضو شدن در کانال",
@@ -223,8 +222,6 @@
       "layout": "چیدمان",
       "effect_overlay": "افکت پوشاننده",
       "layout_original": "اصلی",
-      "braid_layout": "چیدمان بافته",
-      "compact_layout": "چیدمان فشرده",
       "close": "بستن",
       "speed": "سرعت",
       "vibrancy": "درخشندگی",
@@ -310,9 +307,6 @@
       "cannot_play_file": "{{name}} در این مرورگر قابل پخش نیست",
       "link": "لینک",
       "embed_full": "کامل",
-      "embed_medium": "متوسط",
-      "embed_small": "کوچک",
-      "embed_size_hint": "اندازه پیش‌نمایش (برای خاموش کردن از تنظیمات ▸ پیش‌نمایش لینک‌ها استفاده کنید)",
       "collapse": "جمع کردن",
       "loop": "تکرار",
       "loop_on": "در حال تکرار (برای توقف کلیک کنید)"
@@ -541,10 +535,7 @@
     "undeafen": "لغو قطع صدا",
     "screen_share": "اشتراک‌گذاری صفحه",
     "stop_share": "توقف اشتراک‌گذاری",
-    "kicked_user": "{{user}} از تماس صوتی اخراج شد",
-    "full": "اتاق صوتی پر است ({{current}}/{{max}})",
     "disabled": "تماس صوتی در این کانال غیرفعال است",
-    "screen_share_disabled": "اشتراک‌گذاری صفحه در این کانال غیرفعال است",
     "streams_disabled": "استریم‌ها در این کانال غیرفعال هستند",
     "music_disabled": "پخش موسیقی در این کانال غیرفعال است",
     "joined": "در تماس صوتی عضو شد",
@@ -708,11 +699,9 @@
     "cleanup_exempt_title": "مستثنی از پاکسازی خودکار",
     "muted_unsubscribed": "بی‌صدا / لغو اشتراک",
     "temporary_expires": "موقت: به پایان رسیده در {{date}}",
-    "temp_voice_channel": "کانال صوتی موقت",
     "create_temp_channel": "ایجاد کانال موقت",
     "create_temp_channel_title": "ایجاد کانال صوتی موقت",
     "create_temp_channel_hint": "نامی برای کانال موقت وارد کنید",
-    "temp_channel_deleted": "کانال موقت حذف شد (همه خارج شدند)",
     "expand_collapse": "باز/بسته کردن زیرکانال‌ها",
     "channel_options": "گزینه‌های کانال",
     "unknown_user": "ناشناس",
@@ -725,25 +714,12 @@
     "drag_to_reorder": "برای تغییر ترتیب بکشید",
     "nested_unread": "پیام‌های خوانده‌نشده در داخل"
   },
-  "channel": {
-    "server_joined": "کد سرور پذیرفته شد: در {{count}} کانال عضو شدید",
-    "errors": {
-      "name_required": "نام کانال الزامی است",
-      "name_too_long": "نام کانال بیش از حد طولانی است (حداکثر ۵۰ کاراکتر)",
-      "name_invalid_chars": "نام کانال شامل کاراکترهای نامعتبر است",
-      "invalid_code_format": "فرمت کد کانال نامعتبر است",
-      "not_a_member": "عضو این کانال نیستید",
-      "text_disabled": "پیام‌های متنی در این کانال غیرفعال هستند",
-      "media_disabled": "بارگذاری رسانه در این کانال غیرفعال است"
-    }
-  },
   "tags": {
     "attachment_tags": "برچسب‌ها",
     "add_tag": "افزودن برچسب",
     "add_new": "افزودن برچسب جدید «{{name}}»",
     "search_placeholder": "جستجوی برچسب‌ها…",
     "none_found": "برچسب مطابقی یافت نشد",
-    "type_to_search": "برای جستجوی برچسب‌ها تایپ کنید",
     "none_yet": "هنوز برچسبی وجود ندارد",
     "search_for": "جستجوی برچسب «{{name}}»",
     "search_removed": "در هر صورت جستجو کن",
@@ -797,11 +773,6 @@
     "delete_channel": "حذف کانال‌ها",
     "read_only_override": "نادیده گرفتن حالت فقط‌خواندنی",
     "view_audit_log": "مشاهده گزارش فعالیت‌ها (Audit Log)"
-  },
-  "slowmode": {
-    "wait": "حالت آهسته: قبل از ارسال پیام دیگر {{seconds}} ثانیه صبر کنید",
-    "too_many_requests": "آهسته‌تر عمل کنید: تعداد درخواست‌ها بیش از حد است",
-    "muted_for": "شما برای {{minutes}} دقیقه دیگر بی‌صدا هستید"
   },
   "welcome": {
     "title": "به Haven خوش آمدید",
@@ -945,7 +916,6 @@
     "stream_mute": "بی‌صدا/صدادار کردن استریم",
     "stream_volume": "میزان صدا استریم (۰: ۲۰۰٪)",
     "pop_back_in": "بازگشت به داخل",
-    "show_music_player": "برای نمایش پخش کننده موسیقی کلیک کنید",
     "music_pip_minimize": "کوچک کردن (بازگشت به پنل)",
     "select_channel_first": "ابتدا یک کانال انتخاب کنید",
     "uploads_disabled": "بارگذاری رسانه در این کانال غیرفعال است",
@@ -953,8 +923,6 @@
     "file_too_large": "فایل بیش از حد بزرگ است (حداکثر {{maxMb}} MB)",
     "file_type_blocked": "بارگذاری فایل‌های .{{ext}} در این سرور مجاز نیست",
     "image_too_large": "تصویر خیلی بزرگ است (حداکثر {{maxMb}} مگابایت)",
-    "max_images": "حداکثر ۵ تصویر در یک زمان",
-    "max_files": "حداکثر ۵ فایل در یک زمان",
     "max_attachments": "حداکثر ۵ پیوست در یک زمان",
     "max_attachments_n": "حداکثر {{n}} پیوست در یک زمان",
     "remove": "حذف",
@@ -978,17 +946,14 @@
     "direct_message": "پیام مستقیم",
     "more_actions": "گزینه‌های بیشتر",
     "flappy_score_title": "Flappy Container: {{score}}",
-    "you_tag": "شما",
     "view_full_bio": "مشاهده کامل بیوگرافی",
     "show_less": "نمایش کمتر",
     "no_bio": "هنوز بیو وجود ندارد: برای افزودن آن روی ویرایش پروفایل کلیک کنید",
-    "edit_nickname": "ویرایش نام مستعار",
     "set_nickname": "تنظیم نام مستعار",
     "edit_profile": "ویرایش پروفایل",
     "message_btn": "پیام",
     "profile_roles_label": "نقش‌ها",
     "member_since_label": "عضو از زمان",
-    "streaming_live": "LIVE",
     "streaming_no_viewers": "در حال استریم",
     "stream_click_to_watch": "برای تماشا کلیک کنید",
     "streaming_viewers_one": "در حال استریم · {{count}} بیننده",
@@ -1016,8 +981,7 @@
       "unmute": "لغو بی‌صدا",
       "ban": "مسدود کردن",
       "delete_user": "حذف کاربر",
-      "reset_password": "بازنشانی رمز عبور",
-      "transfer_admin": "انتقال مدیر"
+      "reset_password": "بازنشانی رمز عبور"
     },
     "voice_menu": {
       "volume": "میزان صدا",
@@ -1033,8 +997,6 @@
       "deafen_hint": "قطع صدا = آن‌ها نمی‌توانند شما را بشنوند"
     },
     "no_search_matches": "هیچ عضوی مطابقت ندارد",
-    "no_invite_channels": "کانالی برای دعوت وجود ندارد",
-    "add_to_channel_title": "افزودن {{name}} به کانال",
     "guest_badge": "مهمان",
     "guest_hint": "حساب مهمان موقت",
     "notes_to_self": "یادداشت برای خود",
@@ -1100,7 +1062,6 @@
     "name_placeholder": "نام پرسونا",
     "upload_avatar": "بارگذاری آواتار",
     "create": "ایجاد",
-    "avatar_too_large": "آواتار باید کمتر از ۲ مگابایت باشد",
     "name_required": "نام الزامی است",
     "save_failed": "ذخیره پرسونا موفق نشد",
     "dropdown_none": "هنوز پرسونایی وجود ندارد",
@@ -1270,7 +1231,6 @@
     "flash_download_btn": "دانلود flash games",
     "flash_ask_admin": "از یکی از مدیران سرور بخواهید آن‌ها را نصب کند",
     "flash_downloading": "در حال دانلود…",
-    "flash_download_failed": "دانلود موفق نشد",
     "flash_install_result": "Flash games: {{installed}} نصب شد، {{already}} قبلاً موجود بود، {{errors}} ناموفق",
     "flash_install_failed": "بازی‌های Flash: {{installed}} نصب شد، {{errors}} ناموفق. علت: {{reason}}",
     "flash_download_http": "دانلود موفق نشد: سرور با HTTP {{status}} پاسخ داد",
@@ -1328,8 +1288,6 @@
   },
   "status_bar": {
     "server": "سرور",
-    "voice": "تماس صوتی",
-    "voice_off": "خاموش",
     "ping": "پینگ",
     "ping_unit": "ms",
     "channel": "کانال",
@@ -1395,8 +1353,6 @@
   "settings": {
     "title": "تنظیمات",
     "nav": {
-      "user_group": "کاربر",
-      "language": "زبان",
       "layout": "چیدمان",
       "sounds": "صداها",
       "push": "اعلانگری فوری",
@@ -1408,7 +1364,6 @@
       "extension_updates": "به‌روزرسانی افزونه‌ها",
       "shortcuts": "میانبرها",
       "desktop_app": "برنامه دسکتاپ",
-      "admin_group": "مدیر",
       "server_updates": "به‌روزرسانی‌های سرور",
       "branding": "برندسازی",
       "members": "اعضا",
@@ -1444,7 +1399,6 @@
       "more_info": "اطلاعات بیشتر"
     },
     "language_section": {
-      "title": "زبان",
       "label": "زبان",
       "hint": "تغییرات فوراً اعمال می‌شوند"
     },
@@ -1458,17 +1412,6 @@
         "spacious": "جادار",
         "spacious_hint": "جادار: فضای بیشتر"
       }
-    },
-    "font_size": {
-      "title": "اندازه فونت",
-      "small": "کوچک",
-      "small_hint": "کوچک: مبتنی بر ۱۳px",
-      "normal": "معمولی",
-      "normal_hint": "معمولی: مبتنی بر ۱۵px (پیش‌فرض)",
-      "large": "بزرگ",
-      "large_hint": "بزرگ: مبتنی بر ۱۷px",
-      "xl": "خیلی بزرگ",
-      "xl_hint": "خیلی بزرگ: مبتنی بر ۲۰px"
     },
     "image_display": {
       "title": "نمایش تصویر",
@@ -1630,7 +1573,6 @@
       "force_sdr_hint": "رفع رنگ‌های شسته یا بیش‌ازحد اشباع در مانیتورهای HDR. نیاز به راه‌اندازی مجدد دارد."
     },
     "admin": {
-      "title": "مدیر",
       "branding_title": "برندسازی سرور",
       "server_name": "نام سرور",
       "login_title": "عنوان صفحه ورود",
@@ -1697,7 +1639,6 @@
       "modmode_reset_btn": "↺ بازنشانی چیدمان",
       "save_btn": "ذخیره‌سازی تنظیمات",
       "save_hint": "تغییرات فقط زمانی اعمال می‌شوند که روی «ذخیره» کلیک کنید. برای لغو، روی بستن (✕) کلیک کنید.",
-      "save_notice": "تغییرات زیر نیاز دارند که برای اعمال، روی <strong>«ذخیره ‌سازی تنظیمات»</strong> کلیک شود.",
       "login_title_hint": "عنوان سفارشی که در صفحه ورود زیر لوگوی HAVEN نمایش داده می‌شود.",
       "login_show_icon": "نمایش نماد سرور در صفحه ورود",
       "login_show_banner": "استفاده از بنر سرور به‌عنوان پس‌زمینه صفحه ورود",
@@ -1816,21 +1757,16 @@
       "roles_none_yet": "هنوز نقشی وجود ندارد",
       "roles_select_dropdown": "- انتخاب نقش -",
       "roles_assigning_to": "در حال تخصیص نقش به: {{name}}",
-      "roles_revoked_badge": "هیچ ✎",
       "roles_select_user": "← یک کاربر انتخاب کنید",
       "roles_select_channel": "← یک کانال انتخاب کنید",
       "roles_no_users": "هیچ کاربری پیدا نشد",
       "roles_no_role": "بدون نقش",
       "roles_no_shared_channels": "هیچ کانال مشترکی وجود ندارد",
-      "roles_modified_badge": "ویرایش‌شده",
-      "roles_current_label": "فعلی",
-      "roles_assign_label": "تخصیص نقش",
       "roles_level_label": "سطح",
       "roles_level_max_hint": "(مستقل از مقدار پیش‌فرض، حداکثر {{maxLevel}})",
       "roles_preset_default": "مقدار پیش‌فرض: {{level}}",
       "roles_apply_to_subs": "اعمال نقش به همه زیرکانال‌ها",
       "roles_perms_label": "مجوزهای نقش",
-      "roles_perms_customize_hint": "(برای سفارشی‌سازی تغییر دهید)",
       "roles_server_wide": "کل سرور",
       "roles_save_errors": "{{count}} خطا: {{error}}",
       "roles_changes_saved_one": "{{count}} تغییر نقش ذخیره شد",
@@ -2233,7 +2169,6 @@
       "group_builtin": "داخلی",
       "group_custom": "سفارشی",
       "preview_btn": "پیش‌نمایش",
-      "builtin_locked_title": "صدای داخلی: قابل حذف نیست",
       "rename_btn": "تغییر نام",
       "delete_btn": "حذف"
     },
@@ -2329,7 +2264,6 @@
       "title": "وارد کردن از Discord",
       "file_tab": "آپلود فایل",
       "connect_tab": "اتصال به Discord",
-      "dropzone_text": "فایل را اینجا رها کنید یا انتخاب کنید",
       "dropzone_hint": ".json یا .zip: تا ۵۰۰ MB",
       "uploading": "در حال بارگذاری…",
       "token_placeholder": "توکن Discord را اینجا وارد کنید",
@@ -2338,7 +2272,6 @@
       "pick_server": "انتخاب سروری برای وارد کردن:",
       "select_channels": "انتخاب کانال‌ها برای دریافت:",
       "deselect_all": "لغو انتخاب همه",
-      "select_all": "انتخاب همه",
       "fetch_btn": "دریافت پیام‌ها",
       "back_to_servers": "← بازگشت به سرورها",
       "preview_select_hint": "کانال‌هایی را برای وارد کردن انتخاب کنید. می‌توانید قبل از وارد کردن نام آن‌ها را تغییر دهید.",
@@ -2380,7 +2313,6 @@
   "context_menu": {
     "channel": {
       "mute": "بی‌صدا کردن کانال",
-      "unmute": "لغو بی‌صدا کردن کانال",
       "copy_link": "کپی لینک کانال",
       "join_voice": "عضو شدن در تماس صوتی",
       "disconnect_voice": "قطع اتصال از تماس صوتی",
@@ -2402,8 +2334,6 @@
     },
     "dm": {
       "mute": "بی‌صدا کردن پیام مستقیم DM",
-      "unmute": "لغو بی‌صدا کردن پیام مستقیم DM",
-      "copy_link": "کپی لینک پیام مستقیم DM",
       "delete": "حذف پیام مستقیم DM",
       "mark_read": "علامت‌گذاری به‌عنوان خوانده‌شده"
     }
@@ -2646,7 +2576,6 @@
     "open_tab": "باز کردن در تب جدید",
     "edit": "ویرایش سرور",
     "remove": "حذف",
-    "sync_success": "فهرست سرورها همگام‌سازی شد",
     "sync_up_to_date": "فهرست سرورها به‌روز است",
     "sync_updated": "فهرست سرورها به‌روزرسانی شد: {{added}} افزوده، {{removed}} حذف، {{renamed}} تغییر نام",
     "sync_failed": "همگام‌سازی موفق نشد",
@@ -2712,11 +2641,6 @@
     "search_failed": "جستجو موفق نشد",
     "setup": {
       "title": "راه‌اندازی جستجوی GIF",
-      "provider": "ارائه‌دهنده گیف",
-      "tenor_powered_by": "Tenor دیگر برای راه‌اندازی جدید پشتیبانی نمی‌شود. به‌جای آن از یک کلید API در GIPHY استفاده کنید.",
-      "tenor_step_1": "به <a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a> بروید و یک پروژه بسازید (یا انتخاب کنید)",
-      "tenor_step_2": "<b>Tenor API</b> را فعال کنید، سپس <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b> را باز کنید",
-      "tenor_step_3": "کلید API را کپی کرده و در زیر جای‌گذاری کنید",
       "powered_by": "جستجوی GIF توسط <strong>GIPHY</strong> پشتیبانی می‌شود و به یک کلید API رایگان نیاز دارد.",
       "step_1": "به <a href=\"https://developers.giphy.com/\" target=\"_blank\" rel=\"noopener\">developers.giphy.com</a> بروید",
       "step_2": "یک حساب کاربری ایجاد کنید (یا وارد شوید)",
@@ -2747,7 +2671,6 @@
       "init_error": "خطای راه‌اندازی Ruffle: {{error}}",
       "no_file": "هیچ فایل SWF مشخص نشده است",
       "emulator_failed": "بارگذاری شبیه‌ساز Ruffle Flash موفق نشد.",
-      "check_connection": "اتصال اینترنت خود را بررسی کنید.",
       "not_installed": "ممکن است این شبیه‌ساز روی سرور نصب نباشد. کسی که سرور را اداره می‌کند می‌تواند با اجرای npm install در پوشه Haven آن را اضافه کند."
     },
     "io": {
@@ -2876,7 +2799,6 @@
     "reply_placeholder": "پاسخ…",
     "send": "ارسال",
     "self_title": "{{name}} (شما)",
-    "offline_away": "آفلاین / دور از دسترس",
     "no_messages": "هنوز پیامی وجود ندارد.",
     "safety_notice": "Haven نمی‌تواند هویت افراد را تأیید کند. نام‌ها یکتا نیستند، پس پیش از به اشتراک گذاشتن هر چیزی مطمئن شوید واقعاً می‌دانید با چه کسی صحبت می‌کنید.",
     "safety_dismiss": "متوجه شدم، دیگر نشان نده",

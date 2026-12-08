@@ -193,7 +193,6 @@
     }
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "Servers",
       "join_channel": "Join a Channel",
@@ -246,8 +245,6 @@
       "layout": "Layout",
       "effect_overlay": "Effect Overlay",
       "layout_original": "Original",
-      "braid_layout": "Braid layout",
-      "compact_layout": "Compact layout",
       "close": "Close",
       "speed": "Speed",
       "vibrancy": "Vibrancy",
@@ -367,9 +364,6 @@
       "upload_held_failed_other": "{{count}} files couldn't be processed.",
       "link": "Link",
       "embed_full": "Full",
-      "embed_medium": "Medium",
-      "embed_small": "Small",
-      "embed_size_hint": "Embed size (use Settings ▸ Link Previews to turn off)",
       "embed_size": "Preview size",
       "embed_size_note": "Changes every preview. Settings > Link Previews can turn them off.",
       "embed_theater": "Theater mode (as wide as the chat)",
@@ -665,10 +659,7 @@
     "undeafen": "Undeafen",
     "screen_share": "Share Screen",
     "stop_share": "Stop Sharing",
-    "kicked_user": "Kicked {{user}} from voice",
-    "full": "Voice is full ({{current}}/{{max}})",
     "disabled": "Voice is disabled in this channel",
-    "screen_share_disabled": "Screen sharing is disabled in this channel",
     "streams_disabled": "Streams are disabled in this channel",
     "music_disabled": "Music is disabled in this channel",
     "joined": "Joined voice chat",
@@ -847,10 +838,6 @@
     "no_valid_parents": "No valid parent channels available",
     "confirm_promote": "Promote \"{{name}}\" to a top-level channel?",
     "confirm_move": "Move \"{{name}}\" under \"{{parent}}\"?",
-    "add_all_confirm": "Add everyone on the server to #{{name}}? They will see it in their channel list.",
-    "add_all_done": "Added {{count}} members",
-    "add_all_none": "Everyone is already in this channel",
-    "add_all_failed": "Could not add everyone",
     "manage_members_title": "Members of #{{name}}",
     "manage_members_hint": "Tick people to add them, untick to remove them. Nothing changes until you press the button.",
     "manage_members_search": "Search people",
@@ -902,11 +889,9 @@
     "cleanup_exempt_title": "Exempt from auto-cleanup",
     "muted_unsubscribed": "Muted / Unsubscribed",
     "temporary_expires": "Temporary, expires {{date}}",
-    "temp_voice_channel": "Temp voice channel",
     "create_temp_channel": "Create Temp Channel",
     "create_temp_channel_title": "Create Temporary Voice Channel",
     "create_temp_channel_hint": "Enter a name for the temp channel",
-    "temp_channel_deleted": "Temporary channel deleted (everyone left)",
     "expand_collapse": "Expand/collapse sub-channels",
     "channel_options": "Channel options",
     "unknown_user": "Unknown",
@@ -919,25 +904,12 @@
     "drag_to_reorder": "Drag to reorder",
     "nested_unread": "Unread messages inside"
   },
-  "channel": {
-    "server_joined": "Server code accepted. Joined {{count}} channel(s)",
-    "errors": {
-      "name_required": "Channel name required",
-      "name_too_long": "Channel name too long (max 50)",
-      "name_invalid_chars": "Channel name contains invalid characters",
-      "invalid_code_format": "Invalid channel code format",
-      "not_a_member": "Not a member of this channel",
-      "text_disabled": "Text messages are disabled in this channel",
-      "media_disabled": "Media uploads are disabled in this channel"
-    }
-  },
   "tags": {
     "attachment_tags": "Tags",
     "add_tag": "Add tag",
     "add_new": "Add new tag \"{{name}}\"",
     "search_placeholder": "Search tags…",
     "none_found": "No matching tags",
-    "type_to_search": "Type to search tags",
     "none_yet": "No tags yet",
     "search_for": "Search for tag \"{{name}}\"",
     "search_removed": "Search anyway",
@@ -1003,11 +975,6 @@
     "view_audit_log": "View Audit Log",
     "manage_display_names": "Manage Display Names",
     "use_ferry": "Send to Discord (Ferry)"
-  },
-  "slowmode": {
-    "wait": "Slow mode: wait {{seconds}}s before sending another message",
-    "too_many_requests": "Slow down: too many requests",
-    "muted_for": "You are muted for {{minutes}} more minute(s)"
   },
   "welcome": {
     "title": "Welcome to Haven",
@@ -1154,7 +1121,6 @@
     "stream_mute": "Mute/Unmute stream audio",
     "stream_volume": "Stream volume (0-200%)",
     "pop_back_in": "Pop back in",
-    "show_music_player": "Click to show music player",
     "music_pip_minimize": "Minimize (back to panel)",
     "select_channel_first": "Select a channel first",
     "uploads_disabled": "Media uploads are disabled in this channel",
@@ -1162,8 +1128,6 @@
     "file_too_large": "File too large (max {{maxMb}} MB)",
     "file_type_blocked": ".{{ext}} files can't be uploaded on this server",
     "image_too_large": "Image too large (max {{maxMb}} MB)",
-    "max_images": "Max 5 images at once",
-    "max_files": "Max 5 files at once",
     "max_attachments": "Max 5 attachments at once",
     "max_attachments_n": "Max {{n}} attachments at once",
     "remove": "Remove",
@@ -1187,11 +1151,9 @@
     "direct_message": "Direct Message",
     "more_actions": "More Actions",
     "flappy_score_title": "Flappy Container: {{score}}",
-    "you_tag": "you",
     "view_full_bio": "View Full Bio",
     "show_less": "Show Less",
     "no_bio": "No bio yet. Click Edit Profile to add one",
-    "edit_nickname": "Edit Nickname",
     "set_nickname": "Set Nickname",
     "edit_profile": "Edit Profile",
     "message_btn": "Message",
@@ -1202,7 +1164,6 @@
     "birthday_in_days_other": "{{date}} (in {{count}} days)",
     "birthday_age_one": "({{count}} year old)",
     "birthday_age_other": "({{count}} years old)",
-    "streaming_live": "LIVE",
     "streaming_no_viewers": "Streaming",
     "stream_click_to_watch": "Click to watch",
     "streaming_viewers_one": "Streaming · {{count}} viewer",
@@ -1233,8 +1194,7 @@
       "unmute": "End timeout",
       "ban": "Ban",
       "delete_user": "Delete User",
-      "reset_password": "Reset Password",
-      "transfer_admin": "Transfer Admin"
+      "reset_password": "Reset Password"
     },
     "voice_menu": {
       "volume": "Volume",
@@ -1250,8 +1210,6 @@
       "deafen_hint": "Deafen = they can't hear you"
     },
     "no_search_matches": "No members match that",
-    "no_invite_channels": "No channels available to invite to",
-    "add_to_channel_title": "Add {{name}} to channel",
     "guest_badge": "GUEST",
     "guest_hint": "Temporary guest account",
     "notes_to_self": "Notes to self",
@@ -1317,7 +1275,6 @@
     "name_placeholder": "Persona name",
     "upload_avatar": "Upload avatar",
     "create": "Create",
-    "avatar_too_large": "Avatar must be under 2 MB",
     "name_required": "Name is required",
     "save_failed": "Failed to save persona",
     "dropdown_none": "No personas yet",
@@ -1494,7 +1451,6 @@
     "flash_download_btn": "Download Flash Games",
     "flash_ask_admin": "Ask a server admin to install them",
     "flash_downloading": "Downloading…",
-    "flash_download_failed": "Download failed",
     "flash_install_result": "Flash games: {{installed}} installed, {{already}} already had, {{errors}} failed",
     "flash_install_failed": "Flash games: {{installed}} installed, {{errors}} failed. Reason: {{reason}}",
     "flash_download_http": "Download failed: the server answered HTTP {{status}}",
@@ -1552,8 +1508,6 @@
   },
   "status_bar": {
     "server": "Server",
-    "voice": "Voice",
-    "voice_off": "Off",
     "ping": "Ping",
     "ping_unit": "ms",
     "channel": "Channel",
@@ -1631,8 +1585,6 @@
       "admin": "Admin"
     },
     "nav": {
-      "user_group": "User",
-      "language": "Language",
       "localization": "Localization",
       "lite_mode": "Lite Mode",
       "layout": "Layout",
@@ -1648,7 +1600,6 @@
       "extension_updates": "Extension Updates",
       "shortcuts": "Shortcuts",
       "desktop_app": "Desktop App",
-      "admin_group": "Admin",
       "server_updates": "Server Updates",
       "branding": "Branding",
       "presence": "Presence & Activity",
@@ -1739,7 +1690,6 @@
       "hint": "For slow or older devices. Turns on Reduce Motion, keeps GIFs, animated emoji, avatars, banners and stickers on their first frame until you point at them, drops blur effects, shows link previews as text only and loads videos only when you press play. Only changes this device."
     },
     "language_section": {
-      "title": "Language",
       "label": "Language",
       "auto": "Automatic",
       "hint": "Changes apply immediately"
@@ -1903,17 +1853,6 @@
       "order": "Toolbar slot order",
       "reset": "Reset",
       "hint": "Applies to message and thread hover action bars."
-    },
-    "font_size": {
-      "title": "Font Size",
-      "small": "Small",
-      "small_hint": "Small: 13px base",
-      "normal": "Normal",
-      "normal_hint": "Normal: 15px base (default)",
-      "large": "Large",
-      "large_hint": "Large: 17px base",
-      "xl": "XL",
-      "xl_hint": "Extra Large: 20px base"
     },
     "image_display": {
       "title": "Image Display",
@@ -2323,7 +2262,6 @@
       "linux_vaapi_hint": "Linux only. Lets Haven Desktop use your graphics card's VA-API video encoder for screen sharing even where Chromium's driver blocklist would not, including on Nvidia cards. It can lower CPU use while you share, but some drivers give black or broken video, so it is off by default. Requires restart to take effect."
     },
     "admin": {
-      "title": "Admin",
       "update_title": "Server Updates",
       "update_hint": "Check for new Haven releases and apply them in place. The server will create a pre-update backup automatically and restart itself.",
       "update_check_btn": "Check for Updates",
@@ -2857,7 +2795,6 @@
       "modmode_reset_btn": "↺ Reset Layout",
       "save_btn": "Save Settings",
       "save_hint": "Changes only apply when you click Save. Close (✕) to cancel.",
-      "save_notice": "Changes below require clicking <strong>Save Settings</strong> to apply.",
       "login_title_hint": "Custom title displayed on the login screen below the HAVEN logo.",
       "login_show_icon": "Show the server icon on the login page",
       "login_show_banner": "Use the server banner as the login page background",
@@ -3052,7 +2989,6 @@
         "lead_roles": "Set what each role can do. Everyone who holds a role gets what is ticked in its column. Click a role's name to change its name, level, color or icon.",
         "lead_users": "Give someone a role with the buttons at the top. The boxes show what this person can do. Changing one makes an exception for them alone: it wins over their roles and does not change the role.",
         "level": "Lv. {{level}}",
-        "level_hint": "The role's rank. People can only act on members ranked below them, and Auto-mod skips anyone at or above its exempt level.",
         "exception_added": "only them",
         "exception_removed": "taken away from them",
         "exception_hint": "Different from what their roles give. This was set for this person alone.",
@@ -3218,21 +3154,16 @@
       "roles_none_yet": "No roles yet",
       "roles_select_dropdown": "-- Select Role --",
       "roles_assigning_to": "Assigning role to: {{name}}",
-      "roles_revoked_badge": "None ✎",
       "roles_select_user": "← Select a user",
       "roles_select_channel": "← Select a channel",
       "roles_no_users": "No users found",
       "roles_no_role": "No role",
       "roles_no_shared_channels": "No shared channels",
-      "roles_modified_badge": "Modified",
-      "roles_current_label": "Current",
-      "roles_assign_label": "Assign Role",
       "roles_level_label": "Level",
       "roles_level_max_hint": "(independent of preset, max {{maxLevel}})",
       "roles_preset_default": "Preset default: {{level}}",
       "roles_apply_to_subs": "Apply role to all sub-channels",
       "roles_perms_label": "Role Permissions",
-      "roles_perms_customize_hint": "(toggle to customize)",
       "roles_server_wide": "Server-wide",
       "roles_save_errors": "{{count}} error(s): {{error}}",
       "roles_changes_saved_one": "{{count}} role change saved",
@@ -3447,7 +3378,6 @@
       "no_match": "No accounts match those filters.",
       "match_count": "{n} account(s) match.",
       "capped": "showing the first 2000",
-      "and_more": "...and more",
       "msgs": "{n} msgs",
       "has_activity": "This account has posted messages, so it's likely a real user",
       "select_all": "All",
@@ -3571,7 +3501,6 @@
       "avatar_edit_animated": "Animated images can't be edited.",
       "border_title": "Border",
       "border_hint": "JPG, PNG, GIF (animated!), WebP · Max 2 MB",
-      "crop_btn": "Crop",
       "edit_btn": "Edit",
       "animate_title": "Animated profile",
       "animate_trigger": "Trigger",
@@ -3658,8 +3587,7 @@
       "exceeds_frame": "The border exceeds the avatar frame, discarded changes",
       "no_edits": "No edits yet",
       "undo": "Undo this and later edits",
-      "discard": "Discard",
-      "reset": "Reset"
+      "discard": "Discard"
     },
     "admin_action": {
       "title": "Moderate User",
@@ -3968,7 +3896,6 @@
       "volume_label": "Volume for {{name}}",
       "volume_hint": "How loud this sound plays on the soundboard, for everyone in the call.",
       "volume_failed": "Could not save the volume",
-      "builtin_locked_title": "Built-in sound (cannot be removed)",
       "rename_btn": "Rename",
       "delete_btn": "Delete",
       "show_hidden": "Show hidden",
@@ -4092,7 +4019,6 @@
       "title": "Import from Discord",
       "file_tab": "Upload File",
       "connect_tab": "Connect to Discord",
-      "dropzone_text": "Drop file here or browse",
       "dropzone_hint": ".json or .zip, up to 500 MB",
       "uploading": "Uploading...",
       "token_placeholder": "Paste your Discord token here",
@@ -4101,7 +4027,6 @@
       "pick_server": "Pick a server to import from:",
       "select_channels": "Select channels to fetch:",
       "deselect_all": "Deselect All",
-      "select_all": "Select All",
       "fetch_btn": "Fetch Messages",
       "back_to_servers": "← Back to servers",
       "preview_select_hint": "Select channels to import. You can rename them before importing.",
@@ -4437,9 +4362,7 @@
   "context_menu": {
     "channel": {
       "mute": "Mute Channel",
-      "unmute": "Unmute Channel",
       "copy_link": "Copy Channel Link",
-      "add_all_members": "Add all members",
       "manage_members": "Manage members",
       "join_voice": "Join Voice",
       "disconnect_voice": "Disconnect Voice",
@@ -4463,8 +4386,6 @@
     },
     "dm": {
       "mute": "Mute DM",
-      "unmute": "Unmute DM",
-      "copy_link": "Copy DM Link",
       "delete": "Delete DM",
       "mark_read": "Mark as Read"
     }
@@ -4822,7 +4743,6 @@
     "open_tab": "Open in new tab",
     "edit": "Edit server",
     "remove": "Remove",
-    "sync_success": "Server list synced",
     "sync_up_to_date": "Server list is up to date",
     "sync_updated": "Server list updated: {{added}} added, {{removed}} removed, {{renamed}} renamed",
     "sync_failed": "Sync failed",
@@ -4898,11 +4818,6 @@
     "search_failed": "Search failed",
     "setup": {
       "title": "Set Up GIF Search",
-      "provider": "GIF provider",
-      "tenor_powered_by": "Tenor is no longer supported for new setup. Use a GIPHY API key instead.",
-      "tenor_step_1": "Go to <a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a> and create (or pick) a project",
-      "tenor_step_2": "Enable the <b>Tenor API</b>, then open <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>",
-      "tenor_step_3": "Copy the API key and paste it below",
       "powered_by": "GIF search is powered by <strong>GIPHY</strong> and needs a free API key.",
       "step_1": "Go to <a href=\"https://developers.giphy.com/\" target=\"_blank\" rel=\"noopener\">developers.giphy.com</a>",
       "step_2": "Create an account (or sign in)",
@@ -4933,7 +4848,6 @@
       "init_error": "Ruffle initialization error: {{error}}",
       "no_file": "No SWF file specified",
       "emulator_failed": "Failed to load the Ruffle Flash emulator.",
-      "check_connection": "Check your internet connection.",
       "not_installed": "The server may be missing it. Whoever runs the server can add it by running npm install in the Haven folder."
     },
     "io": {
@@ -5072,7 +4986,6 @@
     "reply_placeholder": "Reply…",
     "send": "Send",
     "self_title": "{{name}} (you)",
-    "offline_away": "Offline / Away",
     "no_messages": "No messages yet.",
     "safety_notice": "Haven can't verify anyone's identity. Names aren't unique, so make sure you actually know who you're talking to before sharing anything.",
     "safety_dismiss": "Got it, don't show again",
@@ -5287,7 +5200,6 @@
     "how_account_removed": "Deleted with its author's account by {{name}}",
     "how_webhook": "Deleted by the webhook {{name}}",
     "how_self_destruct": "Self-destructed",
-    "deleted_at": "Deleted {{time}}",
     "edited_times": "Edited {{count}} time(s)",
     "edits_heading": "Edits",
     "col_version": "Version",

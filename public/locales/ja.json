@@ -181,7 +181,6 @@
     }
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "サーバー",
       "join_channel": "チャンネルに参加",
@@ -223,8 +222,6 @@
       "layout": "レイアウト",
       "effect_overlay": "エフェクトオーバーレイ",
       "layout_original": "オリジナル",
-      "braid_layout": "ブレイドレイアウト",
-      "compact_layout": "コンパクトレイアウト",
       "close": "閉じる",
       "speed": "速度",
       "vibrancy": "鮮やかさ",
@@ -316,9 +313,6 @@
       "upload_held_failed_other": "{{count}}件のファイルは処理できませんでした。",
       "link": "リンク",
       "embed_full": "大",
-      "embed_medium": "中",
-      "embed_small": "小",
-      "embed_size_hint": "埋め込みサイズ（オフにするには 設定 ▸ リンクプレビュー）",
       "collapse": "折りたたむ",
       "loop": "ループ再生",
       "loop_on": "ループ中（クリックで停止）"
@@ -549,10 +543,7 @@
     "undeafen": "スピーカーミュート解除",
     "screen_share": "画面を共有",
     "stop_share": "共有を停止",
-    "kicked_user": "{{user}} をボイスからキックしました",
-    "full": "ボイスが満員です（{{current}}/{{max}}）",
     "disabled": "このチャンネルではボイスが無効です",
-    "screen_share_disabled": "このチャンネルでは画面共有が無効です",
     "streams_disabled": "このチャンネルでは配信が無効です",
     "music_disabled": "このチャンネルでは音楽が無効です",
     "joined": "ボイスチャットに参加しました",
@@ -716,11 +707,9 @@
     "cleanup_exempt_title": "自動クリーンアップの対象外",
     "muted_unsubscribed": "ミュート / 購読解除",
     "temporary_expires": "一時的、{{date}}に期限切れ",
-    "temp_voice_channel": "一時ボイスチャンネル",
     "create_temp_channel": "一時チャンネルを作成",
     "create_temp_channel_title": "一時ボイスチャンネルを作成",
     "create_temp_channel_hint": "一時チャンネルの名前を入力してください",
-    "temp_channel_deleted": "一時チャンネルを削除しました（全員が退出しました）",
     "expand_collapse": "サブチャンネルを展開/折りたたみ",
     "channel_options": "チャンネルオプション",
     "unknown_user": "不明",
@@ -733,25 +722,12 @@
     "drag_to_reorder": "ドラッグして並べ替え",
     "nested_unread": "中に未読メッセージがあります"
   },
-  "channel": {
-    "server_joined": "サーバーコードを確認しました。{{count}}個のチャンネルに参加しました",
-    "errors": {
-      "name_required": "チャンネル名は必須です",
-      "name_too_long": "チャンネル名が長すぎます（最大50文字）",
-      "name_invalid_chars": "チャンネル名に無効な文字が含まれています",
-      "invalid_code_format": "チャンネルコードの形式が無効です",
-      "not_a_member": "このチャンネルのメンバーではありません",
-      "text_disabled": "このチャンネルではテキストメッセージが無効です",
-      "media_disabled": "このチャンネルではメディアのアップロードが無効です"
-    }
-  },
   "tags": {
     "attachment_tags": "タグ",
     "add_tag": "タグを追加",
     "add_new": "新しいタグ「{{name}}」を追加",
     "search_placeholder": "タグを検索…",
     "none_found": "一致するタグはありません",
-    "type_to_search": "入力してタグを検索",
     "none_yet": "タグはまだありません",
     "search_for": "タグ「{{name}}」を検索",
     "search_removed": "それでも検索する",
@@ -805,11 +781,6 @@
     "delete_channel": "チャンネルを削除",
     "read_only_override": "読み取り専用を無視",
     "view_audit_log": "監査ログを表示"
-  },
-  "slowmode": {
-    "wait": "低速モード: 次のメッセージを送信するまで {{seconds}} 秒お待ちください",
-    "too_many_requests": "リクエストが多すぎます。少し時間をおいてください",
-    "muted_for": "あと {{minutes}} 分間ミュートされています"
   },
   "welcome": {
     "title": "Haven へようこそ",
@@ -953,7 +924,6 @@
     "stream_mute": "配信音声のミュート/ミュート解除",
     "stream_volume": "配信の音量 (0-200%)",
     "pop_back_in": "元に戻す",
-    "show_music_player": "クリックして音楽プレーヤーを表示",
     "music_pip_minimize": "最小化（パネルに戻す）",
     "select_channel_first": "先にチャンネルを選択してください",
     "uploads_disabled": "このチャンネルではメディアのアップロードが無効になっています",
@@ -961,8 +931,6 @@
     "file_too_large": "ファイルが大きすぎます（最大 {{maxMb}} MB）",
     "file_type_blocked": "このサーバーでは .{{ext}} ファイルをアップロードできません",
     "image_too_large": "画像が大きすぎます（最大 {{maxMb}} MB）",
-    "max_images": "一度に送れる画像は最大 5 枚です",
-    "max_files": "一度に送れるファイルは最大 5 個です",
     "max_attachments": "一度に送れる添付ファイルは最大 5 個です",
     "max_attachments_n": "一度に送れる添付ファイルは最大 {{n}} 個です",
     "remove": "削除",
@@ -986,17 +954,14 @@
     "direct_message": "ダイレクトメッセージ",
     "more_actions": "その他の操作",
     "flappy_score_title": "Flappy Container: {{score}}",
-    "you_tag": "あなた",
     "view_full_bio": "自己紹介をすべて表示",
     "show_less": "折りたたむ",
     "no_bio": "自己紹介はまだありません。「プロフィールを編集」をクリックして追加しましょう",
-    "edit_nickname": "ニックネームを編集",
     "set_nickname": "ニックネームを設定",
     "edit_profile": "プロフィールを編集",
     "message_btn": "メッセージ",
     "profile_roles_label": "ロール",
     "member_since_label": "メンバー登録日",
-    "streaming_live": "ライブ",
     "streaming_no_viewers": "配信中",
     "stream_click_to_watch": "クリックして視聴",
     "streaming_viewers_one": "配信中 · 視聴者 {{count}} 人",
@@ -1024,8 +989,7 @@
       "unmute": "ミュート解除",
       "ban": "BAN",
       "delete_user": "ユーザーを削除",
-      "reset_password": "パスワードをリセット",
-      "transfer_admin": "管理者権限を譲渡"
+      "reset_password": "パスワードをリセット"
     },
     "voice_menu": {
       "volume": "音量",
@@ -1041,8 +1005,6 @@
       "deafen_hint": "スピーカーミュート = 相手にあなたの声が聞こえなくなります"
     },
     "no_search_matches": "一致するメンバーがいません",
-    "no_invite_channels": "招待できるチャンネルがありません",
-    "add_to_channel_title": "{{name}} をチャンネルに追加",
     "guest_badge": "ゲスト",
     "guest_hint": "一時的なゲストアカウント",
     "notes_to_self": "自分用メモ",
@@ -1108,7 +1070,6 @@
     "name_placeholder": "ペルソナ名",
     "upload_avatar": "アバターをアップロード",
     "create": "作成",
-    "avatar_too_large": "アバターは 2 MB 未満にしてください",
     "name_required": "名前は必須です",
     "save_failed": "ペルソナの保存に失敗しました",
     "dropdown_none": "ペルソナはまだありません",
@@ -1278,7 +1239,6 @@
     "flash_download_btn": "Flash ゲームをダウンロード",
     "flash_ask_admin": "サーバー管理者にインストールを依頼してください",
     "flash_downloading": "ダウンロード中…",
-    "flash_download_failed": "ダウンロードに失敗しました",
     "flash_install_result": "Flash ゲーム: {{installed}} 件インストール、{{already}} 件は導入済み、{{errors}} 件失敗",
     "flash_install_failed": "Flash ゲーム: {{installed}} 件インストール、{{errors}} 件失敗。理由: {{reason}}",
     "flash_download_http": "ダウンロードに失敗しました: サーバーが HTTP {{status}} を返しました",
@@ -1336,8 +1296,6 @@
   },
   "status_bar": {
     "server": "サーバー",
-    "voice": "ボイス",
-    "voice_off": "オフ",
     "ping": "Ping",
     "ping_unit": "ms",
     "channel": "チャンネル",
@@ -1403,8 +1361,6 @@
   "settings": {
     "title": "設定",
     "nav": {
-      "user_group": "ユーザー",
-      "language": "言語",
       "layout": "レイアウト",
       "sounds": "サウンド",
       "push": "プッシュ通知",
@@ -1416,7 +1372,6 @@
       "extension_updates": "拡張機能の更新",
       "shortcuts": "ショートカット",
       "desktop_app": "デスクトップアプリ",
-      "admin_group": "管理",
       "server_updates": "サーバーの更新",
       "branding": "ブランディング",
       "members": "メンバー",
@@ -1452,7 +1407,6 @@
       "more_info": "詳細"
     },
     "language_section": {
-      "title": "言語",
       "label": "言語",
       "hint": "変更はすぐに反映されます"
     },
@@ -1466,17 +1420,6 @@
         "spacious": "ゆったり",
         "spacious_hint": "ゆったり: 余白を広めに表示"
       }
-    },
-    "font_size": {
-      "title": "フォントサイズ",
-      "small": "小",
-      "small_hint": "小: 基本 13px",
-      "normal": "標準",
-      "normal_hint": "標準: 基本 15px（既定）",
-      "large": "大",
-      "large_hint": "大: 基本 17px",
-      "xl": "特大",
-      "xl_hint": "特大: 基本 20px"
     },
     "image_display": {
       "title": "画像の表示",
@@ -1638,7 +1581,6 @@
       "force_sdr_hint": "HDR モニターで色が薄い、または彩度が高すぎる問題を修正します。再起動が必要です。"
     },
     "admin": {
-      "title": "管理",
       "branding_title": "サーバーのブランディング",
       "server_name": "サーバー名",
       "login_title": "ログイン画面のタイトル",
@@ -1705,7 +1647,6 @@
       "modmode_reset_btn": "↺ レイアウトをリセット",
       "save_btn": "設定を保存",
       "save_hint": "変更は「保存」をクリックしたときにのみ適用されます。キャンセルするには閉じる (✕) を押してください。",
-      "save_notice": "以下の変更を適用するには <strong>設定を保存</strong> をクリックする必要があります。",
       "login_title_hint": "ログイン画面の HAVEN ロゴの下に表示されるカスタムタイトルです。",
       "login_show_icon": "ログインページにサーバーアイコンを表示",
       "login_show_banner": "サーバーバナーをログインページの背景にする",
@@ -1824,21 +1765,16 @@
       "roles_none_yet": "まだロールはありません",
       "roles_select_dropdown": "(ロールを選択)",
       "roles_assigning_to": "ロールの割り当て先: {{name}}",
-      "roles_revoked_badge": "なし ✎",
       "roles_select_user": "← ユーザーを選択",
       "roles_select_channel": "← チャンネルを選択",
       "roles_no_users": "ユーザーが見つかりません",
       "roles_no_role": "ロールなし",
       "roles_no_shared_channels": "共通のチャンネルはありません",
-      "roles_modified_badge": "変更済み",
-      "roles_current_label": "現在",
-      "roles_assign_label": "ロールを割り当て",
       "roles_level_label": "レベル",
       "roles_level_max_hint": "(プリセットとは独立、最大 {{maxLevel}})",
       "roles_preset_default": "プリセットのデフォルト: {{level}}",
       "roles_apply_to_subs": "すべてのサブチャンネルにロールを適用",
       "roles_perms_label": "ロールの権限",
-      "roles_perms_customize_hint": "(切り替えてカスタマイズ)",
       "roles_server_wide": "サーバー全体",
       "roles_save_errors": "{{count}} 件のエラー: {{error}}",
       "roles_changes_saved_one": "{{count}} 件のロール変更を保存しました",
@@ -2241,7 +2177,6 @@
       "group_builtin": "内蔵",
       "group_custom": "カスタム",
       "preview_btn": "プレビュー",
-      "builtin_locked_title": "内蔵サウンド(削除できません)",
       "rename_btn": "名前を変更",
       "delete_btn": "削除"
     },
@@ -2337,7 +2272,6 @@
       "title": "Discordからインポート",
       "file_tab": "ファイルをアップロード",
       "connect_tab": "Discordに接続",
-      "dropzone_text": "ここにファイルをドロップするか参照",
       "dropzone_hint": ".json または .zip、最大500 MB",
       "uploading": "アップロード中...",
       "token_placeholder": "Discordトークンをここに貼り付け",
@@ -2346,7 +2280,6 @@
       "pick_server": "インポート元のサーバーを選択してください:",
       "select_channels": "取得するチャンネルを選択してください:",
       "deselect_all": "すべて選択解除",
-      "select_all": "すべて選択",
       "fetch_btn": "メッセージを取得",
       "back_to_servers": "← サーバー一覧に戻る",
       "preview_select_hint": "インポートするチャンネルを選択してください。インポート前に名前を変更できます。",
@@ -2388,7 +2321,6 @@
   "context_menu": {
     "channel": {
       "mute": "チャンネルをミュート",
-      "unmute": "チャンネルのミュートを解除",
       "copy_link": "チャンネルリンクをコピー",
       "join_voice": "ボイスに参加",
       "disconnect_voice": "ボイスから切断",
@@ -2410,8 +2342,6 @@
     },
     "dm": {
       "mute": "DMをミュート",
-      "unmute": "DMのミュートを解除",
-      "copy_link": "DMリンクをコピー",
       "delete": "DMを削除",
       "mark_read": "既読にする"
     }
@@ -2654,7 +2584,6 @@
     "open_tab": "新しいタブで開く",
     "edit": "サーバーを編集",
     "remove": "削除",
-    "sync_success": "サーバー一覧を同期しました",
     "sync_up_to_date": "サーバー一覧は最新です",
     "sync_updated": "サーバー一覧を更新しました: 追加 {{added}}、削除 {{removed}}、名前変更 {{renamed}}",
     "sync_failed": "同期に失敗しました",
@@ -2721,11 +2650,6 @@
     "search_failed": "検索に失敗しました",
     "setup": {
       "title": "GIF検索の設定",
-      "provider": "GIFプロバイダー",
-      "tenor_powered_by": "Tenorは新規設定に対応しなくなりました。代わりにGIPHYのAPIキーを使用してください。",
-      "tenor_step_1": "<a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a> にアクセスし、プロジェクトを作成（または選択）します",
-      "tenor_step_2": "<b>Tenor API</b> を有効にし、<b>Credentials</b> → <b>Create credentials</b> → <b>API key</b> を開きます",
-      "tenor_step_3": "APIキーをコピーして下に貼り付けます",
       "powered_by": "GIF検索は <strong>GIPHY</strong> を利用しており、無料のAPIキーが必要です。",
       "step_1": "<a href=\"https://developers.giphy.com/\" target=\"_blank\" rel=\"noopener\">developers.giphy.com</a> にアクセスします",
       "step_2": "アカウントを作成（またはサインイン）します",
@@ -2756,7 +2680,6 @@
       "init_error": "Ruffleの初期化エラー: {{error}}",
       "no_file": "SWFファイルが指定されていません",
       "emulator_failed": "Ruffle Flashエミュレーターの読み込みに失敗しました。",
-      "check_connection": "インターネット接続を確認してください。",
       "not_installed": "サーバーにインストールされていない可能性があります。サーバーの運営者がHavenフォルダーで npm install を実行すると追加できます。"
     },
     "io": {
@@ -2885,7 +2808,6 @@
     "reply_placeholder": "返信…",
     "send": "送信",
     "self_title": "{{name}}（あなた）",
-    "offline_away": "オフライン / 退席中",
     "no_messages": "まだメッセージはありません。",
     "safety_notice": "Havenは相手の身元を確認できません。名前は一意ではないため、何かを共有する前に、話している相手が本当に知っている人か確かめてください。",
     "safety_dismiss": "わかりました、今後表示しない",

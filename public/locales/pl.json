@@ -191,7 +191,6 @@
     }
   },
   "app": {
-    "brand": "HAVEN",
     "sidebar": {
       "servers": "Serwery",
       "join_channel": "Dołącz do kanału",
@@ -233,8 +232,6 @@
       "layout": "Układ",
       "effect_overlay": "Nakładka efektów",
       "layout_original": "Oryginalny",
-      "braid_layout": "Układ Braid",
-      "compact_layout": "Układ kompaktowy",
       "close": "Zamknij",
       "speed": "Szybkość",
       "vibrancy": "Intensywność",
@@ -350,9 +347,6 @@
       "upload_held_failed_other": "Pliki, których nie udało się przetworzyć: {{count}}.",
       "link": "Link",
       "embed_full": "Pełny",
-      "embed_medium": "Średni",
-      "embed_small": "Mały",
-      "embed_size_hint": "Rozmiar osadzenia (wyłącz w Ustawienia ▸ Podglądy linków)",
       "embed_volume": "Głośność",
       "collapse": "Zwiń",
       "silent_hint": "Wysłano po cichu: nikt nie dostał dźwięku, wyskakującego okienka ani powiadomienia push",
@@ -630,10 +624,7 @@
     "undeafen": "Wyłącz ogłuszenie",
     "screen_share": "Udostępnij ekran",
     "stop_share": "Zatrzymaj udostępnianie",
-    "kicked_user": "Wyrzucono {{user}} z czatu głosowego",
-    "full": "Kanał głosowy jest pełny ({{current}}/{{max}})",
     "disabled": "Nie możesz dołączyć do czatu głosowego na tym kanale",
-    "screen_share_disabled": "Udostępnianie ekranu jest wyłączone na tym kanale",
     "streams_disabled": "Streamy są wyłączone na tym kanale",
     "music_disabled": "Muzyka jest wyłączona na tym kanale",
     "joined": "Dołączono do czatu głosowego",
@@ -831,11 +822,9 @@
     "cleanup_exempt_title": "Wyłączony z automatycznego czyszczenia",
     "muted_unsubscribed": "Wyciszony / Niesubskrybowany",
     "temporary_expires": "Tymczasowy — wygasa {{date}}",
-    "temp_voice_channel": "Tymczasowy kanał głosowy",
     "create_temp_channel": "Utwórz kanał tymczasowy",
     "create_temp_channel_title": "Utwórz tymczasowy kanał głosowy",
     "create_temp_channel_hint": "Wprowadź nazwę kanału tymczasowego",
-    "temp_channel_deleted": "Kanał tymczasowy usunięty (wszyscy wyszli)",
     "expand_collapse": "Rozwiń/zwiń podkanały",
     "channel_options": "Opcje kanału",
     "unknown_user": "Nieznany",
@@ -848,25 +837,12 @@
     "drag_to_reorder": "Przeciągnij, aby zmienić kolejność",
     "nested_unread": "Nieprzeczytane wiadomości w środku"
   },
-  "channel": {
-    "server_joined": "Kod serwera zaakceptowany — dołączono do {{count}} kanału/kanałów",
-    "errors": {
-      "name_required": "Wymagana nazwa kanału",
-      "name_too_long": "Nazwa kanału zbyt długa (maks. 50)",
-      "name_invalid_chars": "Nazwa kanału zawiera niedozwolone znaki",
-      "invalid_code_format": "Nieprawidłowy format kodu kanału",
-      "not_a_member": "Nie jesteś członkiem tego kanału",
-      "text_disabled": "Wiadomości tekstowe są wyłączone na tym kanale",
-      "media_disabled": "Przesyłanie mediów jest wyłączone na tym kanale"
-    }
-  },
   "tags": {
     "attachment_tags": "Tagi",
     "add_tag": "Dodaj tag",
     "add_new": "Dodaj nowy tag \"{{name}}\"",
     "search_placeholder": "Szukaj tagów…",
     "none_found": "Brak pasujących tagów",
-    "type_to_search": "Wpisz, aby szukać tagów",
     "none_yet": "Brak tagów",
     "search_for": "Szukaj tagu \"{{name}}\"",
     "search_removed": "Szukaj mimo to",
@@ -930,11 +906,6 @@
     "view_audit_log": "Przeglądaj dziennik serwera",
     "manage_display_names": "Zarządzaj wyświetlanymi nazwami",
     "use_ferry": "Wysyłaj do Discord (Ferry)"
-  },
-  "slowmode": {
-    "wait": "Tryb wolny — poczekaj {{seconds}}s przed wysłaniem kolejnej wiadomości",
-    "too_many_requests": "Zwolnij — zbyt wiele żądań",
-    "muted_for": "Jesteś wyciszony przez jeszcze {{minutes}} minutę/minut"
   },
   "welcome": {
     "title": "Witaj w Haven",
@@ -1078,7 +1049,6 @@
     "stream_mute": "Wycisz/Odcisz dźwięk streamu",
     "stream_volume": "Głośność streamu (0–200%)",
     "pop_back_in": "Wsuń z powrotem",
-    "show_music_player": "Kliknij, aby pokazać odtwarzacz muzyki",
     "music_pip_minimize": "Minimalizuj (wróć do panelu)",
     "select_channel_first": "Najpierw wybierz kanał",
     "uploads_disabled": "Przesyłanie mediów jest wyłączone na tym kanale",
@@ -1086,8 +1056,6 @@
     "file_too_large": "Plik zbyt duży (maks. {{maxMb}} MB)",
     "file_type_blocked": "Plików .{{ext}} nie można przesyłać na tym serwerze",
     "image_too_large": "Obraz zbyt duży (maks. {{maxMb}} MB)",
-    "max_images": "Maks. 5 obrazów naraz",
-    "max_files": "Maks. 5 plików naraz",
     "max_attachments": "Maks. 5 załączników naraz",
     "max_attachments_n": "Maks. załączników naraz: {{n}}",
     "remove": "Usuń",
@@ -1111,11 +1079,9 @@
     "direct_message": "Wiadomość prywatna",
     "more_actions": "Więcej akcji",
     "flappy_score_title": "Flappy Container: {{score}}",
-    "you_tag": "ty",
     "view_full_bio": "Wyświetl pełny opis",
     "show_less": "Pokaż mniej",
     "no_bio": "Brak opisu — kliknij Edytuj profil, aby dodać",
-    "edit_nickname": "Edytuj pseudonim",
     "set_nickname": "Ustaw pseudonim",
     "edit_profile": "Edytuj profil",
     "message_btn": "Wiadomość",
@@ -1126,7 +1092,6 @@
     "birthday_in_days_other": "{{date}} (za {{count}} dni)",
     "birthday_age_one": "({{count}} rok)",
     "birthday_age_other": "(wiek: {{count}})",
-    "streaming_live": "NA ŻYWO",
     "streaming_no_viewers": "Streamuje",
     "stream_click_to_watch": "Kliknij, aby oglądać",
     "streaming_viewers_one": "Streamuje · {{count}} widz",
@@ -1156,8 +1121,7 @@
       "unmute": "Zakończ wyciszenie",
       "ban": "Zablokuj",
       "delete_user": "Usuń użytkownika",
-      "reset_password": "Zresetuj hasło",
-      "transfer_admin": "Przenieś uprawnienia administratora"
+      "reset_password": "Zresetuj hasło"
     },
     "voice_menu": {
       "volume": "Głośność",
@@ -1173,8 +1137,6 @@
       "deafen_hint": "Ogłusz = ta osoba nie słyszy ciebie"
     },
     "no_search_matches": "Żaden członek nie pasuje",
-    "no_invite_channels": "Brak kanałów, do których można zaprosić",
-    "add_to_channel_title": "Dodaj {{name}} do kanału",
     "guest_badge": "GOŚĆ",
     "guest_hint": "Tymczasowe konto gościa",
     "notes_to_self": "Notatki dla siebie",
@@ -1240,7 +1202,6 @@
     "name_placeholder": "Nazwa persony",
     "upload_avatar": "Prześlij awatar",
     "create": "Utwórz",
-    "avatar_too_large": "Awatar musi mieć mniej niż 2 MB",
     "name_required": "Nazwa jest wymagana",
     "save_failed": "Nie udało się zapisać persony",
     "dropdown_none": "Brak person",
@@ -1413,7 +1374,6 @@
     "flash_download_btn": "Pobierz gry Flash",
     "flash_ask_admin": "Poproś administratora serwera o ich instalację",
     "flash_downloading": "Pobieranie…",
-    "flash_download_failed": "Pobieranie nie powiodło się",
     "flash_install_result": "Gry Flash: {{installed}} zainstalowanych, {{already}} już było, {{errors}} błędów",
     "flash_install_failed": "Gry Flash: zainstalowano {{installed}}, niepowodzeń: {{errors}}. Przyczyna: {{reason}}",
     "flash_download_http": "Pobieranie nie powiodło się: serwer odpowiedział HTTP {{status}}",
@@ -1470,8 +1430,6 @@
   },
   "status_bar": {
     "server": "Serwer",
-    "voice": "Głos",
-    "voice_off": "Wyłączony",
     "ping": "Ping",
     "ping_unit": "ms",
     "channel": "Kanał",
@@ -1541,8 +1499,6 @@
       "admin": "Administrator"
     },
     "nav": {
-      "user_group": "Użytkownik",
-      "language": "Język",
       "localization": "Lokalizacja",
       "layout": "Układ",
       "sounds": "Dźwięki",
@@ -1556,7 +1512,6 @@
       "extension_updates": "Aktualizacje rozszerzeń",
       "shortcuts": "Skróty",
       "desktop_app": "Aplikacja desktopowa",
-      "admin_group": "Administrator",
       "server_updates": "Aktualizacje serwera",
       "branding": "Identyfikacja wizualna",
       "presence": "Obecność i aktywność",
@@ -1636,7 +1591,6 @@
       "title": "Lokalizacja"
     },
     "language_section": {
-      "title": "Język",
       "label": "Język",
       "auto": "Automatycznie",
       "hint": "Zmiany są stosowane natychmiast"
@@ -1793,17 +1747,6 @@
       "order": "Kolejność miejsc na pasku",
       "reset": "Resetuj",
       "hint": "Dotyczy pasków akcji wyświetlanych po najechaniu na wiadomości i wątki."
-    },
-    "font_size": {
-      "title": "Rozmiar czcionki",
-      "small": "Mały",
-      "small_hint": "Mały — baza 13px",
-      "normal": "Normalny",
-      "normal_hint": "Normalny — baza 15px (domyślny)",
-      "large": "Duży",
-      "large_hint": "Duży — baza 17px",
-      "xl": "XL",
-      "xl_hint": "Bardzo duży — baza 20px"
     },
     "image_display": {
       "title": "Wyświetlanie obrazów",
@@ -2200,7 +2143,6 @@
       "linux_vaapi_hint": "Tylko Linux. Pozwala Haven Desktop używać enkodera wideo VA-API Twojej karty graficznej do udostępniania ekranu nawet tam, gdzie lista zablokowanych sterowników Chromium by na to nie pozwoliła, także na kartach Nvidia. Może zmniejszyć użycie CPU podczas udostępniania, ale niektóre sterowniki dają czarny lub uszkodzony obraz, więc domyślnie jest wyłączone. Wymaga ponownego uruchomienia."
     },
     "admin": {
-      "title": "Ustawienia serwera",
       "update_title": "Aktualizacje serwera",
       "update_hint": "Sprawdzaj nowe wydania Haven i stosuj je na miejscu. Serwer automatycznie utworzy kopię zapasową przed aktualizacją i uruchomi się ponownie.",
       "update_check_btn": "Sprawdź aktualizacje",
@@ -2697,7 +2639,6 @@
       "modmode_reset_btn": "↺ Resetuj układ",
       "save_btn": "Zapisz ustawienia",
       "save_hint": "Zmiany są stosowane dopiero po kliknięciu Zapisz. Zamknij (✕), aby anulować.",
-      "save_notice": "Poniższe zmiany wymagają kliknięcia <strong>Zapisz ustawienia</strong>, aby zostały zastosowane.",
       "login_title_hint": "Niestandardowy tytuł wyświetlany na ekranie logowania pod logo HAVEN.",
       "login_show_icon": "Pokaż ikonę serwera na stronie logowania",
       "login_show_banner": "Użyj banera serwera jako tła strony logowania",
@@ -2884,7 +2825,6 @@
         "lead_roles": "Ustaw, co może robić każda rola. Każdy, kto ma rolę, dostaje to, co jest zaznaczone w jej kolumnie. Poziom, kolor i ikona są w Więcej opcji.",
         "lead_users": "Nadaj komuś rolę przyciskami u góry. Pola pokazują, co może ta osoba. Zmiana któregokolwiek tworzy wyjątek tylko dla niej: ma pierwszeństwo przed jej rolami i nie zmienia roli.",
         "level": "Poz. {{level}}",
-        "level_hint": "Ranga roli. Ludzie mogą działać tylko na członków o niższej randze, a Automoderacja pomija każdego na poziomie wyłączenia lub wyższym.",
         "exception_added": "tylko oni",
         "exception_removed": "odebrane im",
         "exception_hint": "Inaczej niż wynika z ich ról. Ustawiono to tylko dla tej osoby.",
@@ -3040,21 +2980,16 @@
       "roles_none_yet": "Brak ról",
       "roles_select_dropdown": "-- Wybierz rolę --",
       "roles_assigning_to": "Przypisywanie roli do: {{name}}",
-      "roles_revoked_badge": "Brak ✎",
       "roles_select_user": "← Wybierz użytkownika",
       "roles_select_channel": "← Wybierz kanał",
       "roles_no_users": "Nie znaleziono użytkowników",
       "roles_no_role": "Brak roli",
       "roles_no_shared_channels": "Brak wspólnych kanałów",
-      "roles_modified_badge": "Zmodyfikowano",
-      "roles_current_label": "Aktualna",
-      "roles_assign_label": "Przypisz rolę",
       "roles_level_label": "Poziom",
       "roles_level_max_hint": "(niezależnie od presetu, maks. {{maxLevel}})",
       "roles_preset_default": "Domyślny preset: {{level}}",
       "roles_apply_to_subs": "Zastosuj rolę do wszystkich podkanałów",
       "roles_perms_label": "Uprawnienia roli",
-      "roles_perms_customize_hint": "(przełącz, aby dostosować)",
       "roles_server_wide": "W całym serwerze",
       "roles_save_errors": "{{count}} błąd(ów): {{error}}",
       "roles_changes_saved_one": "Zapisano {{count}} zmianę roli",
@@ -3251,7 +3186,6 @@
       "no_match": "Żadne konta nie pasują do tych filtrów.",
       "match_count": "Pasujące konta: {n}.",
       "capped": "pokazano pierwsze 2000",
-      "and_more": "...i więcej",
       "msgs": "wiad.: {n}",
       "has_activity": "To konto opublikowało wiadomości, więc to prawdopodobnie prawdziwy użytkownik",
       "select_all": "Wszystkie",
@@ -3373,7 +3307,6 @@
       "avatar_edit_animated": "Animowanych obrazów nie można edytować.",
       "border_title": "Ramka",
       "border_hint": "JPG, PNG, GIF (animowany!), WebP · Maks. 2 MB",
-      "crop_btn": "Przytnij",
       "edit_btn": "Edytuj",
       "animate_title": "Animowany profil",
       "animate_trigger": "Po najechaniu",
@@ -3433,8 +3366,7 @@
       "exceeds_frame": "Ramka wykracza poza obszar awatara, zmiany odrzucono",
       "no_edits": "Brak edycji",
       "undo": "Cofnij tę i późniejsze edycje",
-      "discard": "Odrzuć",
-      "reset": "Resetuj"
+      "discard": "Odrzuć"
     },
     "admin_action": {
       "title": "Moderuj użytkownika",
@@ -3719,7 +3651,6 @@
       "volume_label": "Głośność dla {{name}}",
       "volume_hint": "Jak głośno ten dźwięk odtwarza się na soundboardzie, dla wszystkich w rozmowie.",
       "volume_failed": "Nie udało się zapisać głośności",
-      "builtin_locked_title": "Wbudowany dźwięk — nie można usunąć",
       "rename_btn": "Zmień nazwę",
       "delete_btn": "Usuń",
       "show_hidden": "Pokaż ukryte",
@@ -3842,7 +3773,6 @@
       "title": "Import z Discord",
       "file_tab": "Prześlij plik",
       "connect_tab": "Połącz z Discord",
-      "dropzone_text": "Upuść plik tutaj lub przeglądaj",
       "dropzone_hint": ".json lub .zip — do 500 MB",
       "uploading": "Przesyłanie...",
       "token_placeholder": "Wklej tutaj swój token Discord",
@@ -3851,7 +3781,6 @@
       "pick_server": "Wybierz serwer do importu:",
       "select_channels": "Wybierz kanały do pobrania:",
       "deselect_all": "Odznacz wszystko",
-      "select_all": "Zaznacz wszystko",
       "fetch_btn": "Pobierz wiadomości",
       "back_to_servers": "← Wróć do serwerów",
       "preview_select_hint": "Wybierz kanały do importu. Możesz je przemianować przed importem.",
@@ -4067,7 +3996,6 @@
   "context_menu": {
     "channel": {
       "mute": "Wycisz kanał",
-      "unmute": "Odcisz kanał",
       "copy_link": "Kopiuj link do kanału",
       "join_voice": "Dołącz do głosu",
       "disconnect_voice": "Rozłącz głos",
@@ -4089,8 +4017,6 @@
     },
     "dm": {
       "mute": "Wycisz wiadomość prywatną",
-      "unmute": "Odcisz wiadomość prywatną",
-      "copy_link": "Kopiuj link do wiadomości prywatnej",
       "delete": "Usuń wiadomość prywatną",
       "mark_read": "Oznacz jako przeczytane"
     }
@@ -4341,7 +4267,6 @@
     "open_tab": "Otwórz w nowej karcie",
     "edit": "Edytuj serwer",
     "remove": "Usuń",
-    "sync_success": "Lista serwerów zsynchronizowana",
     "sync_up_to_date": "Lista serwerów jest aktualna",
     "sync_updated": "Lista serwerów zaktualizowana: dodano {{added}}, usunięto {{removed}}, zmieniono nazwę {{renamed}}",
     "sync_failed": "Synchronizacja nie powiodła się",
@@ -4408,11 +4333,6 @@
     "search_failed": "Wyszukiwanie nie powiodło się",
     "setup": {
       "title": "Skonfiguruj wyszukiwanie GIF-ów",
-      "provider": "Dostawca GIF-ów",
-      "tenor_powered_by": "Tenor nie jest już obsługiwany przy nowej konfiguracji. Użyj klucza API GIPHY.",
-      "tenor_step_1": "Wejdź na <a href=\"https://console.cloud.google.com/\" target=\"_blank\" rel=\"noopener\">console.cloud.google.com</a> i utwórz (lub wybierz) projekt",
-      "tenor_step_2": "Włącz <b>Tenor API</b>, potem otwórz <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>",
-      "tenor_step_3": "Skopiuj klucz API i wklej go poniżej",
       "powered_by": "Wyszukiwanie GIF-ów jest obsługiwane przez <strong>GIPHY</strong> i wymaga bezpłatnego klucza API.",
       "step_1": "Przejdź na <a href=\"https://developers.giphy.com/\" target=\"_blank\" rel=\"noopener\">developers.giphy.com</a>",
       "step_2": "Utwórz konto (lub zaloguj się)",
@@ -4443,7 +4363,6 @@
       "init_error": "Błąd inicjalizacji Ruffle: {{error}}",
       "no_file": "Nie podano pliku SWF",
       "emulator_failed": "Nie udało się załadować emulatora Flash Ruffle.",
-      "check_connection": "Sprawdź połączenie z internetem.",
       "not_installed": "Serwerowi może go brakować. Osoba prowadząca serwer może go dodać, uruchamiając npm install w folderze Haven."
     },
     "io": {
@@ -4581,7 +4500,6 @@
     "reply_placeholder": "Odpowiedz…",
     "send": "Wyślij",
     "self_title": "{{name}} (Ty)",
-    "offline_away": "Offline / Nieobecny",
     "no_messages": "Brak wiadomości.",
     "safety_notice": "Haven nie może zweryfikować tożsamości nikogo. Nazwy nie są unikalne, więc zanim udostępnisz cokolwiek, upewnij się, z kim naprawdę rozmawiasz.",
     "safety_dismiss": "Rozumiem, nie pokazuj ponownie",
