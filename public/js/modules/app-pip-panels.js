@@ -207,7 +207,7 @@ _bindThreadAndDmPanels() {
         } else if (action === 'edit') {
           this._startEditMessage?.(msgEl, msgId);
         } else if (action === 'delete') {
-          if (await this._showConfirmModal(t('confirm.delete_message'), '', { danger: true, confirmLabel: t('msg_toolbar.delete') })) {
+          if (e.shiftKey || await this._showConfirmModal(t('confirm.delete_message'), '', { danger: true, confirmLabel: t('msg_toolbar.delete') })) {
             this.socket.emit('delete-message', { messageId: msgId, channelCode: this._activeDMPip, attachments: this._getMessageAttachments?.(msgId) });
           }
         } else if (action === 'pin') {

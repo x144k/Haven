@@ -398,7 +398,8 @@ _bindMessageActions() {
     } else if (action === 'delete') {
       // A protected message cannot be deleted by anyone; the server says the same.
       if (msgEl.dataset.archived === '1') return this._showToast?.(t('app.messages.protected_no_delete'), 'error');
-      if (await this._showConfirmModal(t('confirm.delete_message'), await this._retentionNotice('delete', this._inDmChannel()), { danger: true, confirmLabel: t('msg_toolbar.delete') })) {
+      // Shift+click deletes without asking, as Discord does.
+      if (e.shiftKey || await this._showConfirmModal(t('confirm.delete_message'), await this._retentionNotice('delete', this._inDmChannel()), { danger: true, confirmLabel: t('msg_toolbar.delete') })) {
         this.socket.emit('delete-message', { messageId: msgId, attachments: this._getMessageAttachments?.(msgId) });
       }
     } else if (action === 'pin') {
@@ -459,7 +460,7 @@ _bindMessageActions() {
         } else if (action === 'nsfw' || action === 'unnsfw') {
           this._setMessageNsfw(msgId, action === 'nsfw');
         } else if (action === 'delete') {
-          if (await this._showConfirmModal(t('confirm.delete_message'), await this._retentionNotice('delete', this._inDmChannel()), { danger: true, confirmLabel: t('msg_toolbar.delete') })) {
+          if (e.shiftKey || await this._showConfirmModal(t('confirm.delete_message'), await this._retentionNotice('delete', this._inDmChannel()), { danger: true, confirmLabel: t('msg_toolbar.delete') })) {
             this.socket.emit('delete-message', { messageId: msgId, attachments: this._getMessageAttachments?.(msgId) });
           }
         }
