@@ -85,6 +85,8 @@ window.HavenPlugins = (function () {
       description: 'Shows how long you have been in the voice channel.' },
     { id: 'VcNarrator', name: 'Voice Narrator', file: 'vc-narrator.js', settings: true, tags: ['voice', 'accessibility'],
       description: 'Says out loud when someone joins or leaves your voice channel. Speech is made on your device.' },
+    { id: 'LastChannel', name: 'Last Channel', file: 'last-channel.js', settings: false, tags: ['navigation'], local: true, enabledByDefault: true,
+      description: 'Haven starts on the channel or DM you had open last time, instead of the welcome screen. Each device remembers its own.' },
     { id: 'ConsoleShortcuts', name: 'Console Shortcuts', file: 'console-shortcuts.js', settings: true, tags: ['developers'],
       description: 'For tinkerers: $app, $socket, $plugins and $api in the browser console, and an optional log of socket traffic.' },
   ].map(entry => Object.freeze({ authors: ['Haven'], ...entry, tags: Object.freeze(entry.tags || []) }));

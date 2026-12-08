@@ -87,11 +87,12 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 // Objects made inside the sandbox have its prototypes; compare their data.
 const plain = (value) => JSON.parse(JSON.stringify(value ?? null));
 const saved = (env) => JSON.parse(env.storage.get('haven_plugins') || 'null');
+const onByDefault = (env) => [...env.plugins.catalog.filter(entry => entry.enabledByDefault)].map(entry => `/js/plugins/${entry.file}`);
 
-test('nothing loads until a plugin is switched on, and the hooks are free while none is', async () => {
+test('only the plugins on by default load until one is switched on, and the hooks are free while none is', async () => {
   const env = load({ modules: { 'clear-urls.js': { id: 'ClearURLs' } } });
   await settle();
-  assert.deepEqual(env.imported, []);
+  assert.deepEqual(env.imported, onByDefault(env));
   assert.equal(env.plugins.beforeSend({ content: 'hi' }), null);
   assert.equal(env.plugins.beforeEdit({ content: 'hi' }), null);
   assert.equal(env.plugins.allowTyping('abc'), true);
@@ -102,13 +103,27 @@ test('switching a plugin on loads its module, starts it and remembers the choice
   const calls = [];
   const env = load({ modules: { 'clear-urls.js': { id: 'ClearURLs', start: () => calls.push('start'), stop: () => calls.push('stop') } } });
   assert.equal(await env.plugins.setEnabled('ClearURLs', true), true);
-  assert.deepEqual(env.imported, ['/js/plugins/clear-urls.js']);
+  assert.deepEqual(env.imported, [...onByDefault(env), '/js/plugins/clear-urls.js']);
   assert.equal(env.plugins.isRunning('ClearURLs'), true);
   assert.equal(saved(env).on.ClearURLs, true);
   assert.equal(await env.plugins.setEnabled('ClearURLs', false), true);
   assert.deepEqual(calls, ['start', 'stop']);
   assert.equal(env.plugins.isRunning('ClearURLs'), false);
   assert.equal(saved(env).on.ClearURLs, false);
+});
+
+test('a plugin that is on by default starts at boot until the member switches it off', async () => {
+  const lastChannel = { id: 'LastChannel' };
+  const env = load({ modules: { 'last-channel.js': lastChannel } });
+  await settle(); await settle();
+  assert.equal(env.plugins.isRunning('LastChannel'), true);
+  assert.equal(env.plugins.list().find(item => item.id === 'LastChannel').enabled, true);
+  assert.equal(await env.plugins.setEnabled('LastChannel', false), true);
+  assert.equal(saved(env).on.LastChannel, false);
+  const later = load({ stored: saved(env), modules: { 'last-channel.js': lastChannel } });
+  await settle(); await settle();
+  assert.deepEqual(later.imported, [], 'switched off, its code is not even loaded');
+  assert.equal(later.plugins.isRunning('LastChannel'), false);
 });
 
 test('plugins that were on start at boot, and a module with the wrong id is refused', async () => {

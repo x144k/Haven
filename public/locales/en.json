@@ -5585,6 +5585,10 @@
       "name": "Voice Narrator",
       "description": "Says out loud when someone joins or leaves your voice channel. Speech is made on your device."
     },
+    "LastChannel": {
+      "name": "Last Channel",
+      "description": "Haven starts on the channel or DM you had open last time, instead of the welcome screen. Each device remembers its own."
+    },
     "ConsoleShortcuts": {
       "name": "Console Shortcuts",
       "description": "For tinkerers: $app, $socket, $plugins and $api in the browser console, and an optional log of socket traffic."

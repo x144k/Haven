@@ -32,7 +32,7 @@ function catalog() {
 
 test('every catalog entry has its module, with the same id and a form only when it has settings to show', async () => {
   const entries = catalog();
-  assert.equal(entries.length, 14);
+  assert.equal(entries.length, 15);
   const files = fs.readdirSync(DIR).filter(file => file.endsWith('.js') && file !== 'settings-ui.js');
   assert.deepEqual(files.sort(), entries.map(entry => entry.file).sort(), 'no module without an entry, no entry without a module');
   for (const entry of entries) {
@@ -337,4 +337,179 @@ test('View Raw copies with the app\'s copy: Haven Desktop\'s clipboard first, an
   delete window.havenDesktop;
   await copyRaw();
   assert.deepEqual(toasts.at(-1), ['common.copy_failed', 'error'], 'a copy that did not work says so');
+});
+
+// Last Channel with a stub app. Its switchChannel sets currentChannel at once,
+// as the real one does before its first await. The page is in view unless
+// `page` says otherwise; `desktop` stands for window.havenDesktop.
+function lastChannelApp(t, { channels = [], saved = {}, storage = null, page = {}, desktop, ...state } = {}) {
+  const store = new Map(Object.entries(saved));
+  global.localStorage = storage || {
+    getItem: key => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+  };
+  const document = { hidden: false, focused: true, hasFocus() { return this.focused; }, ...page };
+  const window = { havenDesktop: desktop };
+  Object.assign(global, { document, window });
+  t.after(() => { delete global.localStorage; delete global.document; delete global.window; });
+  const switched = [];
+  const app = {
+    user: { id: 7 }, channels, currentChannel: null, ...state,
+    switchChannel(code) { switched.push(code); this.currentChannel = code; return Promise.resolve(); },
+  };
+  const listeners = [];
+  const ctx = {
+    app,
+    // As the Patcher does it: an after hook runs once the method has returned.
+    patch: {
+      after(obj, method, fn) {
+        const original = obj[method];
+        obj[method] = function (...args) { const out = original.apply(this, args); fn.call(this, args, out); return out; };
+      },
+    },
+    onSocket: (event, fn) => listeners.push(['socket', event, fn]),
+    on: (target, event, fn) => listeners.push([target, event, fn]),
+  };
+  const fire = (event, target = 'socket') => {
+    for (const [on, name, fn] of listeners) if (on === target && name === event) fn();
+  };
+  return { app, ctx, store, switched, fire, document, window };
+}
+
+test('Last Channel remembers the channel or DM you open, per account and by id', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const env = lastChannelApp(t, { channels: [{ id: 3, code: 'aaaa1111' }, { id: 4, code: 'bbbb2222', is_dm: 1 }] });
+  def.start(env.ctx);
+  assert.deepEqual(env.switched, [], 'nothing saved yet: the welcome screen stays');
+  env.app.switchChannel('bbbb2222');
+  assert.equal(env.store.get('haven_last_channel_7'), '4');
+  env.app.switchChannel('cccc3333');
+  assert.equal(env.store.get('haven_last_channel_7'), '4', 'a code missing from the list is not remembered');
+
+  const blocked = () => { throw new Error('SecurityError'); };
+  const privateMode = lastChannelApp(t, { channels: [{ id: 3, code: 'aaaa1111' }], storage: { getItem: blocked, setItem: blocked } });
+  def.start(privateMode.ctx);
+  privateMode.app.switchChannel('aaaa1111');
+  assert.deepEqual(privateMode.switched, ['aaaa1111'], 'blocked storage changes nothing else');
+});
+
+test('Last Channel reopens the saved channel at start, under its current code', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const rotated = lastChannelApp(t, { channels: [{ id: 3, code: 'dddd4444' }], saved: { haven_last_channel_7: '3' } });
+  def.start(rotated.ctx);
+  assert.deepEqual(rotated.switched, ['dddd4444']);
+  const otherAccount = lastChannelApp(t, { channels: [{ id: 3, code: 'dddd4444' }], saved: { haven_last_channel_8: '3' } });
+  def.start(otherAccount.ctx);
+  assert.deepEqual(otherAccount.switched, [], 'another account\'s channel is not opened');
+});
+
+test('Last Channel waits for the first channel list when it starts before it, and reopens only once', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const env = lastChannelApp(t, { saved: { haven_last_channel_7: '3' } });
+  def.start(env.ctx);
+  assert.deepEqual(env.switched, []);
+  env.app.channels = [{ id: 3, code: 'aaaa1111' }];
+  env.fire('channels-list');
+  assert.deepEqual(env.switched, ['aaaa1111']);
+  env.app.currentChannel = null; // the channel was deleted under you
+  env.fire('channels-list');     // and then the socket reconnected
+  assert.deepEqual(env.switched, ['aaaa1111']);
+});
+
+test('Last Channel yields to a channel link, an invite, an open channel, and a channel you left', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const channels = [{ id: 3, code: 'aaaa1111' }, { id: 4, code: 'bbbb2222' }];
+  const saved = { haven_last_channel_7: '3' };
+  for (const state of [{ _channelLinkHandled: true }, { _inviteHandled: true }, { currentChannel: 'bbbb2222' }, { channels: [channels[1]] }]) {
+    const env = lastChannelApp(t, { channels, saved, ...state });
+    def.start(env.ctx);
+    assert.deepEqual(env.switched, [], JSON.stringify(state));
+  }
+  // Started before the list: the app's own channels-list handler runs first
+  // and takes the link from the address.
+  const env = lastChannelApp(t, { saved });
+  def.start(env.ctx);
+  Object.assign(env.app, { channels, _channelLinkHandled: true });
+  env.fire('channels-list');
+  assert.deepEqual(env.switched, []);
+});
+
+test('Last Channel waits until Haven is in view, since opening a channel marks it read on every device', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const channels = [{ id: 3, code: 'aaaa1111' }];
+  const saved = { haven_last_channel_7: '3' };
+  // A tab restored in the background, or a Desktop server that is not on screen.
+  const hidden = lastChannelApp(t, { saved, page: { hidden: true } });
+  def.start(hidden.ctx);
+  hidden.app.channels = channels;
+  hidden.fire('channels-list');
+  assert.deepEqual(hidden.switched, []);
+  hidden.document.hidden = false;
+  hidden.fire('visibilitychange', hidden.document);
+  assert.deepEqual(hidden.switched, ['aaaa1111']);
+  hidden.app.currentChannel = null;
+  hidden.fire('visibilitychange', hidden.document);
+  hidden.fire('focus', hidden.window);
+  assert.deepEqual(hidden.switched, ['aaaa1111'], 'only once');
+
+  // Haven Desktop started hidden at login: its page counts as seen only with focus.
+  const desktop = lastChannelApp(t, { channels, saved, page: { focused: false }, desktop: { pageFocusFollowsWindow: true } });
+  def.start(desktop.ctx);
+  desktop.fire('channels-list');
+  assert.deepEqual(desktop.switched, []);
+  desktop.document.focused = true;
+  desktop.fire('focus', desktop.window);
+  assert.deepEqual(desktop.switched, ['aaaa1111']);
+
+  // Older Desktop versions do not hand focus to the page, so there, as in the
+  // app, a visible page is enough.
+  const older = lastChannelApp(t, { channels, saved, page: { focused: false }, desktop: {} });
+  def.start(older.ctx);
+  assert.deepEqual(older.switched, ['aaaa1111']);
+});
+
+test('Last Channel, waiting for Haven to be in view, yields to what happened meanwhile', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const channels = [{ id: 3, code: 'aaaa1111' }, { id: 4, code: 'bbbb2222' }];
+  const saved = { haven_last_channel_7: '3' };
+  const opened = lastChannelApp(t, { channels, saved, page: { hidden: true } });
+  def.start(opened.ctx);
+  opened.app.switchChannel('bbbb2222'); // a tapped push in the phone apps
+  opened.document.hidden = false;
+  opened.fire('visibilitychange', opened.document);
+  assert.deepEqual(opened.switched, ['bbbb2222']);
+  for (const state of [{ _channelLinkHandled: true }, { _inviteHandled: true }]) {
+    const env = lastChannelApp(t, { saved, page: { hidden: true } });
+    def.start(env.ctx);
+    Object.assign(env.app, { channels, ...state });
+    env.fire('channels-list');
+    env.document.hidden = false;
+    env.fire('visibilitychange', env.document);
+    assert.deepEqual(env.switched, [], JSON.stringify(state));
+  }
+});
+
+test('Last Channel saves a channel opened before it started or before the list was in', async (t) => {
+  const def = (await load('last-channel.js')).default;
+  const channels = [{ id: 3, code: 'aaaa1111' }, { id: 9, code: 'iiii9999' }];
+  const saved = { haven_last_channel_7: '3' };
+  // The app opened a ?channel= link from the first list before this started.
+  const link = lastChannelApp(t, { channels, saved, currentChannel: 'iiii9999', _channelLinkHandled: true });
+  def.start(link.ctx);
+  assert.deepEqual(link.switched, []);
+  assert.equal(link.store.get('haven_last_channel_7'), '9');
+  // The Android or iOS app opened a tapped push's channel before the list.
+  const push = lastChannelApp(t, { saved });
+  def.start(push.ctx);
+  push.app.switchChannel('iiii9999');
+  assert.equal(push.store.get('haven_last_channel_7'), '3', 'not in the list yet');
+  push.app.channels = channels;
+  push.fire('channels-list');
+  assert.equal(push.store.get('haven_last_channel_7'), '9');
+  assert.deepEqual(push.switched, ['iiii9999']);
+  // On the welcome screen nothing is saved, so the saved channel stays.
+  const welcome = lastChannelApp(t, { channels, saved: { haven_last_channel_7: '4' } });
+  def.start(welcome.ctx);
+  welcome.fire('channels-list');
+  assert.equal(welcome.store.get('haven_last_channel_7'), '4');
 });
