@@ -169,20 +169,44 @@ module.exports = function registerMaintenance(deps) {
       // 1. Delete messages older than N days (skip protected and pinned
       // messages, thread heads holding a protected reply, and exempt channels)
       if (maxAgeDays > 0) {
-        const oldSql = `SELECT m.id FROM messages m WHERE m.created_at < datetime('now', ?) AND ${CLEANABLE}`;
-        // Capture the attachments of the messages we're about to delete first,
-        // so their files can follow them into deleted-attachments afterward.
-        const doomed = db.prepare(
-          `SELECT content FROM messages WHERE id IN (${oldSql})`
-        ).all(`-${maxAgeDays} days`);
+        // A batch at a time, in id order, letting other requests in between
+        // batches. Turning this on, or importing old history (it keeps its
+        // original dates), can put a great many messages past the limit at
+        // once, and deleting them all in one go held up everything else
+        // until the last one was gone.
+        const AGE_BATCH = 1000;
+        const pickOld = db.prepare(
+          `SELECT m.id, m.content FROM messages m WHERE m.id > ? AND m.created_at < datetime('now', ?) AND ${CLEANABLE} ORDER BY m.id LIMIT ?`
+        );
+        let lastId = 0;
         const doomedAttachments = new Set();
-        for (const row of doomed) for (const p of extractUploadRelPaths(row.content)) doomedAttachments.add(p);
+        for (;;) {
+          const doomed = pickOld.all(lastId, `-${maxAgeDays} days`, AGE_BATCH);
+          if (!doomed.length) break;
+          lastId = doomed[doomed.length - 1].id;
+          // Capture the attachments of the messages we're about to delete first,
+          // so their files can follow them into deleted-attachments afterward.
+          for (const row of doomed) for (const p of extractUploadRelPaths(row.content)) doomedAttachments.add(p);
 
-        // Delete reactions for old messages first
-        db.prepare(`DELETE FROM reactions WHERE message_id IN (${oldSql})`).run(`-${maxAgeDays} days`);
-        const result = db.prepare(`DELETE FROM messages WHERE id IN (${oldSql})`).run(`-${maxAgeDays} days`);
-        totalDeleted += result.changes;
+          const ids = doomed.map(r => r.id);
+          const placeholders = ids.map(() => '?').join(',');
+          // Deleting a thread head takes its replies with it (thread_id
+          // cascades), so a reply due in a later batch would be gone before
+          // that batch could read it. Their files are gathered here instead.
+          for (const row of db.prepare(`SELECT content FROM messages WHERE thread_id IN (${placeholders})`).all(...ids)) {
+            for (const p of extractUploadRelPaths(row.content)) doomedAttachments.add(p);
+          }
+          totalDeleted += db.transaction(() => {
+            // Delete reactions for old messages first
+            db.prepare(`DELETE FROM reactions WHERE message_id IN (${placeholders})`).run(...ids);
+            return db.prepare(`DELETE FROM messages WHERE id IN (${placeholders})`).run(...ids).changes;
+          })();
 
+          await new Promise(r => setImmediate(r));
+        }
+
+        // The files are checked once, after the last batch: the check reads
+        // through the messages for each file it looks at.
         await relocateOrphanAttachments(doomedAttachments);
       }
 
