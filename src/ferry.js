@@ -1575,20 +1575,33 @@ function translateDiscordMentions(text, msg) {
   // "everyone" or a Haven role's name, or make one out of their name and
   // the text typed after the mention. A real Discord role mention,
   // translated below and only when pings are allowed, is the one way a
-  // Discord message pings a Haven role.
-  out = neutralizeLiteralPings(out, msg && msg.mention_everyone === true);
+  // Discord message pings a Haven role. Role and channel names are checked
+  // there, once they are in.
+  const pingedEveryone = msg && msg.mention_everyone === true;
+  out = neutralizeLiteralPings(out, pingedEveryone);
   const guild = msg && msg.guild_id ? guilds.get(String(msg.guild_id)) : null;
   return translateDiscordRefs(out, guild, {
     pingRoles: deps ? boolSetting('ferry_allow_mentions', false) : false,
     havenChannelFor: pairedHavenChannelName,
+    discordPingedEveryone: pingedEveryone,
   });
 }
 
-function neutralizeLiteralPings(text, discordPingedEveryone = false) {
+// `pingedRoles` are the names of the Discord roles the message may ping. A
+// Haven role the client reads at the @ of one of them is left as it is: one
+// whose name is that name, or the start of it up to a character that is not
+// an ASCII letter, digit or underscore. "@Mod Squad" pings the holders of
+// Mod as well.
+function neutralizeLiteralPings(text, discordPingedEveryone = false, pingedRoles = []) {
   let out = String(text || '');
   if (!discordPingedEveryone) out = out.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1');
   if (deps && deps.db) {
-    try { out = stripRoleMentions(out, deps.db.prepare('SELECT name FROM roles').all().map(r => r.name)); } catch { /* roles table optional in tests; always present on a real server */ }
+    const pinged = pingedRoles.map(name => name.toLowerCase());
+    const unpinged = (name) => {
+      const n = String(name || '').trim().toLowerCase();
+      return !pinged.some(p => p.startsWith(n) && !/\w/.test(p.charAt(n.length)));
+    };
+    try { out = stripRoleMentions(out, deps.db.prepare('SELECT name FROM roles').all().map(r => r.name).filter(unpinged)); } catch { /* roles table optional in tests; always present on a real server */ }
   }
   return out;
 }
@@ -1606,21 +1619,32 @@ function neutralizeLiteralPings(text, discordPingedEveryone = false) {
  * A channel becomes #name: the Haven channel it is paired with when there is
  * one, so it turns into a link people can click, and the Discord name when
  * there is not. Unknown ids are left as they are rather than guessed at.
+ *
+ * The names are checked for pings once they are in, as typed text is, since
+ * a role or channel can be called "everyone" or have "@here" in its name,
+ * and the text typed after a mention reads on from the name. The check
+ * leaves out only the Haven roles that the @ of a role that may ping pings
+ * anyway. That @ gets the zero-width space as well when an ASCII letter,
+ * digit or underscore follows it, as the name then reads as a longer one.
  */
-function translateDiscordRefs(text, guild, { pingRoles = false, havenChannelFor = null } = {}) {
+function translateDiscordRefs(text, guild, { pingRoles = false, havenChannelFor = null, discordPingedEveryone = false } = {}) {
   let out = String(text || '');
   if (!guild) return out;
-  out = out.replace(/<@&([0-9]{15,25})>/g, (full, id) => {
+  const pinged = [];
+  out = out.replace(/<@&([0-9]{15,25})>/g, (full, id, at, all) => {
     const r = guild.roles && guild.roles.get(id);
     if (!r) return full;
-    return (pingRoles && r.mentionable ? '@' : '@\u200B') + cleanOf(r.name);
+    const name = cleanOf(r.name);
+    if (!pingRoles || !r.mentionable || /\w/.test(all.charAt(at + full.length))) return '@\u200B' + name;
+    pinged.push(name);
+    return '@' + name;
   });
   out = out.replace(/<#([0-9]{15,25})>/g, (full, id) => {
     const haven = havenChannelFor ? havenChannelFor(id) : null;
     const name = haven || (guild.channelNames && guild.channelNames.get(id)) || (guild.channels && guild.channels.get(id)?.name);
     return name ? '#' + cleanOf(String(name).replace(/\s+/g, '_')) : full;
   });
-  return out;
+  return neutralizeLiteralPings(out, discordPingedEveryone, pinged);
 }
 
 // The Haven channel a Discord channel is paired with, by name, if any.

@@ -45,21 +45,32 @@ db.exec(`
   CREATE TABLE server_settings (key TEXT PRIMARY KEY, value TEXT);
   CREATE TABLE ferry_links (id INTEGER PRIMARY KEY, webhook_id TEXT);
   CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT);
-  INSERT INTO roles (name) VALUES ('Mod'), ('hunters');
+  INSERT INTO roles (name) VALUES ('Mod'), ('hunters'), ('Moderators'), ('Mod Squad');
   INSERT INTO server_settings (key, value) VALUES ('ferry_enabled', '1'), ('ferry_bot_token', 'stand-in');
 `);
 const setting = (key, value) => db.prepare('INSERT OR REPLACE INTO server_settings (key, value) VALUES (?, ?)').run(key, value);
 ferry.initFerry({ db, sanitizeText });
 
-// "hunters" may be mentioned by anybody on Discord and is a Haven role too.
+// "hunters" may be mentioned by anybody on Discord and is a Haven role too,
+// and so are "Mod" and "Mod Squad". The roles after them and the voice
+// channel have names that could make a ping.
 const GUILD_ID = '100000000000000000';
 gateway.emit('message', JSON.stringify({ op: 0, t: 'GUILD_CREATE', d: {
   id: GUILD_ID, name: 'Discord side', emojis: [],
-  channels: [{ id: '555555555555555555', name: 'general chat', type: 0 }],
+  channels: [
+    { id: '555555555555555555', name: 'general chat', type: 0 },
+    { id: '555555555555555556', name: 'Lounge (@everyone)', type: 2 },
+  ],
   roles: [
     { id: GUILD_ID, name: '@everyone' },
     { id: '222222222222222222', name: 'hunters', mentionable: true },
     { id: '333333333333333333', name: 'Mods', mentionable: false },
+    { id: '444444444444444444', name: 'Mod', mentionable: true },
+    { id: '444444444444444445', name: 'Mod Squad', mentionable: true },
+    { id: '666666666666666666', name: 'e', mentionable: true },
+    { id: '777777777777777777', name: 'everyone', mentionable: true },
+    { id: '888888888888888888', name: 'Team (@here)', mentionable: true },
+    { id: '999999999999999999', name: 'Ask @', mentionable: false },
   ],
 } }));
 
@@ -119,6 +130,32 @@ test('a Discord name cannot ping everyone or a role', () => {
   setting('ferry_allow_mentions', '1');
   assert.equal(named('hunters', `<@&222222222222222222> <@${id}>`), '@hunters @​hunters');
   setting('ferry_allow_mentions', '0');
+});
+
+test('a Discord role or channel name cannot ping everyone or another role', () => {
+  const sent = (content) => buildHavenContent({ guild_id: GUILD_ID, content });
+  setting('ferry_allow_mentions', '1');
+  // An allowed role ping pings that role, also when another Haven role's
+  // name starts its own. Text typed right after it cannot make it ping
+  // anything else, and a letter there makes a longer name, which pings no
+  // one.
+  assert.equal(sent('<@&444444444444444444>, hi'), '@Mod, hi');
+  assert.equal(sent('<@&444444444444444445> hi'), '@Mod Squad hi');
+  assert.equal(sent('<@&666666666666666666>veryone'), '@​everyone');
+  assert.equal(sent('<@&444444444444444444>erators'), '@​Moderators');
+  assert.equal(sent('<@&444444444444444444> Squad'), '@​Mod Squad');
+  assert.equal(sent('<@&222222222222222222>s'), '@​hunterss');
+  // Nor can a role's own name ping, as a whole or inside.
+  assert.equal(sent('<@&777777777777777777> now'), '@​everyone now');
+  assert.equal(sent('<@&888888888888888888> hi'), '@Team (@​here) hi');
+  setting('ferry_allow_mentions', '0');
+  assert.equal(sent('<@&888888888888888888> hi'), '@​Team (@​here) hi');
+  // Or with the text typed after it, or as a channel's name.
+  assert.equal(sent('<@&999999999999999999>here'), '@​Ask @​here');
+  assert.equal(sent('<#555555555555555556> hi'), '#Lounge_(@​everyone) hi');
+  // Discord's own @everyone still pings next to a role.
+  assert.equal(buildHavenContent({ guild_id: GUILD_ID, content: '@everyone <@&222222222222222222>', mention_everyone: true }),
+    '@everyone @​hunters');
 });
 
 test('the cut to 4,000 characters cannot make a ping', () => {
