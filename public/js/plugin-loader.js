@@ -694,45 +694,9 @@ window.HavenPluginLoader = (function () {
     // or off in Settings shows the same way in the picker.
     document.dispatchEvent(new CustomEvent('haven:themes-changed'));
     // The plugin list belongs to plugin-runtime.js, which lists built-in and
-    // server plugins together. This file still draws it where the runtime
-    // is not loaded.
-    if (window.HavenPlugins) window.HavenPlugins.refreshUI?.();
-    else renderLegacyPluginList();
+    // server plugins together.
+    window.HavenPlugins?.refreshUI?.();
     renderThemeList();
-  }
-
-  function renderLegacyPluginList() {
-    const container = document.getElementById('plugin-list');
-    if (!container) return;
-    if (loadedPlugins.size === 0) {
-      container.innerHTML = `<p class="plugin-empty">${t('settings.plugins_section.no_plugins')}</p>`;
-    } else {
-      container.innerHTML = '';
-      for (const [file, p] of loadedPlugins) {
-        const card = document.createElement('div');
-        card.className = 'plugin-card';
-        const suppressedLabel = suppressExtensions && p.enabled
-          ? ` • ${escHtml(t('settings.plugins_section.suppressed_safe_mode'))}`
-          : '';
-        const toggleDisabled = suppressExtensions && !p.enabled;
-        card.innerHTML = `
-          <div class="plugin-card-info">
-            <div class="plugin-card-name">${escHtml(p.meta.name || file)}</div>
-            <div class="plugin-card-desc">${escHtml(p.meta.description || '')}</div>
-            <div class="plugin-card-meta">${escHtml(p.meta.author || '')}${p.meta.version ? ' • v' + escHtml(p.meta.version) : ''}${suppressedLabel}</div>
-          </div>
-          <label class="plugin-toggle">
-            <input type="checkbox" ${p.enabled ? 'checked' : ''} ${toggleDisabled ? 'disabled' : ''}>
-            <span class="plugin-toggle-slider"></span>
-          </label>
-        `;
-        const toggle = card.querySelector('input[type="checkbox"]');
-        toggle.addEventListener('change', () => {
-          if (toggle.checked) enablePlugin(file); else disablePlugin(file);
-        });
-        container.appendChild(card);
-      }
-    }
   }
 
   function renderThemeList() {

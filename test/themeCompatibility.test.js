@@ -902,6 +902,20 @@ test('Reset themes and plugins also switches off the built-in plugins that are o
   assert.deepEqual(switched, [['KeywordNotify', false]]);
 });
 
+test('the plugin list in Settings is drawn by plugin-runtime.js alone', async () => {
+  const list = {};
+  await runPluginLoader({ elements: { 'plugin-list': list } });
+  assert.equal(list.innerHTML, undefined, 'the loader draws no list of its own');
+
+  let redraws = 0;
+  await runPluginLoader({
+    elements: { 'plugin-list': list },
+    havenPlugins: { refreshUI: () => { redraws++; } },
+  });
+  assert.ok(redraws > 0, 'the runtime is asked to redraw it');
+  assert.equal(list.innerHTML, undefined);
+});
+
 test('a palette theme left in the enabled list is shown off while a built-in theme is active', async () => {
   const result = await runPluginLoader({
     theme: 'matrix',
