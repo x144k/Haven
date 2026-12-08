@@ -2156,6 +2156,8 @@ function setupSocketHandlers(io, db, opts = {}) {
       if (!token || typeof token !== 'string') return next(new Error('Authentication required'));
       // This client merges member-list deltas (online-users-delta).
       socket.presenceDeltas = socket.handshake.auth?.presenceDeltas === 1;
+      // Known before any message this client queued while offline arrives.
+      socket.replyPing = socket.handshake.auth?.replyPing !== false;
 
       const user = await verifyTokenAsync(token);
       if (!user) return next(new Error('Invalid token'));

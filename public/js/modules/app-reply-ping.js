@@ -1,8 +1,10 @@
 // Notify user of reply: the bell in every reply bar. On by default, a reply
 // also sends its author a push notification, as an @mention would. Off, the
 // reply reaches them like any other message; in the app nothing changes
-// either way. Kept in this browser and told to the server on each connect
-// (src/socketHandlers/index.js).
+// either way. Kept in this browser and told to the server in the socket's
+// handshake (src/socketHandlers/index.js), which _setupReplyPing fills in
+// before the first connect: a reply queued while offline goes out on
+// reconnect before any 'connect' handler could send it.
 
 const KEY = 'haven_reply_ping';
 
@@ -28,6 +30,7 @@ _setReplyPing(on) {
     btn.title = label;
     btn.setAttribute('aria-label', label);
   }
+  if (this.socket?.auth) this.socket.auth.replyPing = on;
   this.socket?.emit('reply-ping', { on });
 },
 
