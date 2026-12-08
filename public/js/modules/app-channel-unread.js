@@ -436,11 +436,11 @@ _updateNestedIndicators() {
   document.querySelectorAll('.section-label.category-label[data-category]').forEach(catEl => {
     const cat = catEl.dataset.category;
     if (!cat) return;
-    const collapsed = localStorage.getItem(`haven_cat_collapsed_${cat}`) === 'true';
+    const collapsed = localStorage.getItem(`haven_cat_collapsed_${cat.toLowerCase()}`) === 'true';
     let total = 0;
     for (const c of this.channels) {
       if (c.is_dm || c.parent_channel_id) continue;
-      if ((c.category || '') !== cat) continue;
+      if ((c.category || '').toLowerCase() !== cat.toLowerCase()) continue;
       total += counted(c.code);
       for (const s of (subChannelMap[c.id] || [])) {
         total += counted(s.code);

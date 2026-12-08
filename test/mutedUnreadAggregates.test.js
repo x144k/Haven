@@ -2,7 +2,9 @@
 
 // A muted channel's unread count may show on its own row, but it must not
 // light an aggregate: the @ button count, a category's dot or collapsed
-// count, a parent channel's dot, or a tag row's dot and count.
+// count, a parent channel's dot, or a tag row's dot and count. A category
+// matches its collapsed flag and its channels without regard to case, as the
+// channel list groups them.
 //
 //   node --test test/mutedUnreadAggregates.test.js
 
@@ -80,7 +82,7 @@ test('an expanded category still gets a dot when a channel that is not muted has
 test('a collapsed category counts only the channels that are not muted', () => {
   const channels = [chan(1, 'bots'), chan(2, 'help')];
   const { app, lists, store } = load(['bots'], { bots: 99, help: 2 }, channels);
-  store.haven_cat_collapsed_Community = 'true';
+  store.haven_cat_collapsed_community = 'true';
   lists.cats.push(new El('div', { category: 'Community' }));
   app._updateNestedIndicators();
   assert.equal(lists.cats[0].querySelector('.channel-badge-bubble').textContent, 2);
@@ -88,10 +90,28 @@ test('a collapsed category counts only the channels that are not muted', () => {
 
 test('a collapsed category shows no count when only muted channels have unread messages', () => {
   const { app, lists, store } = load(['bots'], { bots: 99 }, [chan(1, 'bots')]);
-  store.haven_cat_collapsed_Community = 'true';
+  store.haven_cat_collapsed_community = 'true';
   lists.cats.push(new El('div', { category: 'Community' }));
   app._updateNestedIndicators();
   assert.equal(lists.cats[0].querySelector('.channel-badge-bubble'), null);
+});
+
+test('a collapsed category whose name has capitals shows its count, not a dot', () => {
+  const { app, lists, store } = load([], { help: 3 }, [chan(1, 'help')]);
+  store.haven_cat_collapsed_community = 'true';
+  lists.cats.push(new El('div', { category: 'Community' }));
+  app._updateNestedIndicators();
+  assert.equal(lists.cats[0].querySelector('.channel-badge-bubble')?.textContent, 3);
+  assert.equal(lists.cats[0].querySelector('.channel-badge-nested-dot'), null);
+});
+
+test('a collapsed category counts channels whose category differs only in case', () => {
+  const channels = [chan(1, 'help'), chan(2, 'news', { category: 'community' })];
+  const { app, lists, store } = load([], { help: 2, news: 3 }, channels);
+  store.haven_cat_collapsed_community = 'true';
+  lists.cats.push(new El('div', { category: 'Community' }));
+  app._updateNestedIndicators();
+  assert.equal(lists.cats[0].querySelector('.channel-badge-bubble')?.textContent, 5);
 });
 
 test('an expanded parent channel gets no dot for a muted sub-channel', () => {
