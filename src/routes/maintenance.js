@@ -24,6 +24,18 @@ const { verifyToken } = require('../auth');
 const { takeTicket } = require('../adminReauth');
 const { getDdnsStatus, triggerDdnsNow } = require('../ddns');
 
+// The command line for scripts/update.js. Under systemd or pm2 Haven waits
+// for the updater to exit, so the updater must not wait for Haven in turn.
+// Without a service manager Haven exits first, and the updater waits for its
+// pid before it replaces any file.
+function updaterArgs(codeDir, mode, { port, supervised, early, pid }) {
+  const args = [path.join(codeDir, 'scripts', 'update.js'), mode, '--port', String(port)];
+  if (supervised) args.push('--no-restart');
+  else args.push('--wait-pid', String(pid));
+  if (early) args.push('--early');
+  return args;
+}
+
 module.exports = function registerMaintenance(deps) {
   const { app, UPLOAD_PATH_RE, isSafeUploadRelPath, moveUploadToDeleted, verifyAdminFromDb, buildBackupFile, db, late } = deps;
   // ── Auto-cleanup interval (runs every 15 minutes) ───────
@@ -564,10 +576,9 @@ module.exports = function registerMaintenance(deps) {
     // module), and the script starts Haven again when it is done.
     const { spawn } = require('child_process');
     const supervised = !!(process.env.INVOCATION_ID || process.env.pm_id || process.env.HAVEN_SUPERVISED === 'true');
-    const updArgs = [path.join(CODE_DIR, 'scripts', 'update.js'), instructions.mode, '--port', String(process.env.PORT || 3000)];
-    if (supervised) updArgs.push('--no-restart');
-    if (releaseChannel.earlyAccessOn(db)) updArgs.push('--early');
-    else updArgs.push('--wait-pid', String(process.pid));
+    const updArgs = updaterArgs(CODE_DIR, instructions.mode, {
+      port: process.env.PORT || 3000, supervised, early: releaseChannel.earlyAccessOn(db), pid: process.pid,
+    });
     const shutdown = () => {
       console.log('🔄 [Update] Exiting so the updated Haven can start…');
       late.botAudioManager?.shutdown();
@@ -597,3 +608,5 @@ module.exports = function registerMaintenance(deps) {
   });
 
 };
+
+module.exports.updaterArgs = updaterArgs;
