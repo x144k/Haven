@@ -382,11 +382,16 @@ module.exports = function registerMaintenance(deps) {
     }
   }
 
+  // The last-run time is written only once the zip is done, and Run now
+  // clears it, so an hourly check during a long backup, or a second Run now,
+  // would start another full backup alongside it.
+  const backupOnce = oneAtATime(runAutoBackup);
+
   // Check hourly whether it's time for an auto-backup. The function itself
   // honors the configured interval, so this can be cheap.
-  setInterval(runAutoBackup, 60 * 60 * 1000);
+  setInterval(backupOnce, 60 * 60 * 1000);
   // First check 60s after boot so it doesn't fight with cleanup or migrations
-  setTimeout(runAutoBackup, 60000);
+  setTimeout(backupOnce, 60000);
 
   // ── Admin: list / download / delete / trigger auto-backups ─────
   app.get('/api/admin/auto-backups', (req, res) => {
@@ -445,7 +450,7 @@ module.exports = function registerMaintenance(deps) {
     try { db.prepare("DELETE FROM server_settings WHERE key = 'auto_backup_last_run'").run(); } catch (err) {
       console.warn('[AutoBackup] Could not reset last-run time, so this run may be skipped:', err.message);
     }
-    setImmediate(runAutoBackup);
+    setImmediate(backupOnce);
     auditHttp(user, 'backup_run');
     res.json({ ok: true });
   });
@@ -598,7 +603,7 @@ module.exports = function registerMaintenance(deps) {
     try { db.prepare("DELETE FROM server_settings WHERE key = 'auto_backup_last_run'").run(); } catch (err) {
       console.error('[Update] Could not reset auto-backup last-run time, so the pre-update backup may be skipped:', err.message);
     }
-    try { runAutoBackup(); } catch (err) { console.error('[Update] Pre-update backup failed:', err); }
+    try { backupOnce(); } catch (err) { console.error('[Update] Pre-update backup failed:', err); }
 
     auditHttp(user, 'server_update', { details: { from: require('../../package.json').version, method } });
     res.json({ ok: true, method, message: instructions.message });
