@@ -333,7 +333,19 @@ function releasableUploads(db, relPaths, ownerIds, { ignoreMessagesAfter = null,
   const ownership = db.prepare('SELECT user_id, scope FROM upload_ownership WHERE rel_path = ?');
   const before = Number.isInteger(ignoreMessagesAfter) ? ignoreMessagesAfter : Number.MAX_SAFE_INTEGER;
   // A protected message keeps its files whenever it was posted.
-  const inMessages = db.prepare('SELECT 1 FROM messages WHERE instr(content, ?) > 0 AND (id < ? OR is_archived = 1) LIMIT 1');
+  // The search index finds the few messages that could name the path, so a
+  // delete no longer reads every message; instr still decides. The phrase
+  // stops before the path's last word, since a word tokenizer reads text that
+  // runs straight on from it (/uploads/x.png好) as one longer word. Without
+  // the index (its setup can fail at boot) every message is read, as before.
+  let inMessages;
+  try {
+    const indexed = db.prepare('SELECT 1 FROM messages_fts JOIN messages m ON m.id = messages_fts.rowid WHERE messages_fts MATCH ? AND instr(m.content, ?) > 0 AND (m.id < ? OR m.is_archived = 1) LIMIT 1');
+    inMessages = (ref) => indexed.get('"' + ref.replace(/[A-Za-z0-9]+$/, '').replace(/"/g, '""') + '"', ref, before);
+  } catch {
+    const scan = db.prepare('SELECT 1 FROM messages WHERE instr(content, ?) > 0 AND (id < ? OR is_archived = 1) LIMIT 1');
+    inMessages = (ref) => scan.get(ref, before);
+  }
   const usedOutsideMessages = uploadUsedOutsideMessages(db);
   const out = [];
   for (const relPath of new Set(relPaths || [])) {
@@ -343,7 +355,7 @@ function releasableUploads(db, relPaths, ownerIds, { ignoreMessagesAfter = null,
     if (!anyOwner && (own.user_id === null ? !authorless : !owners.has(own.user_id))) continue;
     const ref = '/uploads/' + relPath;
     try {
-      if (inMessages.get(ref, before)) continue;
+      if (inMessages(ref)) continue;
       if (usedOutsideMessages(relPath)) continue;
     } catch { continue; }
     out.push(relPath);

@@ -11,8 +11,9 @@ const test = require('node:test');
 const Database = require('better-sqlite3');
 
 const { releasableUploads, uploadUsedOutsideMessages } = require('../src/socketHandlers/helpers');
+const { ensureSearchIndex } = require('../src/searchIndex');
 
-function fixture() {
+function fixture({ searchIndex = true } = {}) {
   const db = new Database(':memory:');
   db.exec(`
     CREATE TABLE upload_ownership (rel_path TEXT PRIMARY KEY, user_id INTEGER, bytes INTEGER, scope TEXT);
@@ -27,6 +28,7 @@ function fixture() {
     CREATE TABLE stickers (id INTEGER PRIMARY KEY, filename TEXT);
     CREATE TABLE scheduled_messages (id INTEGER PRIMARY KEY, content TEXT);
   `);
+  if (searchIndex) ensureSearchIndex(db);
   const own = db.prepare('INSERT INTO upload_ownership (rel_path, user_id, bytes, scope) VALUES (?, ?, 0, ?)');
   own.run('mine.png', 1, 'channel');
   own.run('mine-dm.bin', 1, 'dm');
@@ -77,6 +79,47 @@ test('a file waiting in a scheduled message is kept', () => {
   const db = fixture();
   db.prepare('INSERT INTO scheduled_messages (content) VALUES (?)').run('later\n[file:a.txt](/uploads/mine.png|1 KB)');
   assert.deepEqual(releasableUploads(db, ['mine.png'], [1]), []);
+});
+
+test('a delete finds the messages naming a file through the search index, not by reading them all', () => {
+  const db = fixture();
+  // Keep each lookup on messages with the values it ran with.
+  const ran = [];
+  const prepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    const stmt = prepare(sql);
+    if (!/\bmessages\b/.test(sql)) return stmt;
+    const get = stmt.get.bind(stmt);
+    stmt.get = (...args) => { ran.push({ sql, args }); return get(...args); };
+    return stmt;
+  };
+  assert.deepEqual(releasableUploads(db, ['mine.png', 'reposted.png'], [1]), ['mine.png']);
+  assert.equal(ran.length, 2);
+  for (const { sql, args } of ran) {
+    const plan = prepare('EXPLAIN QUERY PLAN ' + sql).all(...args).map(row => row.detail);
+    assert.deepEqual(plan.filter(step => step.startsWith('SCAN ') && !step.includes('VIRTUAL TABLE')), [], plan.join('; '));
+  }
+});
+
+test('a path the text runs straight on from keeps its file, whichever tokenizer search uses', () => {
+  const saved = process.env.HAVEN_SEARCH_TOKENIZER;
+  try {
+    for (const tokenizer of ['unicode61', 'porter', 'trigram']) {
+      process.env.HAVEN_SEARCH_TOKENIZER = tokenizer;
+      const db = fixture();
+      db.prepare('INSERT INTO upload_ownership (rel_path, user_id, bytes, scope) VALUES (?, 1, 0, ?)').run('tax.filing', 'channel');
+      db.prepare('INSERT INTO messages (content) VALUES (?)').run('/uploads/mine.png好 and /uploads/tax.filingです');
+      assert.deepEqual(releasableUploads(db, ['mine.png', 'tax.filing', 'mine-dm.bin'], [1]), ['mine-dm.bin'], tokenizer);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.HAVEN_SEARCH_TOKENIZER;
+    else process.env.HAVEN_SEARCH_TOKENIZER = saved;
+  }
+});
+
+test('without the search index every message is still read', () => {
+  const db = fixture({ searchIndex: false });
+  assert.deepEqual(releasableUploads(db, ['mine.png', 'reposted.png'], [1]), ['mine.png']);
 });
 
 test('a bot\'s delete or a replaced picture keeps the same files, a scheduled message\'s among them', () => {
