@@ -250,14 +250,20 @@ module.exports = function register(socket, ctx) {
       // Optional: bulk-add every existing user to the new channel.
       // Lets admins approximate Discord-style "everyone is in every channel"
       // when a server uses the server-wide invite code. (#5271)
+      // Banned people are left out, and guests too unless the admin does it,
+      // as Add all members on an existing channel has it.
       if (addAll) {
         try {
-          const allUsers = db.prepare('SELECT id FROM users').all();
+          const allUsers = db.prepare('SELECT id, is_guest FROM users WHERE id NOT IN (SELECT user_id FROM bans)').all();
           const insertMember = db.prepare(
             'INSERT OR IGNORE INTO channel_members (channel_id, user_id) VALUES (?, ?)'
           );
           const txn = db.transaction(() => {
-            for (const u of allUsers) insertMember.run(result.lastInsertRowid, u.id);
+            for (const u of allUsers) {
+              // A guest only uses the channels the admin opened to guests.
+              if (u.is_guest && !socket.user.isAdmin) continue;
+              insertMember.run(result.lastInsertRowid, u.id);
+            }
           });
           txn();
         } catch (e) {
@@ -302,6 +308,7 @@ module.exports = function register(socket, ctx) {
       if (addAll) {
         for (const [, s] of io.sockets.sockets) {
           if (!s.user || s.user.isBot || s.user.id === socket.user.id) continue;
+          if (s.user.isGuest && !socket.user.isAdmin) continue;
           s.join(`channel:${code}`);
           s.emit('channel-created', channel);
         }
@@ -348,9 +355,13 @@ module.exports = function register(socket, ctx) {
       ).run(name.trim(), code, socket.user.id, expiresAt);
 
       const channelId = result.lastInsertRowid;
-      const allUsers = db.prepare('SELECT id FROM users').all();
+      // Everyone but banned people, as Add all members has it. A guest only
+      // uses the channels the admin opened to guests, so unless the admin
+      // makes it, the only guest put in is the one who makes it.
+      const joins = (id, isGuest) => !isGuest || socket.user.isAdmin || id === socket.user.id;
+      const allUsers = db.prepare('SELECT id, is_guest FROM users WHERE id NOT IN (SELECT user_id FROM bans)').all();
       const insertMember = db.prepare('INSERT OR IGNORE INTO channel_members (channel_id, user_id) VALUES (?, ?)');
-      for (const u of allUsers) insertMember.run(channelId, u.id);
+      for (const u of allUsers) if (joins(u.id, u.is_guest)) insertMember.run(channelId, u.id);
 
       const channel = {
         id: channelId, name: name.trim(), code, display_code: code,
@@ -359,9 +370,9 @@ module.exports = function register(socket, ctx) {
       };
 
       for (const [, s] of io.sockets.sockets) {
-        if (s.user && !s.user.isBot) s.join(`channel:${code}`);
+        if (s.user && !s.user.isBot && joins(s.user.id, s.user.isGuest)) s.join(`channel:${code}`);
       }
-      io.except('bot-sockets').emit('temp-channel-created', channel);
+      io.to(`channel:${code}`).except('bot-sockets').emit('temp-channel-created', channel);
       socket.emit('temp-channel-join-voice', { code });
     } catch (err) {
       console.error('Create temp channel error:', err);
