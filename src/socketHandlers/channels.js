@@ -580,7 +580,9 @@ module.exports = function register(socket, ctx) {
       ).run(channel.id, socket.user.id);
 
       try {
-        const autoRoles = db.prepare('SELECT id FROM roles WHERE auto_assign = 1').all();
+        // Server roles only, as at signup: a channel role granted here with no
+        // channel would count as held server-wide.
+        const autoRoles = db.prepare("SELECT id FROM roles WHERE auto_assign = 1 AND scope = 'server'").all();
         const insertAutoRole = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id, channel_id, granted_by) VALUES (?, ?, NULL, NULL)');
         for (const ar of autoRoles) {
           insertAutoRole.run(socket.user.id, ar.id);
@@ -1823,7 +1825,7 @@ module.exports = function register(socket, ctx) {
       subs.forEach(sub => insertSub.run(sub.id, targetUserId));
     }
     try {
-      const autoRoles = db.prepare('SELECT id FROM roles WHERE auto_assign = 1').all();
+      const autoRoles = db.prepare("SELECT id FROM roles WHERE auto_assign = 1 AND scope = 'server'").all();
       const insertAutoRole = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id, channel_id, granted_by) VALUES (?, ?, NULL, NULL)');
       for (const ar of autoRoles) {
         insertAutoRole.run(targetUserId, ar.id);
