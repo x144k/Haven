@@ -239,14 +239,15 @@ module.exports = function register(socket, ctx) {
 
     // If this user is already in the same voice channel (e.g. from another
     // client/tab), do a full voice-leave on the old socket so peer connections,
-    // screen shares, and webcams are properly cleaned up.  Then notify the old
-    // client so it resets its local voice UI.
+    // screen shares, and webcams are properly cleaned up.  The old client is
+    // told first so it resets its local voice UI: the roster sent while it
+    // leaves would otherwise have it rejoin.
     const existingEntry = voiceUsers.get(code).get(socket.user.id);
     if (existingEntry && existingEntry.socketId !== socket.id) {
       const oldSocket = io.sockets.sockets.get(existingEntry.socketId);
       if (oldSocket) {
-        handleVoiceLeave(oldSocket, code);
         oldSocket.emit('voice-kicked', { channelCode: code, reason: 'Joined from another client' });
+        handleVoiceLeave(oldSocket, code);
       } else {
         // Stale entry: socket already disconnected. Drop the map entry AND
         // broadcast voice-user-left to remaining peers so they tear down

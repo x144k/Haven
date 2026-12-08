@@ -158,6 +158,29 @@ test('joining voice in another channel takes the user\'s other client out of its
   ]);
 });
 
+test('joining voice in the same channel tells the user\'s other client before the roster', () => {
+  const received = [];
+  const { handlers, state, io } = createRelayHarness({
+    // As the real one does, drop the phone's entry and send the roster,
+    // which reaches the phone through its channel:11111111 room.
+    handleVoiceLeave(leaving, code) {
+      state.voiceUsers.get(code).delete(leaving.user.id);
+      leaving.emit('voice-users-update', { channelCode: code, users: [...state.voiceUsers.get(code).keys()] });
+    }
+  });
+  io.sockets.sockets.set('phone-socket', { id: 'phone-socket', user: { id: 1 }, emit(event, payload) { received.push([event, payload]); } });
+  state.voiceUsers.get('11111111').set(1, { id: 1, username: 'Sender', socketId: 'phone-socket' });
+
+  handlers.get('voice-join')({ code: '11111111' });
+
+  // Told before the roster without it, which would otherwise have the
+  // phone rejoin.
+  assert.deepEqual(received, [
+    ['voice-kicked', { channelCode: '11111111', reason: 'Joined from another client' }],
+    ['voice-users-update', { channelCode: '11111111', users: [2] }]
+  ]);
+});
+
 test('a full room still lets the user move their call to another client', () => {
   const log = [];
   const { handlers, outgoing, state, io, socket } = createRelayHarness({
@@ -172,8 +195,8 @@ test('a full room still lets the user move their call to another client', () => 
 
   assert.deepEqual(outgoing.filter(entry => entry.event === 'error-msg'), []);
   assert.deepEqual(log, [
-    ['leave', 'phone-socket', '11111111'],
-    ['voice-kicked', { channelCode: '11111111', reason: 'Joined from another client' }]
+    ['voice-kicked', { channelCode: '11111111', reason: 'Joined from another client' }],
+    ['leave', 'phone-socket', '11111111']
   ]);
   assert.equal(state.voiceUsers.get('11111111').get(1).socketId, socket.id);
 });
