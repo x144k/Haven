@@ -881,27 +881,6 @@ html.haven-background .main::before { animation-play-state: paused; }
   max-width: 50vw; max-height: 70vh;
 }
 
-.mod-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%) translateY(12px);
-  opacity: 0;
-  z-index: 10000;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border: 1px solid var(--border-light);
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.mod-toast.show {
-  transform: translateX(-50%) translateY(0);
-  opacity: 1;
-}
-
 /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    SIDEBAR SPLIT: channels + DM panes with drag divider
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */

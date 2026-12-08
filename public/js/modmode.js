@@ -398,12 +398,7 @@ class ModMode {
   }
 
   _showToast(msg) {
-    const t = document.createElement('div');
-    t.className = 'mod-toast';
-    t.textContent = msg;
-    document.body.appendChild(t);
-    requestAnimationFrame(() => t.classList.add('show'));
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
+    window.app?._showToast(msg);
   }
 }
 
