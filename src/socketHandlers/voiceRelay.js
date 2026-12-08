@@ -94,6 +94,12 @@ module.exports = function registerVoiceRelay(socket, ctx) {
     if (source === 'webcam' && !activeWebcamUsers.get(code)?.has(socket.user.id)) {
       throw new Error('Start the camera first');
     }
+    // A new track replaces the one this person already sends from that source
+    // (their earlier request's answer was lost, say): tell the call it stopped,
+    // or everyone keeps it and a later resync drops the new one with it.
+    for (const id of voiceRelay.closeSources(code, peerId(), [source])) {
+      socket.to(`voice:${code}`).emit('relay:producer-closed', { channelCode: code, producerId: id, userId: socket.user.id, source });
+    }
     const producerId = await voiceRelay.produce(code, peerId(), transportId, kind, rtpParameters, source);
     socket.to(`voice:${code}`).emit('relay:new-producer', {
       channelCode: code, producerId, userId: socket.user.id, source, kind,
