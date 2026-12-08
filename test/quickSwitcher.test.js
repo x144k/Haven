@@ -60,6 +60,20 @@ test('a channel whose own name starts with # is still found', () => {
   assert.deepEqual(quickSwitcher(CHANNELS)('#gam'), ['# #gaming']);
 });
 
+test('a voice-only channel is labelled 🔊 and a leading # still finds it', () => {
+  const search = quickSwitcher([
+    ...CHANNELS,
+    { code: 'lounge00', name: 'lounge', voice_enabled: 1, text_enabled: 0, media_enabled: 0 },
+    { code: 'hangout0', name: 'hangout', voice_enabled: 1, text_enabled: 1, media_enabled: 1 },
+  ]);
+  assert.deepEqual(search('lou'), ['🔊 lounge']);
+  assert.deepEqual(search('#lou'), ['🔊 lounge']);
+  assert.deepEqual(search('#hang'), ['# hangout']);
+  assert.deepEqual(search('#'), ['# general', '# off-topic', '# #gaming', '🔊 lounge', '# hangout']);
+  assert.deepEqual(search('@'), ['@ bob', '@ genny']);
+  assert.deepEqual(search('@lou'), []);
+});
+
 test('with no sign every entry is searched, and an empty box lists them all', () => {
   const search = quickSwitcher(CHANNELS);
   assert.deepEqual(search('gen'), ['# general', '@ genny', '👥 bob and genny']);

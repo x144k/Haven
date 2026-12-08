@@ -618,7 +618,7 @@ _renderChannels() {
     const isAnnouncement = ch.notification_type === 'announcement';
     const isTemporary = !!ch.expires_at;
     const isTempVoice = !!ch.is_temp_voice;
-    const hashIcon = isSub ? (ch.is_private ? '🔒' : '↳') : (isTempVoice ? '🔊' : (isTemporary ? '⏱️' : (isAnnouncement ? '📢' : (ch.is_calendar ? '📅' : ch.is_forum ? '🗂️' : (ch.is_nsfw ? '🔞' : '#')))));
+    const hashIcon = isSub ? (ch.is_private ? '🔒' : '↳') : (isTempVoice ? '🔊' : (isTemporary ? '⏱️' : (isAnnouncement ? '📢' : (ch.is_calendar ? '📅' : ch.is_forum ? '🗂️' : (ch.is_nsfw ? '🔞' : this._channelHash(ch))))));
     // NSFW channels stay out of sight when the user asked for that (phone in
     // public), except the one they are actually in.
     if (ch.is_nsfw && this._hideNsfw && this._hideNsfw() && ch.code !== this.currentChannel) el.style.display = 'none';
@@ -1254,6 +1254,12 @@ _isVoiceOnlyChannel(code) {
   return !!ch && !ch.is_dm && ch.voice_enabled !== 0 && ch.text_enabled === 0 && ch.media_enabled === 0;
 },
 
+// The sign before a channel's name in the sidebar and Ctrl+K: 🔊 for a
+// voice-only channel, as on Discord, otherwise '#'.
+_channelHash(ch) {
+  return this._isVoiceOnlyChannel(ch.code) ? '🔊' : '#';
+},
+
 // The same checks _joinVoice makes, without its error toasts.
 _canUseVoice() {
   if (this.user?.isGuest) return this.serverSettings?.guests_allow_voice !== 'false';
@@ -1328,18 +1334,21 @@ _openQuickSwitcher() {
     code: ch.code,
     name: ch.is_dm && ch.is_group ? `👥 ${this._groupName(ch)}` : ch.is_dm && ch.dm_target
       ? `@ ${this._getNickname(ch.dm_target.id, ch.dm_target.username)}`
-      : `# ${ch.name}`,
+      : `${this._channelHash(ch)} ${ch.name}`,
+    // The sign a leading # or @ in the query keeps to: every entry labelled
+    // as a channel has '#', a voice-only one labelled 🔊 included.
+    sign: ch.is_dm && ch.is_group ? '' : ch.is_dm && ch.dm_target ? '@' : '#',
     isDm: ch.is_dm,
     unread: this.unreadCounts[ch.code] || 0,
   }));
 
   const render = (query) => {
     const q = query.toLowerCase();
-    // A leading # or @ keeps to the channels or DMs labelled with it, and the
-    // rest is searched as usual, so "#gen" finds "# general".
+    // A leading # or @ keeps to the channels or one-to-one DMs, and the rest
+    // is searched as usual, so "#gen" finds "# general".
     const [, sign, rest] = q.match(/^([#@]?)\s*(.*)/);
     const filtered = q
-      ? allChannels.filter(c => c.name.startsWith(sign) && c.name.toLowerCase().includes(rest))
+      ? allChannels.filter(c => (!sign || c.sign === sign) && c.name.toLowerCase().includes(rest))
       : allChannels.filter(c => c.unread > 0).concat(
           allChannels.filter(c => c.unread === 0)
         );

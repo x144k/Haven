@@ -188,6 +188,8 @@ _openChannelTypeEditor(type) {
       const hintEl = row.querySelector('.ct-fn-hint');
       hintEl.textContent = blocked ? this._ctLabel('needs_voice', 'Needs voice chat') : hintEl.dataset.hint;
     });
+    // Voice on with text and media off shows 🔊 in the sidebar (_isVoiceOnlyChannel).
+    overlay.querySelector('.ct-preview-hash').textContent = fns.voice && !fns.text && !fns.media ? '🔊' : '#';
     overlay.querySelector('.ct-preview-name').textContent = nameInput.value.trim() || this._ctLabel('preview_channel', 'channel-name');
     overlay.querySelector('.ct-preview-icon').textContent = iconInput.value.trim() || '?';
     overlay.querySelectorAll('.ct-quick-icon').forEach(b => b.classList.toggle('active', b.dataset.icon === iconInput.value.trim()));
