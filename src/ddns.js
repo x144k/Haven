@@ -207,10 +207,6 @@ function startDdns() {
   if (timer.unref) timer.unref();
 }
 
-function stopDdns() {
-  if (timer) { clearInterval(timer); timer = null; }
-}
-
 function getDdnsStatus() {
   return { ...lastResult };
 }
@@ -221,4 +217,4 @@ async function triggerDdnsNow() {
   return getDdnsStatus();
 }
 
-module.exports = { startDdns, stopDdns, getDdnsStatus, triggerDdnsNow };
+module.exports = { startDdns, getDdnsStatus, triggerDdnsNow };

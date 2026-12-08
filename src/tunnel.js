@@ -32,10 +32,6 @@ function cloudflaredAssetName(platform = process.platform, arch = process.arch) 
   return null;
 }
 
-function localCloudflaredPath() {
-  return path.join(BIN_DIR, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
-}
-
 function onPath(cmd) {
   try {
     const r = spawnSync(cmd, ['--version'], { stdio: 'ignore', windowsHide: true });
@@ -255,5 +251,5 @@ function registerProcessCleanup() {
 module.exports = {
   startTunnel, stopTunnel, getTunnelStatus, registerProcessCleanup,
   // exported for tests and the installer
-  cloudflaredAssetName, resolveCloudflared, downloadCloudflared, localCloudflaredPath, BIN_DIR
+  cloudflaredAssetName, resolveCloudflared, downloadCloudflared, BIN_DIR
 };

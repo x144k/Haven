@@ -307,15 +307,6 @@ function setFcmHideContent(hide) {
   hideContent = hide === true;
 }
 
-/**
- * Get the push relay key (for the relay endpoint authentication).
- * Returns null if no service account is loaded (relay mode disabled on this server).
- */
-function getRelayKey() {
-  if (!serviceAccount) return null;
-  return process.env.HAVEN_PUSH_KEY || null;
-}
-
 // Real FCM tokens are a few hundred characters. The caps keep one account
 // from filling the table, or from making every push fan out to thousands of
 // junk tokens; the oldest device drops off first, so a reinstall still
@@ -348,4 +339,4 @@ function saveFcmToken(db, userId, token, scope, pushKey) {
   return true;
 }
 
-module.exports = { initFcm, sendFcm, isFcmEnabled, setFcmAdminEnabled, setFcmHideContent, getRelayKey, saveFcmToken, cleanPushKey, FCM_TOKENS_PER_USER, FCM_TOKEN_MAX_LENGTH };
+module.exports = { initFcm, sendFcm, isFcmEnabled, setFcmAdminEnabled, setFcmHideContent, saveFcmToken, cleanPushKey, FCM_TOKENS_PER_USER, FCM_TOKEN_MAX_LENGTH };

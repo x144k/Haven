@@ -1611,7 +1611,7 @@ function verifyToken(token, opts = {}) {
       // A deleted account's token stops working everywhere, not only at the
       // socket handshake.
       if (current === 'gone' || current === 'error') return null;
-      if (current !== null && (decoded.pwv || 1) !== current) return null;
+      if ((decoded.pwv || 1) !== current) return null;
     }
     return decoded;
   } catch {
