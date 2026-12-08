@@ -22,6 +22,7 @@
 // changes the same way, on the screen of the person it was sent to.
 
 const botComponents = require('../botComponents');
+const { getActiveMute } = require('../db/messagePosting');
 
 module.exports = function registerWebhookEdit({ app, express, webhookLimiter, getWebhookByToken, getIo, sanitizeText, botPingSafe, getMessageLog }) {
   app.patch('/api/webhooks/:token/messages/:messageId', webhookLimiter, express.json({ limit: '64kb' }), (req, res) => {
@@ -30,6 +31,8 @@ module.exports = function registerWebhookEdit({ app, express, webhookLimiter, ge
 
     const webhook = getWebhookByToken(req.params.token);
     if (!webhook) return res.status(404).json({ error: 'Webhook not found or inactive' });
+    // While its maker is in a timeout, a bot edits nothing either.
+    if (getActiveMute(db, webhook.created_by)) return res.status(403).json({ error: 'The person who made this bot is in a timeout' });
 
     const mid = parseInt(req.params.messageId, 10);
     if (!Number.isInteger(mid) || mid === 0) return res.status(400).json({ error: 'Invalid message ID' });

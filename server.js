@@ -143,6 +143,7 @@ const { initFerry, stopFerry } = require('./src/ferry');
 const { threadExtras: forumBlogThreadExtras } = require('./src/forumBlog');
 const { canAccessVoiceChannel, getAccessibleVoiceChannels } = require('./src/botVoice');
 const { CREATOR_NOT_BANNED_SQL, tokenStillReaches } = require('./src/botAccess');
+const { getActiveMute } = require('./src/db/messagePosting');
 const { cleanWebhookName, cleanWebhookAvatarUrl } = require('./src/webhookFields');
 const { validHighScore, isKnownGame } = require('./src/highScores');
 const protectedMessages = require('./src/protectedMessages');
@@ -1759,6 +1760,10 @@ app.post('/api/webhooks/:token', webhookLimiter, webhookBody, async (req, res) =
   const webhook = findWebhook(token);
   if (!webhook) {
     return res.status(404).json({ error: 'Webhook not found or inactive' });
+  }
+  // While its maker is in a timeout, a bot posts nothing either.
+  if (getActiveMute(db, webhook.created_by)) {
+    return res.status(403).json({ error: 'The person who made this bot is in a timeout' });
   }
   if (!req.body || typeof req.body !== 'object') req.body = {};
   const files = Array.isArray(req.webhookFiles) ? req.webhookFiles : [];

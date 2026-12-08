@@ -1,8 +1,8 @@
 'use strict';
 
-// Bot and webhook hardening end to end: banned creators, creator permissions
-// for moderation bots and pings, own-message deletes, avatar URLs, high
-// scores, invite links and the Discord emote cache.
+// Bot and webhook hardening end to end: banned or timed-out creators, creator
+// permissions for moderation bots and pings, own-message deletes, avatar URLs,
+// high scores, invite links and the Discord emote cache.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,7 +42,7 @@ async function waitForServer(url, child, output) {
 test('bot and webhook hardening', async t => {
   const root = path.resolve(__dirname, '..');
   const dataDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'haven-bot-hardening-'));
-  const tokens = { a: 'a'.repeat(64), b: 'b'.repeat(64), memberMod: 'c'.repeat(64), banned: 'd'.repeat(64), adminMod: 'e'.repeat(64) };
+  const tokens = { a: 'a'.repeat(64), b: 'b'.repeat(64), memberMod: 'c'.repeat(64), banned: 'd'.repeat(64), adminMod: 'e'.repeat(64), quiet: 'f'.repeat(64) };
   const port = await availablePort();
   // A stand-in push relay, to see which phones a bot's post reaches.
   const relayed = [];
@@ -80,9 +80,11 @@ test('bot and webhook hardening', async t => {
     const target = addUser('target', false);
     const outcast = addUser('outcast', false);
     const watcher = addUser('watcher', false);
+    const quiet = addUser('quiet', false);
     db.prepare('INSERT INTO bans (user_id, banned_by, reason) VALUES (?, ?, ?)').run(outcast, owner, 'test');
+    db.prepare("INSERT INTO mutes (user_id, muted_by, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))").run(quiet, owner);
     const channel = Number(db.prepare("INSERT INTO channels (name, code, created_by, is_dm) VALUES ('Bots', 'abcd1234', ?, 0)").run(owner).lastInsertRowid);
-    for (const id of [owner, member, target, outcast, watcher]) db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(channel, id);
+    for (const id of [owner, member, target, outcast, watcher, quiet]) db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(channel, id);
     // The watcher's phone is set to notify for mentions only.
     db.prepare("INSERT INTO fcm_tokens (user_id, token, scope) VALUES (?, 'watcher-phone', 'mentions')").run(watcher);
     const addBot = (name, token, by, mod) => Number(db.prepare('INSERT INTO webhooks (channel_id, name, token, created_by, can_moderate) VALUES (?, ?, ?, ?, ?)').run(channel, name, token, by, mod).lastInsertRowid);
@@ -91,9 +93,13 @@ test('bot and webhook hardening', async t => {
     addBot('Member Mod', '${tokens.memberMod}', member, 1);
     addBot('Outcast Bot', '${tokens.banned}', outcast, 0);
     addBot('Admin Mod', '${tokens.adminMod}', owner, 1);
+    const quietBot = addBot('Quiet Bot', '${tokens.quiet}', quiet, 0);
+    const quietMessage = Number(db.prepare("INSERT INTO messages (channel_id, content, is_webhook, webhook_username, webhook_id) VALUES (?, 'before the timeout', 1, 'Quiet Bot', ?)").run(channel, quietBot).lastInsertRowid);
     fs.writeFileSync(path.join(process.env.HAVEN_DATA_DIR, 'fixture.json'), JSON.stringify({
       member,
       target,
+      quietBot,
+      quietMessage,
       memberToken: jwt.sign({ id: member, username: 'member', pwv: 1 }, process.env.JWT_SECRET),
     }));
     db.close();
@@ -152,6 +158,14 @@ test('bot and webhook hardening', async t => {
   assert.equal(rowEdited.content, 'from a, edited');
   assert.ok(rowEdited.edited_at);
   assert.equal(db.prepare('SELECT content FROM messages WHERE id = ?').get(bId).content, 'from b');
+
+  // A bot whose creator is in a timeout neither posts nor edits.
+  const quieted = await post(tokens.quiet, { content: 'still here' });
+  assert.equal(quieted.status, 403);
+  assert.match((await quieted.json()).error, /in a timeout/);
+  assert.equal((await post(tokens.quiet, { content: 'just you', ephemeral: true, recipient_id: fixture.target })).status, 403);
+  assert.equal((await patch(tokens.quiet, fixture.quietMessage, { content: 'rewritten' })).status, 403);
+  assert.deepEqual(db.prepare('SELECT content FROM messages WHERE webhook_id = ?').all(fixture.quietBot), [{ content: 'before the timeout' }]);
 
   // A bot without moderation deletes its own messages, not another bot's.
   const del = (token, id) => fetch(`${base}/api/webhooks/${token}/messages/${id}`, { method: 'DELETE' });
