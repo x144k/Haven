@@ -230,7 +230,12 @@ _threadJumpToMention() {
   this._threadJumpTarget = null;
   if (!id) return;
   const el = document.querySelector(`#thread-messages [data-msg-id="${Number(id)}"]`);
-  if (!el) return;
+  if (!el) {
+    // Older than the replies shown so far: look again once the page before
+    // them is in (app-thread-scroll.js).
+    if (this._threadHasMore) this._threadJumpPending = id;
+    return;
+  }
   // Pictures and link cards above it still settle after the first pass.
   const bring = () => el.scrollIntoView({ block: 'center' });
   bring();
@@ -414,6 +419,8 @@ _appendThreadMessage(msg, opts = {}) {
   // In a blog-mode forum a reply goes to the post's own section or to the
   // comments under it (#5742); otherwise straight into the thread.
   const target = this._forumBlogTargetFor?.(msg) || container;
+  // A reply from an older page goes in above the ones already there.
+  const above = opts.older ? opts.older(target) : null;
 
   // Apply the local user's nickname assignment so thread messages match
   // everywhere else nicknames are honored. (#5291)
@@ -469,7 +476,7 @@ _appendThreadMessage(msg, opts = {}) {
   // thread's parent message lives in a separate preview element, not in this
   // container, so we only ever group reply-against-reply.
   let threadCompact = false;
-  const prevEl = target.lastElementChild;
+  const prevEl = above ? above.previousElementSibling : target.lastElementChild;
   // The author's additions to a blog post read as more of the post, with no
   // name header of their own (#5742).
   if (this._forumBlogIsPart?.(msg)) {
@@ -503,6 +510,9 @@ _appendThreadMessage(msg, opts = {}) {
   if (msg.animateProfile) el.dataset.animateProfile = msg.animateProfile;
   if (msg.persona_id) el.dataset.personaId = String(msg.persona_id);
   this._stampGroupSource(el, msg);
+  // What it answers, so a blog comment drawn before its picture was loaded
+  // can move under it later (app-forum-blog.js).
+  if (msg.reply_to) el.dataset.replyTo = msg.reply_to;
   if (msg.silent) el.dataset.silent = '1';
   const silentHtml = this._silentTagHtml?.(msg) || '';
   const ephemeralTag = msg.ephemeral ? this._ephemeralTagHtml() : '';
@@ -543,7 +553,7 @@ _appendThreadMessage(msg, opts = {}) {
     `;
   }
   if (msg.nsfw) this._applyMessageNsfw?.(el, true);
-  target.appendChild(el);
+  target.insertBefore(el, above);
   if (target !== container) this._forumBlogRecount?.();
   // Link cards in threads, the same as in the channel (#5620).
   this._fetchLinkPreviews(el);
@@ -552,7 +562,8 @@ _appendThreadMessage(msg, opts = {}) {
   try { if (this._isDmContainer(el)) this._enforceDmLinkPolicy?.(el); } catch (err) { console.warn('[Thread] _enforceDmLinkPolicy failed', err); }
   try { this._setupVideos?.(el); } catch (err) { console.warn('[Thread] _setupVideos failed', err); }
   // Loading the thread lands at its end; a reply arriving later moves the
-  // view only for a reader who is already there.
+  // view only for a reader who is already there. An older page leaves it be.
+  if (opts.older) return;
   if (opts.live && this._threadAfterLiveReply) this._threadAfterLiveReply(container, gapBefore, msg);
   else container.scrollTop = container.scrollHeight;
 },

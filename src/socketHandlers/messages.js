@@ -3080,6 +3080,8 @@ module.exports = function register(socket, ctx) {
     if (!data || typeof data !== 'object') return;
     const parentId = isInt(data.parentId) ? data.parentId : null;
     if (!parentId) return;
+    // Scrolling back asks for the page of replies older than this one.
+    const before = isInt(data.before) ? data.before : null;
 
     // Look up the channel from the parent message rather than relying on
     // socket.currentChannel: the thread panel can persist across channel
@@ -3097,17 +3099,20 @@ module.exports = function register(socket, ctx) {
     if (!socket.user.isAdmin && !ctx.roleGateAllows(socket.user.id, db.prepare('SELECT id, role_gate FROM channels WHERE id = ?').get(channel.id))) return;
 
     // Opening a thread marks every reply in it seen for this account, and the
-    // person's other devices drop the unread dot too (#5641).
-    try {
-      openThreadRead(db, socket.user.id, parentId);
-      for (const [, s] of io.sockets.sockets) {
-        if (s !== socket && s.user && s.user.id === socket.user.id) s.emit('thread-read', { channelCode: parent.channel_code, parentId });
+    // person's other devices drop the unread dot too (#5641). An older page
+    // changes nothing there.
+    if (!before) {
+      try {
+        openThreadRead(db, socket.user.id, parentId);
+        for (const [, s] of io.sockets.sockets) {
+          if (s !== socket && s.user && s.user.id === socket.user.id) s.emit('thread-read', { channelCode: parent.channel_code, parentId });
+        }
+      } catch (err) {
+        console.error('Thread read error:', err);
       }
-    } catch (err) {
-      console.error('Thread read error:', err);
     }
 
-    const messages = threadMessages(db, parentId);
+    const { messages, hasMore } = threadMessages(db, parentId, undefined, before);
 
     // Enrich with reactions and reply context
     const msgIds = messages.map(m => m.id);
@@ -3154,12 +3159,16 @@ module.exports = function register(socket, ctx) {
       // post and the rest under Comments.
       blog: !!blogParts,
       blogPicsOnly: !!blogParts && forumBlog.picsOnly(db, channel.id),
-      // Each picture's likes and dislikes, and this reader's own vote (#5784).
-      pieceVotes: blogParts ? pieceVotesFor(db, socket.user.id, [parentId, ...blogParts]) : undefined,
+      // Each picture's likes and dislikes, and this reader's own vote (#5784):
+      // the pictures in this page, and the opening post with the newest page.
+      pieceVotes: blogParts ? pieceVotesFor(db, socket.user.id, [...(before ? [] : [parentId]), ...msgIds.filter(id => blogParts.has(id))]) : undefined,
       // A closed forum topic: only moderators and admins may still reply.
       closed: !!(parent.is_forum && parent.closed),
       ...formatThreadParent(parent),
-      messages: enriched
+      messages: enriched,
+      // The newest page comes first; the client asks for older ones with before.
+      before,
+      hasMore
     });
   });
 

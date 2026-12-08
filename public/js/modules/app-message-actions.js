@@ -479,6 +479,11 @@ _bindMessageActions() {
           void target.offsetWidth;
           target.classList.add('highlight-flash');
           setTimeout(() => target.classList.remove('highlight-flash'), 2000);
+        } else if (this._threadHasMore) {
+          // Older than the replies shown so far: fetch back until it is in
+          // (app-thread-scroll.js).
+          this._threadJumpPending = replyMsgId;
+          this._threadLoadOlder();
         }
         return;
       }

@@ -130,6 +130,20 @@ _forumBlogPieceComments(id, create) {
   return box;
 },
 
+// A topic opens on its newest replies (app-thread-scroll.js), so a comment
+// can arrive before the picture it answers. Once an older page brings the
+// picture, such comments move from the rest to under it.
+_forumBlogRehome() {
+  const container = document.getElementById('thread-messages');
+  const list = container && this._forumBlogThread ? container.querySelector('#blog-comments') : null;
+  if (!list) return;
+  for (const el of list.querySelectorAll(':scope > .thread-message[data-reply-to]')) {
+    const target = this._forumBlogTargetFor({ reply_to: Number(el.dataset.replyTo) });
+    if (target && target !== list) target.appendChild(el);
+  }
+  this._forumBlogRecount();
+},
+
 // A deleted piece takes its button with it. Its comments lose their link
 // on the server (the reply goes to nothing), so here they move to the rest.
 _forumBlogPieceRemoved(id) {

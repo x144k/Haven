@@ -42,8 +42,10 @@ _setupForumUnread() {
   this.socket.on('forum-read', (data) => data && this._requestForumUnread(data.channelCode));
   this.socket.on('thread-read', (data) => data && this._requestForumUnread(data.channelCode));
   // Opening a topic marks it read; the reply does not say which forum it is
-  // in, so every forum recounts (people are in one or two).
-  this.socket.on('thread-messages', () => {
+  // in, so every forum recounts (people are in one or two). An older page of
+  // the topic (app-thread-scroll.js) marks nothing read.
+  this.socket.on('thread-messages', (data) => {
+    if (data && data.before) return;
     Object.keys(this.forumUnread || {}).forEach(code => this._requestForumUnread(code));
   });
   this.socket.on('topic-muted', (data) => {

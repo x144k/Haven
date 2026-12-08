@@ -20,8 +20,9 @@ _forumPieceVotesOn() {
 },
 
 // The counts the server sent with the topic, keyed by piece id. Null clears.
-_forumPieceVotesLoad(map) {
-  this._forumPieceVotes = new Map();
+// With add, an older page's counts (app-thread-scroll.js) join those loaded.
+_forumPieceVotesLoad(map, add) {
+  if (!add || !this._forumPieceVotes) this._forumPieceVotes = new Map();
   if (!map || typeof map !== 'object') return;
   for (const [id, v] of Object.entries(map)) this._forumPieceVotes.set(Number(id), this._forumVotesOf({ votes: v }));
 },

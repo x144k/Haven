@@ -29,6 +29,9 @@ _listenFeatureEvents() {
 
   // ── Threads ───────────────────────────────────────
   this.socket.on('thread-messages', async (data) => {
+    // An older page of the open thread goes above what is shown
+    // (app-thread-scroll.js); the rest of this draws the thread afresh.
+    if (data.before) return this._threadOlderPage?.(data);
     this._applyThreadClosed?.(!!data.closed);
     if (data.parentUsername) {
       this._setThreadParentHeader({
@@ -68,7 +71,9 @@ _listenFeatureEvents() {
     }
     this._forumBlogAfterLoad?.();
     this._resetThreadJump?.();
+    this._threadPaged?.(data);
     this._threadJumpToMention?.();
+    this._threadLoadMore?.();
   });
 
   this.socket.on('new-thread-message', async (data) => {

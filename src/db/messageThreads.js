@@ -21,9 +21,24 @@ function threadParent(db, parentId, { channelId, sending = false } = {}) {
   `).get(parentId, ...(channelId === undefined ? [] : [channelId]));
 }
 
-function threadMessages(db, parentId, channelId) {
+// Replies sent per page when a thread opens or scrolls back. The whole thread
+// at once grew without bound, and past 32,766 replies its IN (?, ...) lists
+// went over SQLite's limit on bound values, so the thread never opened again.
+const THREAD_PAGE = 200;
+
+// Older than reply `before` in the order shown, by time and then id: an
+// imported reply keeps its Discord time, so it can be older than replies
+// with lower ids. If that reply is no longer in the thread (deleted since
+// the page was sent), only its id is left to go by.
+const OLDER_THAN = `AND CASE WHEN EXISTS (SELECT 1 FROM messages c WHERE c.id = ? AND c.thread_id = ?)
+      THEN (m.created_at, m.id) < (SELECT c.created_at, c.id FROM messages c WHERE c.id = ?)
+      ELSE m.id < ? END`;
+
+// The newest page of replies, or the page just older than reply `before`,
+// oldest first, and whether older replies remain.
+function threadMessages(db, parentId, channelId, before = null) {
   const scope = channelId === undefined ? '' : `AND m.channel_id = ? AND ${threadHistoryVisible('m')}`;
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username,
            m.webhook_avatar, m.imported_from, m.is_archived, m.silent, m.nsfw,
            COALESCE(m.webhook_username, u.display_name, u.username, '[Deleted User]') AS username,
@@ -31,9 +46,11 @@ function threadMessages(db, parentId, channelId) {
            COALESCE(u.avatar_shape, 'circle') AS avatar_shape, u.border, u.border_transform,
            COALESCE(u.animate_profile, 'trigger') AS animate_profile
     FROM messages m LEFT JOIN users u ON m.user_id = u.id
-    WHERE m.thread_id = ? ${scope}
-    ORDER BY m.created_at ASC, m.id ASC
-  `).all(parentId, ...(channelId === undefined ? [] : [channelId]));
+    WHERE m.thread_id = ? ${scope} ${before ? OLDER_THAN : ''}
+    ORDER BY m.created_at DESC, m.id DESC LIMIT ?
+  `).all(parentId, ...(channelId === undefined ? [] : [channelId]), ...(before ? [before, parentId, before, before] : []), THREAD_PAGE + 1);
+  const page = list => ({ messages: list.slice(0, THREAD_PAGE).reverse(), hasMore: list.length > THREAD_PAGE });
+  return db.kind === 'postgres' ? rows.then(page) : page(rows);
 }
 
 function threadReplyContexts(db, ids, parentId, channelId) {

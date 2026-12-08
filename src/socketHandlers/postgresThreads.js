@@ -74,10 +74,12 @@ function createPostgresThreads(io, db, posting, channelMembers) {
   async function load(socket, data) {
     const parentId = data?.parentId;
     if (!Number.isSafeInteger(parentId) || parentId <= 0) return;
-    return inThreadOrder(parentId, () => loadThread(socket, parentId));
+    // Scrolling back asks for the page of replies older than this one.
+    const before = Number.isSafeInteger(data.before) && data.before > 0 ? data.before : null;
+    return inThreadOrder(parentId, () => loadThread(socket, parentId, before));
   }
 
-  async function loadThread(socket, parentId) {
+  async function loadThread(socket, parentId, before) {
     const payload = await db.withTransaction(async tx => {
       // Find the room from the parent, since the thread panel can outlive a
       // channel switch. Lock the room and membership before the message.
@@ -88,23 +90,27 @@ function createPostgresThreads(io, db, posting, channelMembers) {
       const parent = await threadParent(tx, parentId, { channelId: channel.id });
       if (!parent) return;
 
-      const messages = await threadMessages(tx, parentId, channel.id);
+      const { messages, hasMore } = await threadMessages(tx, parentId, channel.id, before);
       const replyIds = [...new Set(messages.map(message => message.reply_to).filter(Boolean))];
       const contexts = await threadReplyContexts(tx, replyIds, parentId, channel.id);
       const replies = new Map(contexts.map(row => [row.id, row]));
       const reactions = reactionsByMessage(await reactionsForMessages(tx, messages.map(message => message.id)));
       // Mark only the replies actually returned, leaving later arrivals unread.
-      const seen = messages.reduce((latest, message) => Math.max(latest, message.id), 0);
-      await advanceThreadRead(tx, socket.user.id, parentId, seen);
+      // An older page changes nothing there.
+      if (!before) {
+        const seen = messages.reduce((latest, message) => Math.max(latest, message.id), 0);
+        await advanceThreadRead(tx, socket.user.id, parentId, seen);
+      }
       return {
         parentId, channelCode: channel.code, blog: false, blogPicsOnly: false, closed: false,
         ...formatThreadParent(parent),
         messages: messages.map(message => formatThreadMessage(message, replies.get(message.reply_to), reactions.get(message.id))),
+        before, hasMore,
       };
     });
     if (!payload) return;
     socket.join('channel:' + payload.channelCode);
-    emitThreadRead(io, socket, payload.channelCode, parentId);
+    if (!before) emitThreadRead(io, socket, payload.channelCode, parentId);
     socket.emit('thread-messages', payload);
   }
 
