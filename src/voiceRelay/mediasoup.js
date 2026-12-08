@@ -104,6 +104,8 @@ class MediasoupRelay {
       for (let i = 0; i < workers; i++) {
         const worker = await loadMediasoup().createWorker({ logLevel: 'warn' });
         const slot = { worker, webRtcServer: null, port: port + i, rooms: new Set() };
+        // Listed at once, so the stop() below closes it if its port is taken.
+        this.workers.push(slot);
         worker.on('died', (err) => this._workerDied(slot, err));
         const info = (protocol) => ({
           protocol, ip: listenIp, port: slot.port,
@@ -112,7 +114,6 @@ class MediasoupRelay {
           exposeInternalIp: !!lan && lan !== announced,
         });
         slot.webRtcServer = await worker.createWebRtcServer({ listenInfos: [info('udp'), info('tcp')] });
-        this.workers.push(slot);
       }
       this.state = 'running';
       console.log(`🔊 Voice relay running on ${this.address}, port${workers > 1 ? `s ${port}-${port + workers - 1}` : ` ${port}`} (UDP and TCP)`);
