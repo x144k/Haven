@@ -178,6 +178,7 @@ const UPLOAD_URL_PATH_RE = /\/uploads\/+([-A-Za-z0-9_.~%/\\]+)/gi;
 
 const storage = require('./src/storage');
 const { auditHttp } = require('./src/httpAudit');
+const { uploadUsedOutsideMessages } = require('./src/socketHandlers/helpers');
 const { isSafeUploadRelPath } = storage;
 
 function collectUploadRelPaths(contents) {
@@ -230,12 +231,7 @@ async function relocateUnreferencedUploads(db, relPaths, { ownerId = null } = {}
     JOIN channels c ON c.id = m.channel_id
     WHERE c.is_dm = 1 AND m.user_id = ?
   `);
-  const findProtectedFilenameReference = db.prepare(`
-    SELECT 1
-    WHERE EXISTS(SELECT 1 FROM custom_sounds WHERE filename = ?)
-       OR EXISTS(SELECT 1 FROM custom_emojis WHERE filename = ?)
-       OR EXISTS(SELECT 1 FROM stickers WHERE filename = ?)
-  `);
+  const usedOutsideMessages = uploadUsedOutsideMessages(db);
   for (const relPath of candidates) {
     const ownership = findOwnership.get(relPath);
     // Legacy/unattributed files and private/profile uploads cannot be proven
@@ -244,7 +240,7 @@ async function relocateUnreferencedUploads(db, relPaths, { ownerId = null } = {}
     const keep = !ownership
       || (ownerId !== null ? ownership.user_id !== ownerId : ownership.scope !== 'channel')
       || (() => { const dm = latestDmMessage.get(ownership.user_id)?.referenced_at; return !!dm && dm >= ownership.created_at; })()
-      || !!findProtectedFilenameReference.get(relPath, relPath, relPath);
+      || usedOutsideMessages(relPath);
     if (keep) candidates.delete(relPath);
   }
   if (candidates.size === 0) return;
@@ -267,6 +263,9 @@ async function relocateUnreferencedUploads(db, relPaths, { ownerId = null } = {}
     if (candidates.size === 0) return;
   }
 
+  // The pictures, server settings and scheduled messages once more, read the
+  // way the messages above are, so a path written another way
+  // (/UPLOADS/%61.png) still counts.
   const protectedUrlReferences = db.prepare(`
     SELECT avatar AS reference FROM users WHERE avatar LIKE '%/uploads/%'
     UNION ALL SELECT border FROM users WHERE border LIKE '%/uploads/%'
@@ -275,6 +274,7 @@ async function relocateUnreferencedUploads(db, relPaths, { ownerId = null } = {}
     UNION ALL SELECT avatar_url FROM webhooks WHERE avatar_url LIKE '%/uploads/%'
     UNION ALL SELECT icon FROM roles WHERE icon LIKE '%/uploads/%'
     UNION ALL SELECT value FROM server_settings WHERE value LIKE '%/uploads/%'
+    UNION ALL SELECT content FROM scheduled_messages WHERE content LIKE '%/uploads/%'
   `).iterate();
   for (const row of protectedUrlReferences) {
     for (const relPath of collectUploadRelPaths([row.reference])) candidates.delete(relPath);

@@ -334,7 +334,33 @@ function releasableUploads(db, relPaths, ownerIds, { ignoreMessagesAfter = null,
   const before = Number.isInteger(ignoreMessagesAfter) ? ignoreMessagesAfter : Number.MAX_SAFE_INTEGER;
   // A protected message keeps its files whenever it was posted.
   const inMessages = db.prepare('SELECT 1 FROM messages WHERE instr(content, ?) > 0 AND (id < ? OR is_archived = 1) LIMIT 1');
-  const inProfiles = db.prepare(`
+  const usedOutsideMessages = uploadUsedOutsideMessages(db);
+  const out = [];
+  for (const relPath of new Set(relPaths || [])) {
+    if (typeof relPath !== 'string' || !relPath || out.length >= 200) continue;
+    const own = ownership.get(relPath);
+    if (own ? (own.scope !== 'channel' && own.scope !== 'dm') : !anyOwner) continue;
+    if (!anyOwner && (own.user_id === null ? !authorless : !owners.has(own.user_id))) continue;
+    const ref = '/uploads/' + relPath;
+    try {
+      if (inMessages.get(ref, before)) continue;
+      if (usedOutsideMessages(relPath)) continue;
+    } catch { continue; }
+    out.push(relPath);
+  }
+  return out;
+}
+
+// Whether anything besides a message still shows an upload: a profile
+// picture, banner or border, a persona, a bot's avatar, a role icon, a server
+// setting such as the server icon, an emoji, a sound, a sticker, or a
+// scheduled message not yet sent. releasableUploads asks this, and so does
+// the cleanup after a bot deletes messages or someone replaces or removes a
+// picture (relocateUnreferencedUploads in server.js), so a new place that
+// can show a file is added here once. The function it returns takes a path
+// inside uploads/.
+function uploadUsedOutsideMessages(db) {
+  const used = db.prepare(`
     SELECT 1 WHERE
          EXISTS(SELECT 1 FROM users WHERE instr(COALESCE(avatar, ''), @p) > 0 OR instr(COALESCE(border, ''), @p) > 0
                                        OR instr(COALESCE(banner, ''), @p) > 0)
@@ -347,20 +373,7 @@ function releasableUploads(db, relPaths, ownerIds, { ignoreMessagesAfter = null,
       OR EXISTS(SELECT 1 FROM stickers WHERE filename = @f)
       OR EXISTS(SELECT 1 FROM scheduled_messages WHERE instr(content, @p) > 0)
   `);
-  const out = [];
-  for (const relPath of new Set(relPaths || [])) {
-    if (typeof relPath !== 'string' || !relPath || out.length >= 200) continue;
-    const own = ownership.get(relPath);
-    if (own ? (own.scope !== 'channel' && own.scope !== 'dm') : !anyOwner) continue;
-    if (!anyOwner && (own.user_id === null ? !authorless : !owners.has(own.user_id))) continue;
-    const ref = '/uploads/' + relPath;
-    try {
-      if (inMessages.get(ref, before)) continue;
-      if (inProfiles.get({ p: ref, f: relPath })) continue;
-    } catch { continue; }
-    out.push(relPath);
-  }
-  return out;
+  return (relPath) => !!used.get({ p: '/uploads/' + relPath, f: relPath });
 }
 
 function normalizeWordGroups(raw) {
@@ -401,6 +414,6 @@ module.exports = {
   utcStamp, isString, isInt, sanitizeText, sanitizeSoundName, isValidUploadPath, normalizeDisplayName,
   sanitizeBorderTransform, parseBorderTransform, cleanHexColor, cleanProfileTheme, cleanProfileLinks, profileLinksFromRow, VALID_ROLE_PERMS, ADMIN_ONLY_PERMS, CHANNEL_NAME_RE, roleMenuContent,
   normalizeWordGroups, validEscalation, filterIdleOnline,
-  replyAuthorUsername, toReplyContext, stripRoleMentions, releasableUploads, maskSpoilers,
+  replyAuthorUsername, toReplyContext, stripRoleMentions, releasableUploads, uploadUsedOutsideMessages, maskSpoilers,
   NEW_DMS_PER_HOUR,
 };

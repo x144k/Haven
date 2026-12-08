@@ -5,10 +5,12 @@
 // attachment in your own message and deleting it must leave that file alone.
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const Database = require('better-sqlite3');
 
-const { releasableUploads } = require('../src/socketHandlers/helpers');
+const { releasableUploads, uploadUsedOutsideMessages } = require('../src/socketHandlers/helpers');
 
 function fixture() {
   const db = new Database(':memory:');
@@ -75,6 +77,25 @@ test('a file waiting in a scheduled message is kept', () => {
   const db = fixture();
   db.prepare('INSERT INTO scheduled_messages (content) VALUES (?)').run('later\n[file:a.txt](/uploads/mine.png|1 KB)');
   assert.deepEqual(releasableUploads(db, ['mine.png'], [1]), []);
+});
+
+test('a bot\'s delete or a replaced picture keeps the same files, a scheduled message\'s among them', () => {
+  const db = fixture();
+  const usedOutsideMessages = uploadUsedOutsideMessages(db);
+  assert.equal(usedOutsideMessages('mine.png'), false);
+  db.prepare('INSERT INTO scheduled_messages (content) VALUES (?)').run('later\n[file:a.txt](/uploads/mine.png|1 KB)');
+  assert.equal(usedOutsideMessages('mine.png'), true);
+  assert.equal(usedOutsideMessages('icon.png'), true);
+  assert.equal(usedOutsideMessages('boop.mp3'), true);
+  // relocateUnreferencedUploads lives in server.js, which cannot be loaded
+  // without starting the server, so check that it asks the same question,
+  // and reads scheduled messages again where it matches other spellings.
+  const src = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const start = src.indexOf('async function relocateUnreferencedUploads(');
+  const relocate = src.slice(start, src.indexOf('\n}\n', start));
+  assert.match(relocate, /const usedOutsideMessages = uploadUsedOutsideMessages\(db\);/);
+  assert.match(relocate, /\|\| usedOutsideMessages\(relPath\);/);
+  assert.match(relocate, /SELECT content FROM scheduled_messages WHERE content LIKE '%\/uploads\/%'/);
 });
 
 test('a message with no author takes the copies Ferry made, and nothing else', () => {
