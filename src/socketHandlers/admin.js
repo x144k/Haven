@@ -1202,6 +1202,11 @@ module.exports = function register(socket, ctx) {
     if (data.can_use_voice !== undefined && !socket.user.isAdmin) {
       return socket.emit('error-msg', 'Only admins can change a bot\'s voice permission');
     }
+    // 3.18.0: moderation opt-in. Only admins can grant it (manage_webhooks
+    // alone is not enough, since it would let mods escalate their own bots).
+    if (data.can_moderate !== undefined && !socket.user.isAdmin) {
+      return socket.emit('error-msg', 'Only admins can change a bot\'s moderation permission');
+    }
     if (!ownsBot(wh)) return socket.emit('error-msg', 'Only the person who made this bot, or the admin, can change it');
 
     if (data.channel_id !== undefined) {
@@ -1262,12 +1267,7 @@ module.exports = function register(socket, ctx) {
       }
       db.prepare('UPDATE webhooks SET subscribed_events = ? WHERE id = ?').run(value, webhookId);
     }
-    // 3.18.0: moderation opt-in. Only admins can grant it (manage_webhooks
-    // alone is not enough, since it would let mods escalate their own bots).
     if (data.can_moderate !== undefined) {
-      if (!socket.user.isAdmin) {
-        return socket.emit('error-msg', 'Only admins can change a bot\'s moderation permission');
-      }
       const flag = data.can_moderate ? 1 : 0;
       db.prepare('UPDATE webhooks SET can_moderate = ? WHERE id = ?').run(flag, webhookId);
     }

@@ -455,6 +455,24 @@ test('only admins can change voice permission and revocation is immediate', t =>
   assert.match(admin.revoked.at(-1).reason, /permission was revoked/);
 });
 
+test('a refused moderation change leaves the rest of the bot update unwritten', t => {
+  const db = createDb();
+  t.after(() => db.close());
+  insertBot(db);
+  db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(1, 10);
+
+  // The bot's own creator, but not an admin.
+  const owner = createAdminHarness(db, { id: 10, isAdmin: false });
+  owner.handlers.get('update-webhook')({ id: 7, name: 'Renamed', callback_url: 'https://example.com/hook', can_moderate: 1 });
+  const row = db.prepare('SELECT name, callback_url, can_moderate FROM webhooks WHERE id = 7').get();
+  assert.deepEqual({ ...row }, { name: 'Listener', callback_url: null, can_moderate: 0 });
+  assert.match(owner.outgoing.at(-1).payload, /Only admins can change a bot's moderation permission/);
+
+  const admin = createAdminHarness(db, { id: 11, isAdmin: true });
+  admin.handlers.get('update-webhook')({ id: 7, can_moderate: 1 });
+  assert.equal(db.prepare('SELECT can_moderate FROM webhooks WHERE id = 7').get().can_moderate, 1);
+});
+
 test('non-admin integration managers cannot obtain privileged bot tokens owned by someone else', t => {
   const db = createDb();
   t.after(() => db.close());
