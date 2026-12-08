@@ -3032,7 +3032,7 @@
         "transparent": "Transparente",
         "transparent_hint": "Si está activado, este rol nunca da color a quienes lo tienen. En su lugar, el siguiente rol inferior que no sea transparente define su color, o se muestran sin color si no hay ninguno.",
         "mentionable": "Se puede @mencionar",
-        "mentionable_hint": "Aparece en la lista de @, y @Nombre avisa a todos con el rol. Desactívalo para roles decorativos y de juegos.",
+        "mentionable_hint": "Aparece en la lista de @, y @Nombre avisa a todos con el rol. Desactívalo para roles decorativos.",
         "show_on_profile": "Mostrar en las tarjetas de perfil",
         "show_on_profile_hint": "Desactivado: el rol no aparece en las tarjetas de perfil. Quien gestiona roles lo sigue viendo, atenuado.",
         "hidden_on_profile_title": "Solo quien gestiona roles ve este en las tarjetas de perfil",

@@ -574,7 +574,8 @@ _getEmojiPunctAliases() {
 // ── Role mentions (#5579) ──
 // "@Moderators" lights up for everyone holding the role and pings them,
 // unless they have turned role pings off. Sending one needs the same
-// permission as @everyone, which the server enforces.
+// permission as @everyone, unless an admin opened the role to everyone,
+// which the server enforces.
 
 /** Fetch the server's roles for rendering and the @ picker. Re-run whenever
  *  the server says its roles changed. */
@@ -584,10 +585,11 @@ _refreshMentionableRoles() {
     this.socket.emit('get-roles', null, (res) => {
       const roles = res && Array.isArray(res.roles) ? res.roles : [];
       // A role switched off for @mentions (#5822) is neither offered in the
-      // @ list nor drawn or counted as a mention.
+      // @ list nor drawn or counted as a mention. anyoneCanMention offers a
+      // role in the @ list to people without mention_everyone too.
       this._mentionableRoles = roles
         .filter(r => r && r.name && r.mentionable !== 0)
-        .map(r => ({ id: r.id, name: String(r.name), color: r.color || null, color2: r.color2 || null, color_shimmer: r.color_shimmer || 0, level: r.level }));
+        .map(r => ({ id: r.id, name: String(r.name), color: r.color || null, color2: r.color2 || null, color_shimmer: r.color_shimmer || 0, level: r.level, anyoneCanMention: !!r.anyone_can_mention }));
     });
   } catch { /* offline: keep whatever we had */ }
 },

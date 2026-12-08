@@ -138,7 +138,7 @@ webpush.setVapidDetails(vapidEmail, process.env.VAPID_PUBLIC_KEY, process.env.VA
 const { initDatabaseAsync } = require('./src/database');
 const { router: authRoutes, authLimiter, verifyToken, revokeSessions, forgetSession } = require('./src/auth');
 const { setupSocketHandlers, sanitizeText, sanitizeSoundName, sanitizeBorderTransform, toReplyContext } = require('./src/socketHandlers');
-const { stripRoleMentions } = require('./src/socketHandlers/helpers');
+const { stripRoleMentions, GATED_ROLE_NAMES_SQL } = require('./src/socketHandlers/helpers');
 const { initFerry, stopFerry } = require('./src/ferry');
 const { threadExtras: forumBlogThreadExtras } = require('./src/forumBlog');
 const { canAccessVoiceChannel, getAccessibleVoiceChannels } = require('./src/botVoice');
@@ -1746,7 +1746,7 @@ function webhookBody(req, res, next) {
 function botPingSafe(webhook, text) {
   if (!text || !text.includes('@') || botModAuth(webhook, 'mention_everyone', webhook.channel_id)) return text;
   const db = require('./src/database').getDb();
-  return stripRoleMentions(text.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1'), db.prepare('SELECT name FROM roles').all().map(r => r.name));
+  return stripRoleMentions(text.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1'), db.prepare(GATED_ROLE_NAMES_SQL).all().map(r => r.name));
 }
 
 app.post('/api/webhooks/:token', webhookLimiter, webhookBody, async (req, res) => {

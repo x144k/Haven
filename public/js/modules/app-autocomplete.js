@@ -193,9 +193,16 @@ _showMentionDropdown() {
     if ('here'.startsWith(query)) everyoneOptions.push({ name: 'here', label: '@here', desc: t('settings.admin.mention_here_desc') });
   }
   // Roles sit behind the same permission, since a role ping fans out the same way. (#5579)
-  const roleOptions = canMentionEveryone
-    ? (this._mentionableRoles || []).filter(r => r && r.name && r.name.toLowerCase().includes(query)).slice(0, 5)
-    : [];
+  // A role an admin opened to everyone is offered to everyone.
+  // Without mention_everyone, an open role typed in full is listed first, so
+  // the cut to five keeps it, and it takes Enter from a longer member or role
+  // name, as a member's name typed in full would.
+  const typedInFull = (r) => !canMentionEveryone && r.name.toLowerCase() === query;
+  const roleOptions = (this._mentionableRoles || [])
+    .filter(r => r && r.name && (canMentionEveryone || r.anyoneCanMention) && r.name.toLowerCase().includes(query))
+    .sort((a, b) => typedInFull(b) - typedInFull(a))
+    .slice(0, 5);
+  const exactRole = (filtered.length && mentionRank(filtered[0]) === 0) ? -1 : roleOptions.findIndex(typedInFull);
 
   if (filtered.length === 0 && everyoneOptions.length === 0 && roleOptions.length === 0) {
     dropdown.style.display = 'none';
@@ -212,13 +219,16 @@ _showMentionDropdown() {
   }).join('');
 
   const roleItems = roleOptions.map((r, i) => {
-    const active = (i === 0 && filtered.length === 0 && everyoneOptions.length === 0) ? ' active' : '';
+    const active = (exactRole >= 0 ? i === exactRole : (i === 0 && filtered.length === 0 && everyoneOptions.length === 0)) ? ' active' : '';
     const dot = r.color ? `<span class="mention-role-dot" style="background:${this._escapeHtml(r.color)}"></span>` : '';
     return `<div class="mention-item${active}" data-username="${this._escapeHtml(r.name)}" data-role="1">${dot}<strong>@${this._escapeHtml(r.name)}</strong> <span class="mention-item-handle">${this._escapeHtml(t('settings.admin.mention_role_desc'))}</span></div>`;
   }).join('');
 
+  // Without mention_everyone, the open roles on offer don't take Enter from
+  // the first matching member, so "@al" still picks alice beside @Valorant,
+  // unless one was typed in full.
   const memberItems = filtered.map((m, i) => {
-    const isFirstMember = (i === 0 && everyoneOptions.length === 0 && roleOptions.length === 0);
+    const isFirstMember = (i === 0 && everyoneOptions.length === 0 && exactRole < 0 && (roleOptions.length === 0 || !canMentionEveryone));
     const nick = m.id && this._nicknames ? this._nicknames[m.id] : '';
     const display = nick || m.username || m.loginName || '';
     const login = m.loginName || m.username || '';

@@ -661,6 +661,7 @@ CREATE TABLE "roles" (
   "transparent" BIGINT NOT NULL DEFAULT 0,
   "mentionable" BIGINT NOT NULL DEFAULT 1,
   "show_on_profile" BIGINT NOT NULL DEFAULT 1,
+  "anyone_can_mention" BIGINT NOT NULL DEFAULT 0,
   "color2" TEXT DEFAULT NULL,
   "color_shimmer" BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY ("id")

@@ -3032,7 +3032,7 @@
         "transparent": "Przezroczysta",
         "transparent_hint": "Gdy włączone, ta rola nigdy nie koloruje swoich posiadaczy. Kolor ustawia im następna niższa rola, która nie jest przezroczysta, a jeśli jej nie ma, wyświetlają się bez koloru.",
         "mentionable": "Można @wspomnieć",
-        "mentionable_hint": "Widoczna na liście @, a @Nazwa powiadamia wszystkich z tą rolą. Wyłącz dla ról ozdobnych i gier.",
+        "mentionable_hint": "Widoczna na liście @, a @Nazwa powiadamia wszystkich z tą rolą. Wyłącz dla ról ozdobnych.",
         "show_on_profile": "Pokazuj na kartach profilu",
         "show_on_profile_hint": "Wyłączone: roli nie ma na kartach profilu. Zarządzający rolami nadal ją widzą, przygaszoną.",
         "hidden_on_profile_title": "Tylko zarządzający rolami widzą ją na kartach profilu",

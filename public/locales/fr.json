@@ -3045,7 +3045,7 @@
         "transparent": "Transparent",
         "transparent_hint": "Activé, ce rôle ne colore jamais ses détenteurs. Leur rôle suivant qui n'est pas transparent définit leur couleur, ou ils s'affichent sans couleur s'il n'y en a pas.",
         "mentionable": "Peut être @mentionné",
-        "mentionable_hint": "Apparaît dans la liste @, et @Nom notifie tous ceux qui ont le rôle. À désactiver pour les rôles décoratifs et de jeux.",
+        "mentionable_hint": "Apparaît dans la liste @, et @Nom notifie tous ceux qui ont le rôle. À désactiver pour les rôles décoratifs.",
         "show_on_profile": "Afficher sur les cartes de profil",
         "show_on_profile_hint": "Désactivé : le rôle n’apparaît pas sur les cartes de profil. Ceux qui gèrent les rôles le voient encore, estompé.",
         "hidden_on_profile_title": "Seuls ceux qui gèrent les rôles voient celui-ci sur les cartes de profil",

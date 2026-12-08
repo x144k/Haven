@@ -1523,6 +1523,9 @@ function initDatabase() {
   // and whether the role shows on profile cards for everyone or for staff only.
   addColumn('roles', 'mentionable', 'INTEGER NOT NULL DEFAULT 1');
   addColumn('roles', 'show_on_profile', 'INTEGER NOT NULL DEFAULT 1');
+  // Whether members without mention_everyone may ping the role too, as with
+  // Discord's "Allow anyone to @mention this role". Off: staff only.
+  addColumn('roles', 'anyone_can_mention', 'INTEGER NOT NULL DEFAULT 0');
 
   // ── Migration: gradient role colors ─────────────────────
   // A role can draw names as a gradient from `color` to `color2`, and

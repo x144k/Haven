@@ -1802,7 +1802,7 @@
         "permissions": "권한",
         "delete": "삭제",
         "mentionable": "@멘션 가능",
-        "mentionable_hint": "@ 목록에 표시되고, @이름 으로 역할을 가진 모두에게 알립니다. 꾸미기용이나 게임 역할은 끄세요.",
+        "mentionable_hint": "@ 목록에 표시되고, @이름 으로 역할을 가진 모두에게 알립니다. 꾸미기용 역할은 끄세요.",
         "show_on_profile": "프로필 카드에 표시",
         "show_on_profile_hint": "끔: 프로필 카드에 역할이 나오지 않습니다. 역할을 관리하는 사람에게는 흐리게 보입니다.",
         "hidden_on_profile_title": "역할을 관리하는 사람만 프로필 카드에서 이 역할을 봅니다"

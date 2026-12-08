@@ -1471,6 +1471,10 @@ the timestamp generators people already use work here too.
 pings them the way an @mention does. It shows up in the `@` picker for anyone
 with the **Mention everyone** permission, and the server quietly disarms it for
 anyone without, since a role ping reaches a crowd the same way `@everyone` does.
+An admin, or a role manager who has **Mention everyone** themselves, can switch
+on **Allow anyone to @mention this role** for a role that **Can be @mentioned**,
+such as a game role. Every member then sees it in the `@` picker and can ping
+it, while `@everyone`, `@here` and roles without that switch stay disarmed.
 Anyone who would rather not be pinged by their roles can turn **@Role mentions**
 off under Settings, Sounds.
 

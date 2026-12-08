@@ -6,7 +6,7 @@ const mediaGroup = require('../mediaGroup');
 const { looksEncrypted, isGroupEnvelope, sizeCeiling, sizeRefusal } = require('../messageLimits');
 const { takeSilent } = require('../silentMessages');
 const { parseSlash } = require('../slashParse');
-const { sanitizeText, stripRoleMentions, toReplyContext, utcStamp, NEW_DMS_PER_HOUR } = require('./helpers');
+const { sanitizeText, stripRoleMentions, GATED_ROLE_NAMES_SQL, toReplyContext, utcStamp, NEW_DMS_PER_HOUR } = require('./helpers');
 const { waitMessage } = require('./postingWait');
 const createPermissions = require('./asyncPermissions');
 const { REPLY_CONTEXT_SELECT, getActiveMute, muteNotice, insertMessage } = require('../db/messagePosting');
@@ -36,7 +36,7 @@ async function checkText(db, text, user, saved, { surface, effectiveLevel, markd
 async function pingSafe(db, content, user, channelId, permissions) {
   if (!content.includes('@') || user.isAdmin ||
       await permissions.userHasPermission(user.id, 'mention_everyone', channelId)) return content;
-  const roles = await db.prepare('SELECT name FROM roles').all();
+  const roles = await db.prepare(GATED_ROLE_NAMES_SQL).all();
   return stripRoleMentions(content.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1'), roles.map(role => role.name));
 }
 

@@ -2996,7 +2996,7 @@
         "transparent": "透明",
         "transparent_hint": "开启后，此身份组从不为其持有者着色。改由他们下一个非透明身份组着色，若没有则显示无色。",
         "mentionable": "可以被 @提及",
-        "mentionable_hint": "会出现在 @ 列表中，@名称 会通知拥有该角色的所有人。装饰和游戏角色可以关闭。",
+        "mentionable_hint": "会出现在 @ 列表中，@名称 会通知拥有该角色的所有人。装饰角色可以关闭。",
         "show_on_profile": "在资料卡上显示",
         "show_on_profile_hint": "关闭：角色不显示在资料卡上。管理角色的人仍会看到它（变淡显示）。",
         "hidden_on_profile_title": "只有管理角色的人能在资料卡上看到此角色",

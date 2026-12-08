@@ -203,6 +203,10 @@ _renderRoleDetail() {
   const allPerms = ALL_PERMS;
   const permLabels = PERM_LABELS;
   const rolePerms = role.permissions || [];
+  // Opening a role to everyone's pings takes Mention @everyone, as in
+  // update-role, and does nothing while the role cannot be @mentioned.
+  const anyoneLocked = !this._canControlRolePerm('mention_everyone');
+  const anyoneOff = anyoneLocked || role.mentionable === 0;
 
   // The role's own settings scroll; the buttons that act on the role as a
   // whole sit below them and stay in view.
@@ -226,6 +230,11 @@ _renderRoleDetail() {
         <input type="checkbox" id="role-edit-mentionable" ${role.mentionable === 0 ? '' : 'checked'}>
       </label>
       <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.mentionable_hint')}</small>
+      <label class="toggle-row" style="margin-top:8px;${anyoneOff ? 'opacity:.55;' : ''}"${anyoneLocked ? ` title="${t('settings.admin.role_form.permissions_held_only')}"` : ''}>
+        <span>${t('settings.admin.role_form.anyone_can_mention')}</span>
+        <input type="checkbox" id="role-edit-anyone-can-mention" ${role.anyone_can_mention ? 'checked' : ''}${anyoneOff ? ' disabled' : ''}>
+      </label>
+      <small class="muted-text" style="font-size:0.6875rem;">${t('settings.admin.role_form.anyone_can_mention_hint')}</small>
       <label class="toggle-row" style="margin-top:8px;">
         <span>${t('settings.admin.role_form.show_on_profile')}</span>
         <input type="checkbox" id="role-edit-show-on-profile" ${role.show_on_profile === 0 ? '' : 'checked'}>
@@ -276,6 +285,14 @@ _renderRoleDetail() {
   // Toggle permissions visibility based on the current role level.
   this._updateRoleLevelPermsVis('role-edit-level', 'role-permissions-list', 'perm-admin-note');
   const readRoleLook = this._wireRoleGradientFields('role-edit', 'role-edit-color', 'role-edit-name');
+  // Ticking "Can be @mentioned" on or off unlocks or locks the switch below it.
+  const mentionableBox = document.getElementById('role-edit-mentionable');
+  mentionableBox?.addEventListener('change', () => {
+    const anyoneBox = document.getElementById('role-edit-anyone-can-mention');
+    if (!anyoneBox) return;
+    anyoneBox.disabled = anyoneLocked || !mentionableBox.checked;
+    anyoneBox.parentElement.style.opacity = anyoneBox.disabled ? '.55' : '';
+  });
 
   // Role icon upload/remove
   this._pendingRoleIcon = undefined;
@@ -340,6 +357,7 @@ _renderRoleDetail() {
       transparent: document.getElementById('role-edit-transparent').checked,
       mentionable: document.getElementById('role-edit-mentionable')?.checked !== false,
       showOnProfile: document.getElementById('role-edit-show-on-profile')?.checked !== false,
+      anyoneCanMention: document.getElementById('role-edit-anyone-can-mention')?.checked === true,
       icon: this._pendingRoleIcon !== undefined ? this._pendingRoleIcon : role.icon,
       autoAssign: document.getElementById('role-edit-auto-assign').checked,
       // Channel access lives on the channel now, as Required roles (#5649).

@@ -1653,7 +1653,7 @@
         "transparent": "Transparent",
         "transparent_hint": "Wenn diese Option aktiviert ist, färbt diese Rolle ihre Inhaber nie ein. Stattdessen bestimmt die nächstniedrigere nicht transparente Rolle ihre Farbe. Gibt es keine, wird der Name ohne Farbe angezeigt.",
         "mentionable": "Kann @erwähnt werden",
-        "mentionable_hint": "Steht in der @-Liste, und @Name pingt alle mit der Rolle. Für Deko- und Spielrollen ausschalten.",
+        "mentionable_hint": "Steht in der @-Liste, und @Name pingt alle mit der Rolle. Für Dekorollen ausschalten.",
         "show_on_profile": "Auf Profilkarten zeigen",
         "show_on_profile_hint": "Aus: Die Rolle fehlt auf Profilkarten. Wer Rollen verwaltet, sieht sie dort weiter, abgeblendet.",
         "hidden_on_profile_title": "Nur wer Rollen verwaltet, sieht diese auf Profilkarten",

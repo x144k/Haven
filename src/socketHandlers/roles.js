@@ -782,6 +782,11 @@ module.exports = function register(socket, ctx) {
       if (data.showOnProfile !== undefined) {
         updates.push('show_on_profile = ?'); values.push(data.showOnProfile ? 1 : 0);
       }
+      // Letting everyone ping a role hands out part of mention_everyone, so a
+      // role manager needs it themselves, as for putting it on a role.
+      if (data.anyoneCanMention !== undefined && (socket.user.isAdmin || userHasPermission(socket.user.id, 'mention_everyone'))) {
+        updates.push('anyone_can_mention = ?'); values.push(data.anyoneCanMention ? 1 : 0);
+      }
       if (data.icon !== undefined) {
         const safeIcon = (isString(data.icon, 1, 512) && /^\/uploads\//i.test(data.icon)) ? data.icon : null;
         updates.push('icon = ?'); values.push(safeIcon);
@@ -880,6 +885,7 @@ module.exports = function register(socket, ctx) {
     if (!!after.transparent !== !!role.transparent) details.transparent = !!after.transparent;
     if (!!after.mentionable !== !!role.mentionable) details.mentionable = !!after.mentionable;
     if (!!after.show_on_profile !== !!role.show_on_profile) details.showOnProfile = !!after.show_on_profile;
+    if (!!after.anyone_can_mention !== !!role.anyone_can_mention) details.anyoneCanMention = !!after.anyone_can_mention;
     if (after.icon !== role.icon) details.icon = after.icon ? 'changed' : 'removed';
     if (after.link_channel_access !== role.link_channel_access) details.linkChannelAccess = !!after.link_channel_access;
     if (after.max_upload_mb !== role.max_upload_mb) details.maxUploadMb = after.max_upload_mb;

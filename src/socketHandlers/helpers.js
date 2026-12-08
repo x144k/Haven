@@ -320,6 +320,11 @@ function stripRoleMentions(content, roleNames) {
   const re = new RegExp(`(?<![\\w@])@(${names.map(esc).join('|')})(?!\\w)`, 'gi');
   return content.replace(re, '@\u200B$1');
 }
+// The role names to strip for such a sender: every role but those an admin
+// opened to everyone ("Allow anyone to @mention this role") and those that
+// cannot be @mentioned, which ping nobody. Text that would ping a gated role
+// stays defused even where it also names an open one.
+const GATED_ROLE_NAMES_SQL = 'SELECT name FROM roles WHERE COALESCE(anyone_can_mention, 0) = 0 AND COALESCE(mentionable, 1) = 1';
 
 // ── Files that go with a deleted message ─────────────────────────
 // Deleting a message (or a whole DM) takes the files it attached with it,
@@ -502,7 +507,7 @@ module.exports = {
   utcStamp, isString, isInt, sanitizeText, sanitizeSoundName, isValidUploadPath, normalizeDisplayName,
   sanitizeBorderTransform, parseBorderTransform, cleanHexColor, cleanProfileTheme, cleanProfileLinks, profileLinksFromRow, VALID_ROLE_PERMS, ADMIN_ONLY_PERMS, CHANNEL_NAME_RE, roleMenuContent,
   normalizeWordGroups, validEscalation, filterIdleOnline,
-  replyAuthorUsername, toReplyContext, stripRoleMentions, releasableUploads, uploadUsedOutsideMessages, maskSpoilers,
+  replyAuthorUsername, toReplyContext, stripRoleMentions, GATED_ROLE_NAMES_SQL, releasableUploads, uploadUsedOutsideMessages, maskSpoilers,
   pollUploads, channelUploadsByAuthor, releaseChannelUploads,
   NEW_DMS_PER_HOUR,
 };

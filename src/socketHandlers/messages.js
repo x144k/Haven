@@ -1,7 +1,7 @@
 'use strict';
 
 const bcrypt = require('../bcryptWorkers');
-const { utcStamp, editChannelCode, isString, isInt, sanitizeText, parseBorderTransform, toReplyContext, stripRoleMentions, releasableUploads, pollUploads } = require('./helpers');
+const { utcStamp, editChannelCode, isString, isInt, sanitizeText, parseBorderTransform, toReplyContext, stripRoleMentions, GATED_ROLE_NAMES_SQL, releasableUploads, pollUploads } = require('./helpers');
 const { getActiveTokenizer, minQueryChars, buildMatchQuery } = require('../searchIndex');
 const selfDestruct = require('../selfDestruct');
 const { isUsableEmoji } = require('../builtinEmojis');
@@ -76,12 +76,13 @@ module.exports = function register(socket, ctx) {
   // this; threads, polls, scheduled messages and edits skipped it. It takes
   // sanitized text, as stored: sanitizeText run afterwards could drop a tag
   // between an @ and "everyone" and bring the ping back.
+  // A role an admin opened to everyone stays pingable.
   function pingSafe(content, userId, channelId) {
     if (typeof content !== 'string' || !content.includes('@')) return content;
     const u = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId);
     if ((u && u.is_admin) || userHasPermission(userId, 'mention_everyone', channelId)) return content;
     const out = content.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1');
-    return stripRoleMentions(out, db.prepare('SELECT name FROM roles').all().map(r => r.name));
+    return stripRoleMentions(out, db.prepare(GATED_ROLE_NAMES_SQL).all().map(r => r.name));
   }
 
   // Slow mode for posts other than send-message (thread replies, polls),
@@ -1440,7 +1441,8 @@ module.exports = function register(socket, ctx) {
       const stripped = content.replace(/(?<![\w@])@(everyone|here)\b/gi, '@\u200B$1');
       if (stripped !== content) content = stripped;
       // @Role pings fan out the same way, so they sit behind the same permission. (#5579)
-      const roleNames = db.prepare('SELECT name FROM roles').all().map(r => r.name);
+      // A role an admin opened to everyone is the exception.
+      const roleNames = db.prepare(GATED_ROLE_NAMES_SQL).all().map(r => r.name);
       const roleStripped = stripRoleMentions(content, roleNames);
       if (roleStripped !== content) content = roleStripped;
     }

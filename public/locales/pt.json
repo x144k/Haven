@@ -2683,7 +2683,7 @@
         "transparent": "Transparente",
         "transparent_hint": "Quando ligado, este cargo nunca colore quem tem ele. A cor passa a ser do próximo cargo abaixo que não seja transparente, ou fica sem cor se não houver nenhum.",
         "mentionable": "Pode ser @mencionado",
-        "mentionable_hint": "Aparece na lista de @, e @Nome avisa todos com o cargo. Desative para cargos decorativos e de jogos.",
+        "mentionable_hint": "Aparece na lista de @, e @Nome avisa todos com o cargo. Desative para cargos decorativos.",
         "show_on_profile": "Mostrar nos cartões de perfil",
         "show_on_profile_hint": "Desativado: o cargo não aparece nos cartões de perfil. Quem gerencia cargos ainda o vê, esmaecido.",
         "hidden_on_profile_title": "Só quem gerencia cargos vê este nos cartões de perfil",
