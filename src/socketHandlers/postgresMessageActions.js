@@ -169,6 +169,12 @@ function createPostgresMessageActions(io, db, channelMembers) {
         const mute = muteNotice(await getActiveMute(tx, userId));
         if (mute) throw new Error(mute);
         if (!await isUsableEmoji(tx, data.emoji)) return;
+        // Up to 20 different emoji, as in the SQLite handler. Anyone may
+        // still add one that is already there.
+        const emojis = await tx.prepare('SELECT DISTINCT emoji FROM reactions WHERE message_id = ?').all(data.messageId);
+        if (emojis.length >= 20 && !emojis.some(r => r.emoji === data.emoji)) {
+          throw new Error('Messages are limited to 20 different reactions');
+        }
         await addReaction(tx, data.messageId, userId, data.emoji);
       } else {
         await removeReaction(tx, data.messageId, userId, data.emoji);
