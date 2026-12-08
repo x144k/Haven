@@ -798,32 +798,55 @@ _openForumComposer(existing = null, draft = null) {
   titleEl = overlay.querySelector('#forum-post-title');
   titleEl.focus();
   overlay.addEventListener('input', keep);
-  overlay.querySelector('#forum-post-go').addEventListener('click', () => {
+  overlay.querySelector('#forum-post-go').addEventListener('click', async () => {
     if (bodyInput && Number(bodyInput.dataset.uploading) > 0) { this._showToast(t('forum.wait_upload'), 'info'); return; }
     const title = titleEl.value.trim();
     if (existing) {
       const closedBox = overlay.querySelector('#forum-post-closed');
       const nsfwBox = overlay.querySelector('#forum-post-nsfw');
-      this.socket.emit('set-topic-meta', { messageId: existing.id, title, tags: [...picked], closed: closedBox ? closedBox.checked : undefined, nsfw: nsfwBox ? nsfwBox.checked : undefined });
       const bodyEl = overlay.querySelector('#forum-post-body');
-      if (bodyEl) {
-        const body = bodyEl.value.trim();
-        if (body && body !== String(existing.content || '').trim()) {
-          this._lastEditDraft = { at: Date.now(), reopen: () => {
-            if (code !== this.currentChannel || document.getElementById('forum-post-modal')) return null;
-            this._openForumComposer({ ...existing, title });
-            const box = document.getElementById('forum-post-body');
-            if (box) box.value = body;
-            return box;
-          } };
-          this.socket.emit('edit-message', { messageId: existing.id, content: body, channelCode: code });
-        }
+      const typed = bodyEl ? bodyEl.value.trim() : '';
+      const was = String(existing.content || '').trim();
+      let body = typed;
+      // Plugins change the new body as they change any edit. One that refuses
+      // the edit leaves this window open with nothing saved.
+      const pluginPass = body && body !== was && globalThis.HavenPlugins?.beforeEdit({ content: body, channel: code, messageId: existing.id });
+      if (pluginPass) {
+        const result = await pluginPass;
+        if (result.cancel) return;
+        body = result.content.trim();
+      }
+      this.socket.emit('set-topic-meta', { messageId: existing.id, title, tags: [...picked], closed: closedBox ? closedBox.checked : undefined, nsfw: nsfwBox ? nsfwBox.checked : undefined });
+      if (body && body !== was) {
+        this._lastEditDraft = { at: Date.now(), reopen: () => {
+          if (code !== this.currentChannel || document.getElementById('forum-post-modal')) return null;
+          this._openForumComposer({ ...existing, title });
+          const box = document.getElementById('forum-post-body');
+          if (box) box.value = typed;
+          return box;
+        } };
+        this.socket.emit('edit-message', { messageId: existing.id, content: body, channelCode: code });
       }
       close();
       return;
     }
     const body = overlay.querySelector('#forum-post-body').value.trim();
     if (!title && !body) { titleEl.focus(); return; }
+    // Plugins change the text as they do in the message box (_pluginSendPass).
+    let text = body;
+    const pluginPass = this._pluginSendPass?.(body, code);
+    if (pluginPass) {
+      const result = await pluginPass;
+      if (result.cancel) {
+        if (result.handled) {
+          bodyInput.value = '';
+          bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        return;
+      }
+      text = result.content;
+      if (!title && !text) return;
+    }
     const nsfw = !!overlay.querySelector('#forum-post-nsfw')?.checked;
     // Kept for a moment so a refusal can reopen the post as it was (#5742).
     this._forumPostDraft = { code, title, body, tags: [...picked], nsfw, at: Date.now() };
@@ -832,7 +855,7 @@ _openForumComposer(existing = null, draft = null) {
     // each, so every one can be tagged and commented on (#5763). The post
     // keeps its text and the first file; the rest follow as the author's own
     // additions once the post exists.
-    const { first, rest } = this._forumBlogOn?.(code) ? this._forumSplitAttachments(body) : { first: body, rest: [] };
+    const { first, rest } = this._forumBlogOn?.(code) ? this._forumSplitAttachments(text) : { first: text, rest: [] };
     if (rest.length) this._forumQueueBlogParts(code, rest);
     this.socket.emit('send-message', { code, content: first || title, title: title || undefined, tags: [...picked], nsfw });
     this.notifications && this.notifications.play && this.notifications.play('sent');

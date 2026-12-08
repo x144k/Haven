@@ -545,8 +545,9 @@ window.HavenPlugins = (function () {
     }), Promise.resolve(false));
   }
 
-  // _sendMessage: plugin slash commands, then each plugin's changes to the
-  // text. Resolves null (nothing to do), { cancel, handled } or { content }.
+  // Every box that sends text (_pluginSendPass): plugin slash commands, then
+  // each plugin's changes to the text. Resolves null (nothing to do),
+  // { cancel, handled } or { content }.
   function beforeSend(info) {
     if (!commands.size && !hooks.send.length) return null;
     return (async () => {

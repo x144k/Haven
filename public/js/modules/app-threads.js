@@ -371,16 +371,29 @@ _closeThread() {
   this._forumBlogClose?.();
 },
 
-_sendThreadMessage() {
+async _sendThreadMessage() {
   const input = document.getElementById('thread-input');
   if (!input) return;
-  const content = this._autoEmoteWords(input.value.trim());
+  let content = input.value.trim();
   const parentId = this._activeThreadParent;
   if (!parentId) return;
   if (this._channelBlocksPosting?.()) return this._showToast?.(t('thread_runtime.read_only_no_replies'), 'error');
   const hasPending = !!(this._threadPending && this._threadPending.length);
   // Nothing to send: no text and no held attachments.
   if (!content && !hasPending) return;
+  // Plugins change the text as they do in the message box (_pluginSendPass).
+  const pluginPass = this._pluginSendPass?.(content, this.currentChannel);
+  if (pluginPass) {
+    const result = await pluginPass;
+    if (this._activeThreadParent !== parentId) return;
+    if (result.cancel) {
+      if (result.handled) input.value = '';
+      return;
+    }
+    content = result.content;
+    if (!content && !hasPending) return;
+  }
+  content = this._autoEmoteWords(content);
   const replyTo = this._threadReplyingTo ? this._threadReplyingTo.id : (this._forumBlogDefaultReply?.() || null);
 
   // Text and attachments sent together are one reply (#5799), except in a

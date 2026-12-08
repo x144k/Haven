@@ -16,7 +16,7 @@ const load = (file) => import(path.join(DIR, file));
 // One of the app's mixins from public/js/modules, run with the given globals.
 function appModule(name, globals) {
   const context = vm.createContext({ module: { exports: {} }, console, ...globals });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'public/js/modules', name), 'utf8').replace(/^export default/m, 'module.exports ='), context, { filename: name });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'public/js/modules', name), 'utf8').replace(/^import .*$/gm, '').replace(/^export default/m, 'module.exports ='), context, { filename: name });
   return context.module.exports;
 }
 
@@ -180,6 +180,119 @@ test('Anonymise File Names also renames files put in a forum post or a scheduled
   assert.equal(body.value, '[file:file.pdf](/uploads/a.pdf|4 B)\n');
   app._addScheduleFiles([picked()]);
   assert.deepEqual(app._scheduleFiles.map(file => file.name), ['file.pdf'], 'Send later queues the renamed file');
+});
+
+// The boxes that send text (the message box, a thread, the DM pop-out, New
+// Post and Edit post, Send later) with the given plugin runtime and just
+// enough of the app around them. What they emit lands in `sent`, and what
+// the DM pop-out encrypts in `encrypted`.
+function sendBoxes(HavenPlugins) {
+  const el = (value = '') => ({ value, checked: false, dataset: {}, style: {}, on: {}, addEventListener(type, fn) { this.on[type] = fn; }, focus() {}, dispatchEvent() {}, remove() { this.removed = true; } });
+  const els = {};
+  const windows = [];
+  const document = {
+    getElementById: id => els[id] || null,
+    createElement: () => { const kids = {}; const win = { ...el(), querySelector: sel => (kids[sel] ||= el()), querySelectorAll: () => [] }; windows.push(win); return win; },
+    body: { appendChild() {} },
+  };
+  const globals = { HavenPlugins, document, Event, t: key => key };
+  const app = Object.assign({}, ...['app-messages.js', 'app-threads.js', 'app-pip-panels.js', 'app-forum.js', 'app-composer.js'].map(name => appModule(name, globals)));
+  const sent = [];
+  const encrypted = [];
+  Object.assign(app, {
+    user: { id: 1 }, currentChannel: 'cccccccc', socket: { connected: true, emit: (event, data) => sent.push([event, data]) }, notifications: { play() {} },
+    channels: [{ code: 'cccccccc', is_dm: 0 }, { code: 'dddddddd', is_dm: 1, dm_target: { id: 2 } }],
+    _silentSplit: content => ({ content, silent: false }), _destructField: () => ({}), _highlightDefault: () => false, _autoEmoteWords: text => text,
+    _setHighlightArmed() {}, _setSilentArmed() {}, _clearReply() {}, _hideMentionDropdown() {}, _hideSlashDropdown() {}, _clearDMPiPReply() {},
+    _dmSendGate: async () => ({ partner: 'bob' }), _e2eEncryptText: async (partner, text) => { encrypted.push(text); return 'ciphertext'; },
+    _forumTagsOf: () => [], _forumDraftGet: () => null, _forumDraftKeep() {}, _forumComposerThumbs() {}, _escapeHtml: text => text,
+    _schScope: () => 'sch', _tsmBuildDate: () => new Date(Date.now() + 3600000),
+    _scheduleFieldsWired: true, _scheduleFilesReset() {}, _seedScheduleFields() {}, _loadScheduledList() {}, _fmtDateTime: String, _schedulePreviewText: String,
+  });
+  return { app, el, els, windows, sent, encrypted };
+}
+
+test('Send and edit plugins run in every box that sends text, before a DM is encrypted', async () => {
+  const urls = (await load('clear-urls.js')).default;
+  // The runtime's answers (plugin-runtime.js); /tag add does its work and posts nothing.
+  const { app, el, els, windows, sent, encrypted } = sendBoxes({
+    beforeSend: (msg) => Promise.resolve(msg.content.startsWith('/tag add') ? { cancel: true, handled: true } : (urls.onBeforeSend(msg), { content: msg.content })),
+    beforeEdit: (msg) => { urls.onBeforeEdit(msg); return Promise.resolve({ content: msg.content }); },
+  });
+  const link = 'https://example.com/a?utm_source=x&id=1';
+  const clean = 'https://example.com/a?id=1';
+
+  els['message-input'] = el(`box ${link}`);
+  await app._sendMessage();
+  els['thread-input'] = el(`thread ${link}`);
+  app._activeThreadParent = 7;
+  await app._sendThreadMessage();
+  els['dm-pip-input'] = el(`dm ${link}`);
+  app._activeDMPip = 'dddddddd';
+  app._sendDMPiPMessage();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  app._openForumComposer();
+  windows[0].querySelector('#forum-post-body').value = `post ${link}`;
+  await windows[0].querySelector('#forum-post-go').on.click();
+  app._openForumComposer({ id: 9, user_id: 1, title: 'Links', content: 'old', tags: [] });
+  windows[1].querySelector('#forum-post-body').value = `edit ${link}`;
+  await windows[1].querySelector('#forum-post-go').on.click();
+  els['schedule-text'] = el(`later ${link}`);
+  await app._submitSchedule();
+  assert.deepEqual(sent.filter(([event]) => event !== 'set-topic-meta').map(([event, data]) => [event, data.content]), [
+    ['send-message', `box ${clean}`],
+    ['send-thread-message', `thread ${clean}`],
+    ['send-message', 'ciphertext'],
+    ['send-message', `post ${clean}`],
+    ['edit-message', `edit ${clean}`],
+    ['schedule-message', `later ${clean}`],
+  ]);
+  assert.deepEqual(encrypted, [`dm ${clean}`], 'the DM pop-out encrypts the cleaned text');
+
+  sent.length = 0;
+  els['thread-input'].value = '/tag add hi Hello';
+  await app._sendThreadMessage();
+  assert.deepEqual(sent, [], 'a plugin command that posts nothing sends nothing from a thread');
+  assert.equal(els['thread-input'].value, '', 'and empties the box');
+});
+
+test('Send later runs the send plugins once, and a refused forum edit saves nothing', async () => {
+  const replace = (await load('text-replace.js')).default;
+  // A rule whose replacement holds what it finds shows a second pass.
+  const ctx = { settings: { rules: 'Haven => Haven™', skipCode: true }, warn() {} };
+  replace.start(ctx);
+  const channels = [];
+  const { app, el, els, windows, sent } = sendBoxes({
+    beforeSend: (msg) => { channels.push(msg.channel); replace.onBeforeSend(msg, ctx); return Promise.resolve({ content: msg.content }); },
+    beforeEdit: () => Promise.resolve({ cancel: true }),
+  });
+  Object.assign(els, { 'schedule-modal': el(), 'schedule-save': el(), 'schedule-text': el(), 'message-input': el('/schedule Haven rocks') });
+  await app._sendMessage();
+  assert.equal(els['schedule-text'].value, 'Haven rocks', '/schedule opens Send later with the text as typed');
+  await app._submitSchedule();
+  const edit = { ...el(), dataset: { act: 'edit' }, closest: () => ({ dataset: { id: '3' } }) };
+  els['schedule-list'] = { querySelectorAll: () => [edit] };
+  app._renderScheduledList([{ id: 3, content: 'Haven™ rocks', sendAt: '2030-01-01T00:00:00.000Z', channelCode: 'eeeeeeee' }]);
+  edit.on.click();
+  await app._submitSchedule();
+  edit.on.click();
+  els['schedule-text'].value = 'Haven rolls';
+  await app._submitSchedule();
+  assert.deepEqual(sent.map(([event, data]) => [event, data.content]), [
+    ['schedule-message', 'Haven™ rocks'],
+    ['update-scheduled-message', 'Haven™ rocks'],
+    ['update-scheduled-message', 'Haven™ rolls'],
+  ], 'once for /schedule, not again for a new time, and again for new text');
+  assert.deepEqual(channels, ['cccccccc', 'eeeeeeee'], 'each pass is told the channel the message goes to');
+
+  sent.length = 0;
+  app._openForumComposer({ id: 9, user_id: 1, title: 'Old', content: 'old', tags: [] });
+  windows[0].querySelector('#forum-post-title').value = 'New';
+  windows[0].querySelector('#forum-post-body').value = 'new';
+  await windows[0].querySelector('#forum-post-go').on.click();
+  assert.deepEqual(sent, [], 'a refused edit saves neither the body nor the title');
+  assert.ok(!windows[0].removed, 'and leaves the window open');
+  replace.stop();
 });
 
 test('Call Timer and Voice Narrator format what they show and say', async () => {

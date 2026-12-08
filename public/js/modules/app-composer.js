@@ -1023,6 +1023,8 @@ _renderScheduledList(items) {
       return;
     }
     this._scheduleEditingId = id;
+    this._scheduleEditingText = it.content;
+    this._scheduleEditingChannel = it.channelCode;
     this._scheduleFilesReset(false);
     document.getElementById('schedule-text').value = it.content;
     this._wireScheduleFields();
@@ -1043,6 +1045,21 @@ async _submitSchedule() {
   if (!typed && !this._scheduleFiles?.length) { textEl.focus(); return; }
   if (!at || isNaN(at.getTime()) || at.getTime() < Date.now() + 30000) { this._showToast(t('modals.schedule.in_past'), 'error'); return; }
   const editing = this._scheduleEditingId;
+  // Plugins change the text as they do in the message box (_pluginSendPass),
+  // but not when a scheduled message is saved with its text unchanged, as
+  // when only its time is moved.
+  let text = typed;
+  const unchanged = editing && typed === String(this._scheduleEditingText || '').trim();
+  const pluginPass = !unchanged && this._pluginSendPass?.(typed, editing ? this._scheduleEditingChannel : this.currentChannel);
+  if (pluginPass) {
+    const result = await pluginPass;
+    if (result.cancel) {
+      if (result.handled) textEl.value = '';
+      return;
+    }
+    text = result.content;
+    if (!text && !this._scheduleFiles?.length) return;
+  }
   // Files go up now and wait on the server with the message.
   let fileLines = [];
   if (this._scheduleFiles?.length) {
@@ -1055,7 +1072,7 @@ async _submitSchedule() {
     }
     if (!fileLines) return;
   }
-  const content = [typed, ...fileLines].filter(Boolean).join('\n');
+  const content = [text, ...fileLines].filter(Boolean).join('\n');
   const done = (r) => {
     if (!r || r.error) { this._showToast((r && r.error) || t('toasts.role_server_no_response'), 'error'); return; }
     this._showToast(t(editing ? 'modals.schedule.updated' : 'modals.schedule.scheduled', { when: this._fmtDateTime(at) }), 'success');

@@ -917,6 +917,18 @@ _sendDMPiPMessage() {
       if (replyEl) this._setDMPiPReply(replyEl, replyTo);
       input.focus();
     };
+    // Plugins change the text as they do in the message box, before it is
+    // encrypted (_pluginSendPass).
+    const pluginPass = this._pluginSendPass?.(content, code);
+    if (pluginPass) {
+      const result = await pluginPass;
+      if (result.cancel) {
+        if (!result.handled) putBack();
+        return;
+      }
+      content = result.content;
+      if (!content && !hasPiPImages) { putBack(); return; }
+    }
     // Nothing goes out unencrypted, or to a changed key, without asking.
     let partner = null;
     if (isDm) {

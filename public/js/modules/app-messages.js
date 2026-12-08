@@ -34,7 +34,8 @@ async _sendMessage() {
 
   // Plugins (plugin-runtime.js): their slash commands, then their changes to
   // the text. Null when no plugin that is on uses either, so nothing waits.
-  const pluginPass = globalThis.HavenPlugins?.beforeSend({ content, channel: this.currentChannel });
+  // The text of /schedule gets its pass once, when Send later saves it.
+  const pluginPass = /^\/schedule(\s+.*)?$/i.test(content) ? null : this._pluginSendPass(content, this.currentChannel);
   if (pluginPass) {
     const code = this.currentChannel;
     const result = await pluginPass;
@@ -49,7 +50,7 @@ async _sendMessage() {
       }
       return;
     }
-    content = result.content.trim();
+    content = result.content;
     if (!content && !hasImages && !hasFiles) return;
   }
 
@@ -419,6 +420,16 @@ async _sendMessage() {
     if (hasImages) this._flushImageQueue(!!content && !ferryOnly, personaPrefix + ferryPrefix, imageReplyTo, ferryDm);
     if (hasFiles) this._flushFileQueue?.(ferryPrefix, ferryDm);
   }
+},
+
+// The plugin pass above, for every box that sends text: threads, the DM
+// pop-out, New Post and Send later run it too, before any encryption. Null
+// when no plugin needs it; otherwise resolves { content }, trimmed, or
+// { cancel }, with handled set when a plugin command did its work and left
+// nothing to post.
+_pluginSendPass(content, channel) {
+  const pass = globalThis.HavenPlugins?.beforeSend({ content, channel });
+  return pass ? pass.then(result => (result.cancel ? result : { content: result.content.trim() })) : null;
 },
 
 // The message a quote in this box came from, if the quote is still there:
