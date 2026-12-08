@@ -13,6 +13,10 @@ const { io } = require('socket.io-client');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Makes the server hash passwords at bcrypt's lowest cost. NODE_OPTIONS
+// reads a backslash in quotes as an escape, so forward slashes.
+const FAST_BCRYPT = path.join(__dirname, 'fixtures', 'fastBcrypt.js').replace(/\\/g, '/');
+
 function createHarness(port, name) {
   const BASE = `http://localhost:${port}`;
   const DATA = path.join(os.tmpdir(), `haven-${name}-${Date.now()}`);
@@ -29,9 +33,11 @@ function createHarness(port, name) {
 
   async function start() {
     fs.mkdirSync(DATA, { recursive: true });
+    // Keeps any NODE_OPTIONS a test set, such as its own --require stub.
+    const options = [process.env.NODE_OPTIONS, `--require "${FAST_BCRYPT}"`].filter(Boolean).join(' ');
     server = spawn(process.execPath, ['server.js'], {
       cwd: path.join(__dirname, '..'),
-      env: { ...process.env, PORT: String(port), HAVEN_DATA_DIR: DATA, ADMIN_USERNAME: 'admin', FORCE_HTTP: 'true' },
+      env: { ...process.env, PORT: String(port), HAVEN_DATA_DIR: DATA, ADMIN_USERNAME: 'admin', FORCE_HTTP: 'true', NODE_OPTIONS: options },
       stdio: 'ignore',
     });
     for (let i = 0; i < 60; i++) {
