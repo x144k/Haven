@@ -614,7 +614,10 @@ module.exports = function registerMaintenance(deps) {
     try { db.prepare("DELETE FROM server_settings WHERE key = 'auto_backup_last_run'").run(); } catch (err) {
       console.error('[Update] Could not reset auto-backup last-run time, so the pre-update backup may be skipped:', err.message);
     }
-    try { backupOnce(); } catch (err) { console.error('[Update] Pre-update backup failed:', err); }
+    // The backup is written after this returns (the database is copied in a
+    // worker thread), so the updater below waits for it. runAutoBackup logs
+    // its own errors, so this never rejects.
+    const preUpdateBackup = backupOnce();
 
     auditHttp(user, 'server_update', { details: { from: require('../../package.json').version, method } });
     res.json({ ok: true, method, message: instructions.message });
@@ -635,7 +638,7 @@ module.exports = function registerMaintenance(deps) {
       process.exit(0);
     };
     console.log(`🔄 [Update] Updating (${method}), log: ${path.join(DATA_DIR, 'update.log')}`);
-    setTimeout(() => {
+    preUpdateBackup.then(() => setTimeout(() => {
       let child;
       try {
         const logFd = fs.openSync(path.join(DATA_DIR, 'update.log'), 'a');
@@ -654,7 +657,7 @@ module.exports = function registerMaintenance(deps) {
         child.unref();
         setTimeout(shutdown, 1500);
       }
-    }, 1500);
+    }, 1500));
   });
 
 };

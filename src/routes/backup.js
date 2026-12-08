@@ -55,6 +55,7 @@ module.exports = function registerBackup(deps) {
       let tmpDb = null;
       let archive = null;
       let settled = false;
+      let cloning = false;
       const cleanup = () => {
         if (!tmpDb) return;
         try { fs.unlinkSync(tmpDb); } catch (err) {
@@ -63,7 +64,9 @@ module.exports = function registerBackup(deps) {
           if (err.code !== 'ENOENT') console.warn('[Backup] Could not remove temporary database copy:', err.message);
         }
       };
-      // Resolve/reject exactly once, always after the temp DB clone is removed.
+      // Resolve/reject exactly once, always after the temp DB clone is removed,
+      // unless its worker is still writing it: then the clone is removed when
+      // the worker is done.
       // Settling before the archive has ended (a closed download or a failed
       // write) leaves nothing reading it, and it would wait forever with its
       // buffer full and the current file open. So it is unpiped first (the
@@ -79,7 +82,7 @@ module.exports = function registerBackup(deps) {
           archive.abort();
           archive.resume();
         }
-        cleanup();
+        if (!cloning) cleanup();
         if (err) reject(err);
         else resolve(plan);
       };
@@ -154,39 +157,28 @@ module.exports = function registerBackup(deps) {
         if (has('messages')) {
           tmpDb = path.join(DATA_DIR, `.backup-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
           try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* optional tidy-up; VACUUM INTO reads a consistent snapshot either way */ }
-          const safePath = tmpDb.replace(/'/g, "''");
-          db.prepare(`VACUUM INTO '${safePath}'`).run();
-          const Database = require('better-sqlite3');
-          const tmp = new Database(tmpDb);
-          try {
-            // Two-factor secrets and one-time codes never leave the server. With
-            // someone's secret, whoever held the backup could make their codes,
-            // and an admin could reset that person's password and log in as
-            // them, which two-factor exists to stop. A restored server has 2FA
-            // off for everyone until each person turns it on again; passwords
-            // stay (bcrypt hashes) so people can still log in.
-            tmp.exec(`UPDATE users SET totp_secret = NULL, totp_enabled = 0, temp_password_hash = NULL, must_change_password = 0`);
-            tmp.exec('DELETE FROM totp_backup_codes');
-            tmp.exec('DELETE FROM account_recovery_codes');
-            // If DMs are NOT included, scrub them from the cloned DB so the backup
-            // doesn't ship encrypted-but-still-private DM ciphertext (or attachment
-            // refs) to wherever the admin stores their backup files.
-            if (!has('dms')) {
-              // This is the backup's own copy, not the live database, so the
-              // trigger that keeps protected messages must not stop leaving
-              // DMs out. A restore installs it again at startup.
-              tmp.exec('DROP TRIGGER IF EXISTS messages_keep_protected');
-              tmp.exec('DELETE FROM messages WHERE channel_id IN (SELECT id FROM channels WHERE is_dm = 1)');
-              tmp.exec('DELETE FROM channels WHERE is_dm = 1');
-            }
-            tmp.exec('VACUUM');
-          } finally {
-            tmp.close();
-          }
-          // Streamed from disk during finalize; the temp clone is unlinked in finish().
-          archive.file(tmpDb, { name: 'haven.db' });
+          cloning = true;
+          cloneDatabase(tmpDb, has('dms')).then(() => {
+            cloning = false;
+            if (settled) return cleanup();
+            // Streamed from disk during finalize; the temp clone is unlinked in finish().
+            archive.file(tmpDb, { name: 'haven.db' });
+            addFilesAndFinalize();
+          }).catch((err) => {
+            cloning = false;
+            if (settled) cleanup();
+            finish(err);
+          });
+          return;
         }
 
+        addFilesAndFinalize();
+      } catch (err) {
+        finish(err);
+      }
+
+      // The uploads go in after the database copy, then the zip is ended.
+      function addFilesAndFinalize() {
         if (has('files') && storage.getStorage().kind === 's3') {
           addBucketFiles(archive, () => settled).then(() => { if (!settled) archive.finalize(); }, finish);
           return;
@@ -211,8 +203,6 @@ module.exports = function registerBackup(deps) {
         }
 
         archive.finalize();
-      } catch (err) {
-        finish(err);
       }
     });
   }
@@ -225,6 +215,24 @@ module.exports = function registerBackup(deps) {
     }
   } catch (err) {
     console.warn('[Backup] Could not remove temporary database copy:', err.message);
+  }
+
+  // VACUUM INTO, the scrub and the VACUUM of the copy run in a worker thread
+  // (src/backupCloneWorker.js), so the server keeps answering meanwhile.
+  // Settles only once the worker has exited, so the copy is closed by then.
+  function cloneDatabase(tmpDb, includeDms) {
+    const { Worker } = require('worker_threads');
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(path.join(__dirname, '..', 'backupCloneWorker.js'), {
+        workerData: { dbPath: DB_PATH, tmpDb, includeDms },
+      });
+      let failure = null;
+      worker.on('error', (err) => { failure = err; });
+      worker.on('exit', (code) => {
+        if (failure || code !== 0) reject(failure || new Error(`The database copy stopped with exit code ${code}`));
+        else resolve();
+      });
+    });
   }
 
   // A bucket has no folder to walk: the live files the media index lists go in

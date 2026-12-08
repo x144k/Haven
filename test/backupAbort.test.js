@@ -99,6 +99,12 @@ test.after(() => {
 
 const fdsReadable = { skip: !fs.existsSync('/dev/fd') && 'needs /dev/fd' };
 
+// The database copy is read through a second connection to haven.db. While
+// the server's own connection holds locks on the file, SQLite keeps that
+// connection's file open after it closes (closing it would drop the locks)
+// and reuses it for the next copy. So one backup runs before files are counted.
+test.before(() => buildBackupFile(['messages'], path.join(DATA, 'first.zip')));
+
 test('a download closed part-way ends the archive and closes its files', fdsReadable, async () => {
   const before = openFds();
   const archive = await download('messages,files', { closeAfter: 1 << 20 });
@@ -148,11 +154,12 @@ test('an auto-backup that cannot read an upload closes and removes its file', un
 test('a download closed part-way stops the bucket copy and closes its unread downloads', async () => {
   // Each entry queued ahead of the first bucket file (manifest, structure)
   // lets one more bucket file be appended, so several are queued when the
-  // download closes during the first.
+  // download closes during the first. Messages are left out: the bucket copy
+  // would wait for the database copy, and both entries are in by then.
   const bodies = fakeBucket();
   try {
     let fetchedAtClose = -1;
-    const archive = await download('channels,users,settings,messages,files',
+    const archive = await download('channels,users,settings,files',
       { closeAfter: 1 << 20, onClose: () => { fetchedAtClose = bodies.length; } });
     assert.ok(await eventually(() => archive.readableEnded), 'the archive ended');
     await wait(100);
@@ -167,12 +174,13 @@ test('a download closed part-way stops the bucket copy and closes its unread dow
 test('a download closed after the bucket copy has appended every file closes the downloads still queued', async () => {
   // The bucket copy waits for one 'entry' per file, and any entry ends a
   // wait, so the fifth entry ends its last wait: it has appended all five
-  // files and returned while the archive, which also holds the manifest,
-  // structure and database, still has three entries to go.
+  // files and returned while the archive, which also holds the manifest and
+  // structure, still has three entries to go. Messages are left out, as in
+  // the test above.
   const bodies = fakeBucket();
   try {
     let fetchedAtClose = -1;
-    const archive = await download('channels,users,settings,messages,files',
+    const archive = await download('channels,users,settings,files',
       { closeAfterEntries: 5, onClose: () => { fetchedAtClose = bodies.length; } });
     assert.ok(await eventually(() => archive.readableEnded), 'the archive ended');
     assert.equal(fetchedAtClose, 5, 'every bucket file was fetched before the close');
