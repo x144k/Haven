@@ -47,6 +47,16 @@ function setup() {
       is_archived INTEGER DEFAULT 0, thread_id INTEGER, created_at TEXT);
     CREATE TABLE pinned_messages (message_id INTEGER);
     CREATE TABLE reactions (message_id INTEGER, emoji TEXT);
+    CREATE TABLE upload_ownership (rel_path TEXT PRIMARY KEY, user_id INTEGER, bytes INTEGER DEFAULT 0, scope TEXT);
+    CREATE TABLE users (id INTEGER PRIMARY KEY, avatar TEXT, border TEXT, banner TEXT);
+    CREATE TABLE user_personas (avatar TEXT);
+    CREATE TABLE webhooks (avatar_url TEXT);
+    CREATE TABLE roles (icon TEXT);
+    CREATE TABLE server_settings (key TEXT, value TEXT);
+    CREATE TABLE custom_sounds (filename TEXT);
+    CREATE TABLE custom_emojis (filename TEXT);
+    CREATE TABLE stickers (filename TEXT);
+    CREATE TABLE scheduled_messages (content TEXT);
     INSERT INTO channels (id, cleanup_exempt) VALUES (1, 0), (2, 1);
   `);
   let n = 0;
@@ -122,6 +132,31 @@ test('a file another message still links to is not moved', async () => {
   assert.ok(t.ids().includes(later));
   assert.deepEqual(t.moved, []);
   assert.ok(fs.existsSync(path.join(t.root, 'shared.png')));
+});
+
+test('a message naming someone\'s avatar, an emoji, a sound or the server icon takes only its own attachment', async () => {
+  const t = setup();
+  for (const f of ['their-avatar.png', 'emoji.png', 'boop.mp3', 'icon.png', 'mine.png']) t.file(f, 20);
+  t.db.prepare("INSERT INTO upload_ownership (rel_path, user_id, scope) VALUES ('their-avatar.png', 2, 'profile'), ('mine.png', 1, 'channel')").run();
+  t.db.prepare("INSERT INTO users (id, avatar) VALUES (2, '/uploads/their-avatar.png')").run();
+  t.db.prepare("INSERT INTO custom_emojis (filename) VALUES ('emoji.png')").run();
+  t.db.prepare("INSERT INTO custom_sounds (filename) VALUES ('boop.mp3')").run();
+  t.db.prepare("INSERT INTO server_settings (key, value) VALUES ('server_icon', '/uploads/icon.png')").run();
+  t.msg('/uploads/their-avatar.png /uploads/emoji.png /uploads/boop.mp3 /uploads/icon.png');
+  t.msg('/uploads/mine.png');
+  const r = await trimUploadsToLimit({ db: t.db, maxBytes: 10 * KB, extractPaths, move: t.move });
+  assert.equal(r.deleted, 2);
+  assert.deepEqual(t.moved, ['mine.png']);
+  for (const f of ['their-avatar.png', 'emoji.png', 'boop.mp3', 'icon.png']) assert.ok(fs.existsSync(path.join(t.root, f)), f);
+});
+
+test('more than 200 files freed at once all move', async () => {
+  const t = setup();
+  const names = Array.from({ length: 250 }, (_, i) => `f${i}.png`);
+  for (const f of names) t.file(f, 1);
+  t.msg(names.map(f => `/uploads/${f}`).join(' '));
+  await trimUploadsToLimit({ db: t.db, maxBytes: 1, extractPaths, move: t.move });
+  assert.equal(t.moved.length, 250);
 });
 
 test('encrypted DM files count, and their message goes (the release trigger moves the file)', async () => {

@@ -5,12 +5,14 @@
 // first, until the files they free bring it back under. Their files go to
 // deleted-attachments like any other delete, and leave for good once the
 // "Keep deleted files for" window has passed. Archived and pinned messages
-// and cleanup-exempt channels are never touched, and neither is anything a
-// message doesn't point at (avatars, emoji, stickers, sounds, the icon).
+// and cleanup-exempt channels are never touched, and neither is a file
+// something else uses (avatars, emoji, stickers, sounds, the icon), even when
+// a message points at it.
 
 const fs = require('fs');
 const path = require('path');
 const { deletableSql } = require('./protectedMessages');
+const { releasableUploads } = require('./socketHandlers/helpers');
 
 const BATCH = 200;
 
@@ -72,7 +74,6 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
         AND (created_at > ? OR (created_at = ? AND id > ?))
       ORDER BY created_at ASC, id ASC LIMIT ?`);
     const liveBytes = db.prepare("SELECT bytes FROM media_objects WHERE rel_path = ? AND state = 'live'");
-    const stillUsed = db.prepare("SELECT 1 FROM messages WHERE content LIKE ? ESCAPE '\\' LIMIT 1");
     const delReactions = db.prepare('DELETE FROM reactions WHERE message_id = ?');
     const delMessage = db.prepare('DELETE FROM messages WHERE id = ?');
 
@@ -107,11 +108,14 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
           for (const id of doomed) { delReactions.run(id); delMessage.run(id); }
         })();
         deleted += doomed.length;
-        // A file can be linked from more than one message; it only moves
-        // once nothing left points at it.
-        for (const rel of contentFiles) {
-          const like = '%/uploads/' + rel.replace(/[\\%_]/g, '\\$&') + '%';
-          if (!stillUsed.get(like)) await move(rel);
+        // A file can be linked from more than one message, and a message can
+        // name anyone's avatar, emoji or sound, so a file only moves when it
+        // is an attachment nothing left uses (releasableUploads, the same
+        // check as the rest of auto-cleanup). That returns at most 200 files
+        // per call, so they go 200 at a time.
+        const files = [...contentFiles];
+        for (let i = 0; i < files.length; i += 200) {
+          for (const rel of releasableUploads(db, files.slice(i, i + 200), [], { anyOwner: true })) await move(rel);
         }
         size -= freed;
       }
