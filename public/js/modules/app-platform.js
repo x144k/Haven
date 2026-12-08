@@ -1426,15 +1426,14 @@ async _submitE2EPassword() {
       // Set up E2E listeners (handles publish + conflict resolution)
       await this._e2eSetupListeners();
       this._updateE2EIndicator();
+      // Closing the prompt drops the pending action (Cancel must not run
+      // it later), so it is taken first.
+      const action = this._e2ePwPendingAction;
       this._closeE2EPasswordModal();
       this._showToast(t('platform.e2e.unlocked'), 'success');
 
       // Execute the pending action
-      if (this._e2ePwPendingAction) {
-        const action = this._e2ePwPendingAction;
-        this._e2ePwPendingAction = null;
-        action();
-      }
+      if (action) action();
     } else {
       errorEl.textContent = t('platform.e2e.init_failed');
       errorEl.style.display = 'block';
@@ -1656,7 +1655,13 @@ async _fetchDMPartnerKey(channel) {
  * Show E2E verification code modal for the current DM.
  */
 async _showE2EVerification(channelCode = this.currentChannel) {
-  const partner = this._getE2EPartnerFor(channelCode);
+  let partner = this._getE2EPartnerFor(channelCode);
+  if (!partner && this.e2e?.ready) {
+    // Unlocking from the password prompt comes straight here, before the
+    // partner's key has been fetched.
+    await this._fetchDMPartnerKey(this.channels.find(c => c.code === channelCode));
+    partner = this._getE2EPartnerFor(channelCode);
+  }
   if (!partner || !this.e2e?.ready) {
     this._showToast(t('platform.e2e.no_partner_key'), 'error');
     return;

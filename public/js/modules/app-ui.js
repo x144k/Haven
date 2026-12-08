@@ -178,7 +178,9 @@ _bindAppChrome() {
   // E2E verification code button (inside dropdown)
   document.getElementById('e2e-verify-btn')?.addEventListener('click', () => {
     document.getElementById('e2e-dropdown').style.display = 'none';
-    this._requireE2E(() => this._showE2EVerification());
+    // The DM asked about, though another may be open once it is unlocked.
+    const code = this.currentChannel;
+    this._requireE2E(() => this._showE2EVerification(code));
   });
 
   // E2E recover-from-backup button: re-fetches the server-side encrypted
