@@ -9,11 +9,11 @@ const { saveFcmToken } = require('../fcm');
 const { validHighScore, isKnownGame } = require('../highScores');
 const { badgesForProfile } = require('../badges');
 const { themePreferenceAllowed } = require('../themeMetadata');
+const { cleanPluginPrefs } = require('../pluginPrefs');
 const { MEDIA_GROUP_LAYOUTS } = require('../mediaGroup');
 const { cleanEmojiFavorites } = require('../builtinEmojis');
 const { nameRefusal } = require('../blockedNames');
 const { cleanPinnedDms, cleanDmOrder, DM_SORT_MODES } = require('../pinnedDms');
-const { cleanPluginPrefs, MAX_PLUGIN_PREFS_LENGTH } = require('../pluginPrefs');
 const createEncryptionKeyReads = require('../db/encryptionKeys');
 const profile = require('../db/userProfiles');
 const { savePreference, deletePreference, nicknameUpsert, deleteNickname, nicknameEntries } = require('../db/userPreferences');
@@ -21,52 +21,6 @@ const { parseStatus, updateStatus } = require('./profileStatus');
 
 const PUSH_SCOPES = ['all', 'mentions'];
 const deletableKeys = ['timezone', 'time_format', 'channel_order', 'server_mute', 'muted_users', 'media_group_layout', 'dm_sort', 'dm_order', 'pinned_dms'];
-
-// The preferences a member may save with set-preference, and the longest value
-// each may have. Most are flags and short ids. The Postgres preview reads this
-// same list (postgresPreview.js), so a new preference is added once, here.
-const PREFERENCE_LIMITS = new Map([
-  // A theme file is saved as file:<file name>, and a community theme's file
-  // name can run long; at 50 it was dropped without a word and lost on reload.
-  ['theme', 200],
-  ['hide_score_badge', 50], ['hide_nsfw', 50],
-  // Visual effects picker (theme.js), a JSON array of effect ids. Same reason
-  // as theme: a desktop app that lands on a different storage origin (http vs
-  // https autodetect) loses localStorage, and only server-side preferences
-  // come back.
-  ['effects', 400],
-  // Rich presence. share_activity is the master switch and defaults to OFF
-  // (absent row = not sharing); the two sub-toggles default ON but only matter
-  // once the master is enabled.
-  ['share_activity', 50], ['share_game_activity', 50], ['share_music_activity', 50],
-  // "Don't show again" for the desktop / mobile promo modals and the
-  // recovery-codes notice. Persisted per-account (not localStorage) so
-  // hardened browsers that wipe local storage every session still honour a
-  // prior dismissal instead of re-showing the modal on every login.
-  ['promo_seen_desktop', 50], ['promo_seen_android', 50], ['recovery_notice_seen', 50],
-  // The top-bar Android banner, closed once (#5594).
-  ['android_banner_seen', 50],
-  // Persisted localization. timezone is an IANA zone id (e.g.
-  // "America/New_York") so DST is resolved per-instant by Intl, never a frozen
-  // offset. time_format is '12' or '24'.
-  ['timezone', 50], ['time_format', 50],
-  // Your own sidebar order (#5779, app-channel-personal-order.js).
-  ['channel_order', 20000],
-  // Muting, for yourself (app-server-mute.js): this server ('all' or
-  // 'mentions') and members muted for you (a JSON list of user ids).
-  ['server_mute', 50], ['muted_users', 6000],
-  // How pictures sent together show for you (#5799): 'grid' or 'stacked'. No
-  // row follows the server's media_group_layout.
-  ['media_group_layout', 50],
-  ['emoji_favorites', 1700],
-  // How your DM list is sorted on every device (app-dm-sort.js): 'recent',
-  // 'alpha' or 'manual', and the order you arranged it in.
-  ['dm_sort', 50], ['dm_order', 20000],
-  // DMs pinned to the top of your own DM list (src/pinnedDms.js).
-  ['pinned_dms', 4000],
-  // Built-in client plugins turned on, and their settings (src/pluginPrefs.js).
-  ['plugins', MAX_PLUGIN_PREFS_LENGTH],
-]);
 
 // A personal sidebar order (#5779): category keys and, per category, channel
 // codes. Only that shape is kept, within limits, so the value cannot carry
@@ -757,9 +711,57 @@ module.exports = function register(socket, ctx) {
     if (!data || typeof data !== 'object') return;
     const key = typeof data.key === 'string' ? data.key.trim() : '';
     const value = typeof data.value === 'string' ? data.value.trim() : '';
+    // Built-in client plugins turned on, and their settings (src/pluginPrefs.js).
+    // cleanPluginPrefs checks the length itself, so this key skips the list below.
+    if (key === 'plugins') {
+      const stored = cleanPluginPrefs(value);
+      if (!stored) return;
+      savePreference(db, socket.user.id, key, stored);
+      return socket.emit('preference-saved', { key, value: stored });
+    }
 
-    const maxLen = PREFERENCE_LIMITS.get(key);
-    if (!maxLen || !value || value.length > maxLen) return;
+    const allowedKeys = [
+      'theme', 'hide_score_badge', 'hide_nsfw',
+      // Visual effects picker (theme.js). Same reason as theme: a desktop app
+      // that lands on a different storage origin (http vs https autodetect)
+      // loses localStorage, and only server-side preferences come back.
+      'effects',
+      // Rich presence. share_activity is the master switch and defaults to
+      // OFF (absent row = not sharing); the two sub-toggles default ON but
+      // only matter once the master is enabled.
+      'share_activity', 'share_game_activity', 'share_music_activity',
+      // "Don't show again" for the desktop / mobile promo modals and the
+      // recovery-codes notice. Persisted per-account (not localStorage) so
+      // hardened browsers that wipe local storage every session still honour a
+      // prior dismissal instead of re-showing the modal on every login.
+      'promo_seen_desktop', 'promo_seen_android', 'recovery_notice_seen',
+      // The top-bar Android banner, closed once (#5594).
+      'android_banner_seen',
+      // Persisted localization. timezone is an IANA zone id (e.g.
+      // "America/New_York") so DST is resolved per-instant by Intl, never a
+      // frozen offset. time_format is '12' or '24'.
+      'timezone', 'time_format',
+      // Your own sidebar order (#5779, app-channel-personal-order.js).
+      'channel_order',
+      // Muting, for yourself (app-server-mute.js): this server ('all' or
+      // 'mentions') and members muted for you (a JSON list of user ids).
+      'server_mute', 'muted_users',
+      // How pictures sent together show for you (#5799): 'grid' or
+      // 'stacked'. No row follows the server's media_group_layout.
+      'media_group_layout',
+      'emoji_favorites',
+      // How your DM list is sorted on every device (app-dm-sort.js):
+      // 'recent', 'alpha' or 'manual', and the order you arranged it in.
+      'dm_sort',
+      'dm_order',
+      // DMs pinned to the top of your own DM list (src/pinnedDms.js).
+      'pinned_dms',
+    ];
+    // 'effects' is a JSON array of effect ids, longer than the other values.
+    // A theme is saved as file:<file name>, and a community theme's file name
+    // can run long; at 50 it was dropped without a word and lost on reload.
+    const maxLen = key === 'effects' ? 400 : key === 'channel_order' ? 20000 : key === 'muted_users' ? 6000 : key === 'emoji_favorites' ? 1700 : key === 'pinned_dms' ? 4000 : key === 'dm_order' ? 20000 : key === 'theme' ? 200 : 50;
+    if (!allowedKeys.includes(key) || !value || value.length > maxLen) return;
     let stored = value;
     if (key === 'channel_order') {
       stored = cleanChannelOrder(value);
@@ -775,10 +777,6 @@ module.exports = function register(socket, ctx) {
     }
     if (key === 'dm_order') {
       stored = cleanDmOrder(db, socket.user.id, value);
-      if (!stored) return;
-    }
-    if (key === 'plugins') {
-      stored = cleanPluginPrefs(value);
       if (!stored) return;
     }
     if (key === 'server_mute' && value !== 'all' && value !== 'mentions') return;
@@ -1337,4 +1335,3 @@ module.exports = function register(socket, ctx) {
 
 module.exports.cleanChannelOrder = cleanChannelOrder;
 module.exports.deletableKeys = deletableKeys;
-module.exports.PREFERENCE_LIMITS = PREFERENCE_LIMITS;

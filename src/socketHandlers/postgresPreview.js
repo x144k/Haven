@@ -18,8 +18,7 @@ const { createPostgresProfiles } = require('./postgresProfiles');
 const { createPostgresChannelSettings } = require('./postgresChannelSettings');
 const { NEVER_SENT_SETTINGS, ADMIN_ONLY_SETTINGS } = require('./settingEffects');
 const { compatibleThemeFiles, validatedThemeDefault, themePreferenceAllowed } = require('../themeMetadata');
-const { cleanChannelOrder, deletableKeys, PREFERENCE_LIMITS } = require('./users');
-const { cleanPluginPrefs } = require('../pluginPrefs');
+const { cleanChannelOrder, deletableKeys } = require('./users');
 const { cleanEmojiFavorites } = require('../builtinEmojis');
 const { cleanPinnedDms, cleanDmOrder, DM_SORT_MODES } = require('../pinnedDms');
 const { savePreference, deletePreference } = require('../db/userPreferences');
@@ -203,10 +202,12 @@ function setupPostgresPreview(io, db, { isIpBanned = () => false } = {}) {
       socket.emit('preferences', Object.fromEntries(rows.map(row => [row.key, row.value])));
     });
     on('set-preference', async data => {
+      const allowed = ['theme','hide_score_badge','hide_nsfw','effects','share_activity','share_game_activity','share_music_activity',
+        'promo_seen_desktop','promo_seen_android','recovery_notice_seen','android_banner_seen','timezone','time_format','channel_order','server_mute','muted_users','media_group_layout','emoji_favorites','pinned_dms','dm_sort','dm_order'];
       const key = typeof data?.key === 'string' ? data.key.trim() : '';
       const value = typeof data?.value === 'string' ? data.value.trim() : '';
-      const max = PREFERENCE_LIMITS.get(key);
-      if (!max || !value || value.length > max) return;
+      const max = key === 'effects' ? 400 : (key === 'channel_order' || key === 'dm_order') ? 20000 : key === 'muted_users' ? 6000 : key === 'emoji_favorites' ? 1700 : key === 'pinned_dms' ? 4000 : key === 'theme' ? 200 : 50;
+      if (!allowed.includes(key) || !value || value.length > max) return;
       if (key === 'dm_sort' && !DM_SORT_MODES.includes(value)) return;
       if (key === 'pinned_dms' || key === 'dm_order') {
         const cleanDmList = key === 'pinned_dms' ? cleanPinnedDms : cleanDmOrder;
@@ -221,7 +222,6 @@ function setupPostgresPreview(io, db, { isIpBanned = () => false } = {}) {
       let stored = value;
       if (key === 'channel_order') { stored = cleanChannelOrder(value); if (!stored) return; }
       if (key === 'emoji_favorites') { stored = cleanEmojiFavorites(value); if (!stored) return; }
-      if (key === 'plugins') { stored = cleanPluginPrefs(value); if (!stored) return; }
       if (key === 'server_mute' && !['all','mentions'].includes(value)) return;
       if (key === 'media_group_layout' && !['grid','stacked'].includes(value)) return;
       if (key === 'theme' && value.startsWith('file:')) {
