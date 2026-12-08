@@ -1218,6 +1218,16 @@ _startEditMessage(msgEl, msgId) {
       this._toggleEmojiPicker();
       return;
     }
+    // Shift+Escape marks everything read, as it does from the message box,
+    // and leaves the edit open. Re-handled here for the same reason. An
+    // open @mention or :emoji list still closes, as it does there.
+    if (e.key === 'Escape' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
+      e.preventDefault();
+      if (!e.repeat) this._markAllRead();
+      if (document.getElementById('mention-dropdown')?.style.display !== 'none') this._dismissMention();
+      this._hideEmojiDropdown();
+      return;
+    }
 
     // Handle @mention and :emoji dropdown navigation in edit mode
     const mentionDd = document.getElementById('mention-dropdown');

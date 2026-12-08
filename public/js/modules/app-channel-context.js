@@ -505,29 +505,12 @@ _initDmContextMenu() {
   this._dmCtxMenuEl = document.getElementById('dm-ctx-menu');
   this._dmCtxMenuCode = null;
 
-  // Mark everything as read, from either menu (#5683). The counts are zeroed
-  // here for every channel the client knows about, shown or not, and the
-  // server moves each read position so they do not come back on reconnect.
+  // Mark everything as read, from either menu (#5683).
   document.querySelectorAll('[data-action="mark-all-read"]').forEach(btn => {
     btn.addEventListener('click', () => {
       this._closeChannelCtxMenu?.();
       this._closeDmCtxMenu?.();
-      this.socket.emit('mark-all-read', {}, (res) => {
-        if (!res || res.error) return this._showToast(res?.error || t('context_menu.channel.mark_all_read_failed'), 'error');
-        const codes = new Set([...Object.keys(this.unreadCounts || {}), ...(this.channels || []).map(c => c.code)]);
-        codes.forEach(code => { this.unreadCounts[code] = 0; });
-        (this.channels || []).forEach(c => { c.unreadCount = 0; });
-        this._hideUnreadBar();
-        // Forums keep their unread topics apart from channel messages, so
-        // each one with a dot is marked read as well.
-        Object.keys(this.forumUnread || {}).forEach(code => {
-          if ((this.forumUnread[code] || 0) > 0) this.socket.emit('mark-forum-read', { code });
-        });
-        this._renderChannels();
-        this._updateTabTitle();
-        this._updateDesktopBadge();
-        this._showToast(t('context_menu.channel.mark_all_read_done'), 'success');
-      });
+      this._markAllRead();
     });
   });
 
@@ -594,6 +577,29 @@ _initDmContextMenu() {
     if (this._dmCtxMenuEl && !this._dmCtxMenuEl.contains(e.target) && !e.target.closest('.dm-more-btn')) {
       this._closeDmCtxMenu();
     }
+  });
+},
+
+// Mark everything as read, from the channel and DM menus or Shift+Escape.
+// The counts are zeroed here for every channel the client knows about,
+// shown or not, and the server moves each read position so they do not
+// come back on reconnect.
+_markAllRead() {
+  this.socket.emit('mark-all-read', {}, (res) => {
+    if (!res || res.error) return this._showToast(res?.error || t('context_menu.channel.mark_all_read_failed'), 'error');
+    const codes = new Set([...Object.keys(this.unreadCounts || {}), ...(this.channels || []).map(c => c.code)]);
+    codes.forEach(code => { this.unreadCounts[code] = 0; });
+    (this.channels || []).forEach(c => { c.unreadCount = 0; });
+    this._hideUnreadBar();
+    // Forums keep their unread topics apart from channel messages, so
+    // each one with a dot is marked read as well.
+    Object.keys(this.forumUnread || {}).forEach(code => {
+      if ((this.forumUnread[code] || 0) > 0) this.socket.emit('mark-forum-read', { code });
+    });
+    this._renderChannels();
+    this._updateTabTitle();
+    this._updateDesktopBadge();
+    this._showToast(t('context_menu.channel.mark_all_read_done'), 'success');
   });
 },
 

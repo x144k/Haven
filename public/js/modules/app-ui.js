@@ -265,6 +265,36 @@ _bindAppChrome() {
       this._aimEmojiAtComposer();
       this._toggleEmojiPicker();
     }
+    // Ctrl+G = toggle the GIF picker of the box being typed in: the DM
+    // pop-out's, the thread's, or else the message box's. A forum topic
+    // covers the message box, so it takes the key too. In the open picker
+    // the key closes it and puts the cursor back in its box, or what is
+    // typed next would go to the message box. Once per press, or a held key
+    // would keep opening and closing it. Left to the browser on a server
+    // without GIF search for members who cannot set it up, and where that
+    // box shows no GIF button: a channel with text off, a read-only channel
+    // or a calendar, a thread that takes no replies.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && this._shortcutKey(e) === 'g' &&
+        !document.documentElement.hasAttribute('data-no-gif')) {
+      const ae = document.activeElement;
+      const thread = document.getElementById('thread-panel');
+      const inPicker = document.getElementById('gif-picker')?.contains(ae);
+      const where = inPicker ? this._gifTarget
+        : document.getElementById('dm-pip-panel')?.contains(ae) ? 'dmpip'
+        : thread?.contains(ae) || (thread?.matches('.thread-panel-forum:not(.pip)') && thread.getClientRects().length) ? 'thread'
+        : 'main';
+      const gifBtn = document.getElementById(where === 'dmpip' ? 'dm-pip-gif-btn' : where === 'thread' ? 'thread-gif-btn' : 'gif-btn');
+      const shown = where === 'main'
+        ? this.currentChannel && gifBtn && gifBtn.style.display !== 'none' && document.getElementById('message-input-area')?.style.display !== 'none'
+        : gifBtn?.getClientRects().length;
+      if (shown) {
+        e.preventDefault();
+        if (!e.repeat) {
+          this._toggleGifPicker(where, gifBtn);
+          if (inPicker) document.getElementById(where === 'dmpip' ? 'dm-pip-input' : where === 'thread' ? 'thread-input' : 'message-input')?.focus();
+        }
+      }
+    }
     // Alt+ArrowUp/Down = navigate channels. Neither this nor the unread
     // switch below runs while a modal (the encryption prompt, say) or the
     // quick switcher is open, or the channel changes behind it. Hidden ones
@@ -279,6 +309,15 @@ _bindAppChrome() {
     if (altArrow && e.shiftKey) {
       e.preventDefault();
       this._navigateUnreadChannel(e.key === 'ArrowUp' ? -1 : 1);
+    }
+    // Shift+Escape = mark everything as read, from the message box too, as
+    // in Discord. Kept from the browser, as Chrome on Windows and Linux opens
+    // its task manager on it. Once per press, and not while a soundboard
+    // hotkey is being recorded, which takes the combination as the hotkey.
+    if (e.key === 'Escape' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !e.isComposing && !this._recordingHotkeyFor) {
+      e.preventDefault();
+      if (!e.repeat) this._markAllRead();
     }
     // Escape = close modals, search, theme popup, quick switcher
     if (e.key === 'Escape') {
