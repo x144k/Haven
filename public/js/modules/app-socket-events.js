@@ -529,6 +529,8 @@ _listenMessageChanges() {
           catch { contentEl.textContent = placeholder; }
         }
         msgEl.dataset.rawContent = placeholder;
+        // Plugins see the new text, as after an edit.
+        if (contentEl) globalThis.HavenPlugins?.renderMessage(msgEl, { id: Number(msgEl.dataset.msgId), user_id: data.userId, content: placeholder });
       });
     }
   });
@@ -1089,6 +1091,8 @@ _listenAdminAndPrefs() {
     if (!data || !data.messageId) return;
     document.querySelectorAll(`[data-msg-id="${data.messageId}"]`).forEach(el => {
       this._replaceBurnedMessage?.(el);
+      // The message is gone, so plugins see it with no text.
+      globalThis.HavenPlugins?.renderMessage(el, { id: data.messageId, content: '' });
     });
   });
 

@@ -89,6 +89,8 @@ window.HavenPlugins = (function () {
       description: 'Haven starts on the channel or DM you had open last time, instead of the welcome screen. Each device remembers its own.' },
     { id: 'MentionBadges', name: 'Mention Badges', file: 'mention-badges.js', settings: false, tags: ['notifications'], enabledByDefault: true,
       description: 'Pings stand out in the channel list: unread channels get a bold name, and only an @mention of your name, a reply to you or a DM gets a red count. Other unread counts are plain. Announcement channels keep their gold count.' },
+    { id: 'MentionHighlight', name: 'Mention Highlight', file: 'mention-highlight.js', settings: false, tags: ['notifications'], enabledByDefault: true,
+      description: 'Pings stand out in the chat too: a message that @mentions you or a role you hold, uses @everyone or @here, or replies to you gets a tinted row with a bar down its left side.' },
     { id: 'NotificationPrompt', name: 'Notification Prompt', file: 'notification-prompt.js', settings: false, tags: ['notifications'], local: true, enabledByDefault: true,
       description: 'Offers once to turn on notifications for DMs and mentions, in a browser or in Haven added to your home screen. Each device asks once per account.' },
     { id: 'ConsoleShortcuts', name: 'Console Shortcuts', file: 'console-shortcuts.js', settings: true, tags: ['developers'],

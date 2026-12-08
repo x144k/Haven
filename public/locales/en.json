@@ -5593,6 +5593,10 @@
       "name": "Mention Badges",
       "description": "Pings stand out in the channel list: unread channels get a bold name, and only an @mention of your name, a reply to you or a DM gets a red count. Other unread counts are plain. Announcement channels keep their gold count."
     },
+    "MentionHighlight": {
+      "name": "Mention Highlight",
+      "description": "Pings stand out in the chat too: a message that @mentions you or a role you hold, uses @everyone or @here, or replies to you gets a tinted row with a bar down its left side."
+    },
     "NotificationPrompt": {
       "name": "Notification Prompt",
       "description": "Offers once to turn on notifications for DMs and mentions, in a browser or in Haven added to your home screen. Each device asks once per account.",
