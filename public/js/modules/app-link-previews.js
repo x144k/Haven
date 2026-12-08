@@ -25,7 +25,21 @@ _setupVideos(containerEl) {
     video.dataset.havenSetup = '1';
 
     // ── Generate thumbnail poster from first frame ──
-    this._generateVideoThumbnail(video);
+    // Only once the video comes within 800px of the box it scrolls in, the
+    // distance the lazy loader (app-media.js) uses for pictures: the helper
+    // fetches the start of the file, and opening a channel used to start that
+    // for every video in its history at once. The observer is rooted at that
+    // box because a margin on the window does not reach into a nested scroller.
+    if (typeof IntersectionObserver === 'function') {
+      const io = new IntersectionObserver((entries) => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        io.disconnect();
+        this._generateVideoThumbnail(video);
+      }, { root: this._lazyScrollerOf(video), rootMargin: '800px 0px' });
+      io.observe(video);
+    } else {
+      this._generateVideoThumbnail(video);
+    }
 
     // Container extension is only a hint at what's inside: a .mov carrying
     // ProRes/HEVC, or an .mp4 with an exotic codec, decodes nowhere. When the
