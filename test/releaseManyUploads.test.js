@@ -30,15 +30,17 @@ const registerChannels = require('../src/socketHandlers/channels');
 const db = initDatabase();
 const channel = db.prepare("INSERT INTO channels (name, code) VALUES ('many', 'abcd1234')").run().lastInsertRowid;
 
-// `count` messages by a new member, each with one file of their own.
-function poster(name, count, { channelId = channel, scope = 'channel' } = {}) {
+// `count` messages by a new member, each with one file of their own. The text
+// of an encrypted message names no file the server can read.
+function poster(name, count, { channelId = channel, scope = 'channel', encrypted = false } = {}) {
   const user = db.prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)").run(name, bcrypt.hashSync('pw', 4)).lastInsertRowid;
   const files = [];
   for (let i = 0; i < count; i++) {
     const rel = `${name}-${i}.png`;
     fs.writeFileSync(path.join(UPLOADS_DIR, rel), 'x');
     db.prepare('INSERT INTO upload_ownership (rel_path, user_id, bytes, scope) VALUES (?, ?, 1, ?)').run(rel, user, scope);
-    db.prepare('INSERT INTO messages (channel_id, user_id, content) VALUES (?, ?, ?)').run(channelId, user, `/uploads/${rel}`);
+    const content = encrypted ? JSON.stringify({ v: 1, ct: `ciphertext-${i}`, iv: 'x' }) : `/uploads/${rel}`;
+    db.prepare('INSERT INTO messages (channel_id, user_id, content) VALUES (?, ?, ?)').run(channelId, user, content);
     files.push(rel);
   }
   return { user, files };
@@ -106,6 +108,19 @@ test('deleting a DM moves every file past the first 200', async () => {
   // The app sends every file it finds in the DM, the plaintext ones too.
   const attachments = files.map(rel => `/uploads/${rel}`);
   const reply = await new Promise(resolve => handlers['delete-dm']({ code: 'dddd1234', confirmed: true, attachments }, resolve));
+  assert.deepEqual(reply, { success: true });
+  assert.deepEqual(stillServed(files), []);
+  assert.equal(held(files).length, 250);
+});
+
+test('deleting an encrypted DM moves every file the app names past the first 200', async () => {
+  const dm = db.prepare("INSERT INTO channels (name, code, is_dm) VALUES ('DM', 'dddd5678', 1)").run().lastInsertRowid;
+  const { user, files } = poster('whisperer', 250, { channelId: dm, scope: 'dm', encrypted: true });
+  db.prepare('INSERT INTO channel_members (channel_id, user_id) VALUES (?, ?)').run(dm, user);
+  const handlers = channelHandlers({ id: user, username: 'whisperer' });
+  // The server cannot read these messages, so only the app's list names their files.
+  const attachments = files.map(rel => `/uploads/${rel}`);
+  const reply = await new Promise(resolve => handlers['delete-dm']({ code: 'dddd5678', confirmed: true, attachments }, resolve));
   assert.deepEqual(reply, { success: true });
   assert.deepEqual(stillServed(files), []);
   assert.equal(held(files).length, 250);
