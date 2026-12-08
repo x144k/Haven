@@ -14,6 +14,7 @@ const path = require('node:path');
 
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'haven-orphan-dms-'));
 process.env.HAVEN_DATA_DIR = DATA;
+process.env.JWT_SECRET = 'orphan-dms-test-secret';
 
 const { initDatabase } = require('../src/database');
 const { findOrphanDms } = require('../src/orphanDms');
@@ -54,4 +55,22 @@ test('a group DM is orphaned only once nobody is left', () => {
   const set = orphaned();
   assert.equal(set.has(waiting), false);
   assert.equal(set.has(empty), true);
+});
+
+// It used to sit after the cleanup_enabled check, so with auto-cleanup off
+// (the default) an orphaned DM and its messages were kept forever.
+test('the sweep removes an orphaned DM with auto-cleanup off', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  db.prepare("INSERT OR REPLACE INTO server_settings (key, value) VALUES ('cleanup_enabled', 'false')").run();
+  const left = dm(alice, [alice]);
+  db.prepare("INSERT INTO messages (channel_id, user_id, content) VALUES (?, ?, 'still here')").run(left, alice);
+  const route = () => {};
+  require('../src/routes/maintenance')({
+    app: { get: route, post: route, delete: route }, UPLOAD_PATH_RE: /\/uploads\/([\w.-]+)/g,
+    isSafeUploadRelPath: () => true, moveUploadToDeleted: async () => {}, verifyAdminFromDb: () => false,
+    buildBackupFile: async () => {}, db, late: {},
+  });
+  await global.runAutoCleanup();
+  assert.equal(db.prepare('SELECT 1 FROM channels WHERE id = ?').get(left), undefined);
+  assert.equal(db.prepare('SELECT 1 FROM messages WHERE channel_id = ?').get(left), undefined);
 });

@@ -64,13 +64,6 @@ module.exports = function registerMaintenance(deps) {
         if (removed > 0) console.log(`Auto-cleanup: removed ${removed} expired file(s) from deleted-attachments`);
       } catch (e) { console.error('deleted-attachments purge error:', e.message); }
 
-      const enabled = getSetting('cleanup_enabled');
-      if (enabled !== 'true') return;
-
-      const maxAgeDays = parseInt(getSetting('cleanup_max_age_days') || '0');
-      const maxSizeMb = parseInt(getSetting('cleanup_max_size_mb') || '0');
-      let totalDeleted = 0;
-
       // Pull every /uploads/ attachment path out of a message body. Reuses the
       // shared UPLOAD_PATH_RE (global regex, so reset lastIndex before each use).
       const extractUploadRelPaths = (content) => {
@@ -110,6 +103,68 @@ module.exports = function registerMaintenance(deps) {
           for (const rel of movable) await moveUploadToDeleted(rel);
         }
       };
+
+      // (#5282) Orphan-DM sweep: delete any DM channel that has dropped
+      // below 2 members (one or both participants deleted their account or
+      // were force-removed). channel_members.user_id has ON DELETE CASCADE
+      // so the row vanishes when the user does, but the DM channel itself
+      // is left lingering with stale messages forever; this is the
+      // "orphaned conversation" issue called out in #5282. Runs regardless
+      // of cleanup_enabled so the data isn't retained indefinitely. Which
+      // DMs count as orphaned is decided in src/orphanDms.js.
+      try {
+        const orphanRows = findOrphanDms(db);
+        let orphansDeleted = 0;
+        for (const ch of orphanRows) {
+          try {
+            // A DM holding protected messages stays, and only the rest of
+            // it goes. Their files stay where they are.
+            if (protectedMessages.protectedCount(db, [ch.id])) {
+              if (db.prepare(`SELECT 1 FROM messages m WHERE m.channel_id = ? AND ${protectedMessages.deletableSql('m')} LIMIT 1`).get(ch.id)) {
+                protectedMessages.keepChannel(db, ch, 'orphaned DM');
+              }
+              continue;
+            }
+            // Move any /uploads/<file> referenced in this DM's messages to
+            // deleted-attachments first so file cleanup doesn't lose track.
+            const msgs = db.prepare('SELECT content FROM messages WHERE channel_id = ?').all(ch.id);
+            const uploadRe = UPLOAD_PATH_RE;
+            const seen = new Set();
+            for (const m of msgs) {
+              if (typeof m.content !== 'string') continue;
+              uploadRe.lastIndex = 0;
+              let mm;
+              while ((mm = uploadRe.exec(m.content)) !== null) {
+                if (isSafeUploadRelPath(mm[1])) seen.add(mm[1]);
+              }
+            }
+            // Delete the channel: cascades to messages + read_positions +
+            // channel_members + reactions etc. via the existing FKs.
+            db.prepare('DELETE FROM channels WHERE id = ?').run(ch.id);
+            for (const table of ['dm_group_keys', 'dm_group_epochs', 'dm_group_invites', 'dm_group_rewrap_requests']) {
+              db.prepare(`DELETE FROM ${table} WHERE channel_id = ?`).run(ch.id);
+            }
+            // The files go after the messages, and only the ones that were
+            // this DM's attachments and that nothing else still uses.
+            await relocateOrphanAttachments([...seen]);
+            orphansDeleted++;
+          } catch (e) {
+            console.error('[orphan-DM] failed to clean', ch.code, e.message);
+          }
+        }
+        if (orphansDeleted > 0) {
+          console.log(`🗑️  Auto-cleanup: removed ${orphansDeleted} orphan DM channel(s)`);
+        }
+      } catch (e) {
+        console.warn('[orphan-DM] Sweep failed:', e.message);
+      }
+
+      const enabled = getSetting('cleanup_enabled');
+      if (enabled !== 'true') return;
+
+      const maxAgeDays = parseInt(getSetting('cleanup_max_age_days') || '0');
+      const maxSizeMb = parseInt(getSetting('cleanup_max_size_mb') || '0');
+      let totalDeleted = 0;
 
       // 1. Delete messages older than N days (skip protected and pinned
       // messages, thread heads holding a protected reply, and exempt channels)
@@ -183,61 +238,6 @@ module.exports = function registerMaintenance(deps) {
       // soundboard sounds, stickers and the server icon, none of which are
       // posted media, and an allow-list approach kept eating whichever type
       // nobody remembered to list (#5423).
-
-      // 3. (#5282) Orphan-DM sweep: delete any DM channel that has dropped
-      // below 2 members (one or both participants deleted their account or
-      // were force-removed). channel_members.user_id has ON DELETE CASCADE
-      // so the row vanishes when the user does, but the DM channel itself
-      // is left lingering with stale messages forever; this is the
-      // "orphaned conversation" issue called out in #5282. Runs regardless
-      // of cleanup_enabled so the data isn't retained indefinitely. Which
-      // DMs count as orphaned is decided in src/orphanDms.js.
-      try {
-        const orphanRows = findOrphanDms(db);
-        let orphansDeleted = 0;
-        for (const ch of orphanRows) {
-          try {
-            // A DM holding protected messages stays, and only the rest of
-            // it goes. Their files stay where they are.
-            if (protectedMessages.protectedCount(db, [ch.id])) {
-              if (db.prepare(`SELECT 1 FROM messages m WHERE m.channel_id = ? AND ${protectedMessages.deletableSql('m')} LIMIT 1`).get(ch.id)) {
-                protectedMessages.keepChannel(db, ch, 'orphaned DM');
-              }
-              continue;
-            }
-            // Move any /uploads/<file> referenced in this DM's messages to
-            // deleted-attachments first so file cleanup doesn't lose track.
-            const msgs = db.prepare('SELECT content FROM messages WHERE channel_id = ?').all(ch.id);
-            const uploadRe = UPLOAD_PATH_RE;
-            const seen = new Set();
-            for (const m of msgs) {
-              if (typeof m.content !== 'string') continue;
-              uploadRe.lastIndex = 0;
-              let mm;
-              while ((mm = uploadRe.exec(m.content)) !== null) {
-                if (isSafeUploadRelPath(mm[1])) seen.add(mm[1]);
-              }
-            }
-            // Delete the channel: cascades to messages + read_positions +
-            // channel_members + reactions etc. via the existing FKs.
-            db.prepare('DELETE FROM channels WHERE id = ?').run(ch.id);
-            for (const table of ['dm_group_keys', 'dm_group_epochs', 'dm_group_invites', 'dm_group_rewrap_requests']) {
-              db.prepare(`DELETE FROM ${table} WHERE channel_id = ?`).run(ch.id);
-            }
-            // The files go after the messages, and only the ones that were
-            // this DM's attachments and that nothing else still uses.
-            await relocateOrphanAttachments([...seen]);
-            orphansDeleted++;
-          } catch (e) {
-            console.error('[orphan-DM] failed to clean', ch.code, e.message);
-          }
-        }
-        if (orphansDeleted > 0) {
-          console.log(`🗑️  Auto-cleanup: removed ${orphansDeleted} orphan DM channel(s)`);
-        }
-      } catch (e) {
-        console.warn('[orphan-DM] Sweep failed:', e.message);
-      }
 
       if (totalDeleted > 0) {
         console.log(`🗑️  Auto-cleanup: deleted ${totalDeleted} old messages`);
