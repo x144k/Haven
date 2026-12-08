@@ -703,6 +703,13 @@ if (RUFFLE_DIR) {
 // below still serve.
 app.use('/games/roms', express.static(GAMES_ROMS_DIR, { dotfiles: 'deny', maxAge: 0 }));
 
+// ── App scripts and styles (long-lived cache) ────────────
+// /app links public/js and public/css under /v/<id>/, and the id changes
+// whenever one of those files does, so these can be kept for good. See
+// src/appAssets.js.
+const appAssets = require('./src/appAssets').createAppAssets(path.join(__dirname, 'public'));
+app.use('/v/:id', appAssets.serve);
+
 // ── Static files with caching ────────────────────────────
 app.use(express.static(path.join(__dirname, 'public'), {
   dotfiles: 'deny',       // block .env, .git, etc.
@@ -1171,7 +1178,7 @@ app.get('/app', (req, res) => {
   const ver = require('./package.json').version;
   let html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
   html = html.replace(/(\?v=)[^"']*/g, `$1${ver}`);
-  res.type('html').send(html);
+  res.type('html').send(appAssets.stampPage(html));
 });
 
 // ── Vanity invite link (/invite/:code) ────────────────
