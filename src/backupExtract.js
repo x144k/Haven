@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream');
 
 // Stream a full backup zip into staged DB + uploads on disk. Reads entries with
 // yauzl (random access, low memory) instead of loading the whole archive into
@@ -26,11 +27,10 @@ function extractFullBackup(zipPath, stagedDb, stagedUploads, onProgress) {
   const streamEntryToFile = (zipfile, entry, dest) => new Promise((resolve, reject) => {
     zipfile.openReadStream(entry, (err, rs) => {
       if (err) return reject(err);
-      const ws = fs.createWriteStream(dest);
-      rs.on('error', reject);
-      ws.on('error', reject);
-      ws.on('finish', resolve);
-      rs.pipe(ws);
+      // pipeline destroys both streams when either fails. Otherwise the other
+      // side stays open, and the zip or staged file keeps its disk space after
+      // the failed restore deletes it.
+      pipeline(rs, fs.createWriteStream(dest), (err2) => (err2 ? reject(err2) : resolve()));
     });
   });
 
