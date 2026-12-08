@@ -10,7 +10,7 @@
 // browser history and proxy logs.
 
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('./bcryptWorkers');
 const OTPAuth = require('otpauth');
 
 const TICKET_MS = 2 * 60 * 1000;

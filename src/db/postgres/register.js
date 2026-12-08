@@ -3,7 +3,7 @@
 // PostgreSQL registration uses a pinned transaction for the checks that own
 // writes: username uniqueness, admin bootstrap and invite consumption. Network
 // CAPTCHA/avatar work and password hashing happen before taking that lock.
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../bcryptWorkers');
 const jwt = require('jsonwebtoken');
 const { parseBlockedNames, blockedWordIn, REFUSAL } = require('../../blockedNames');
 const { lockAccountNames } = require('../userProfiles');
