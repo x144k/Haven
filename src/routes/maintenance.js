@@ -95,16 +95,20 @@ module.exports = function registerMaintenance(deps) {
       // is only followed when it is a message attachment that nothing else
       // uses (releasableUploads): naming someone's avatar, an emoji or a
       // sound in a message, and letting the message be cleaned up, must not
-      // take that file with it.
+      // take that file with it. releasableUploads returns at most 200 files
+      // per call, and one cleanup can free far more, so they go 200 at a time.
       const relocateOrphanAttachments = async (relPaths) => {
-        let movable;
-        try {
-          movable = releasableUploads(db, relPaths, [], { anyOwner: true });
-        } catch (err) {
-          console.warn('[cleanup] Could not check which files are still in use, leaving them:', err.message);
-          return;
+        const all = [...relPaths];
+        for (let i = 0; i < all.length; i += 200) {
+          let movable;
+          try {
+            movable = releasableUploads(db, all.slice(i, i + 200), [], { anyOwner: true });
+          } catch (err) {
+            console.warn('[cleanup] Could not check which files are still in use, leaving them:', err.message);
+            return;
+          }
+          for (const rel of movable) await moveUploadToDeleted(rel);
         }
-        for (const rel of movable) await moveUploadToDeleted(rel);
       };
 
       // 1. Delete messages older than N days (skip protected and pinned

@@ -50,7 +50,7 @@ test('without the cleanup option nothing changes for a member deleting a message
 
 test('both cleanup paths go through the check, and the orphan DM sweep no longer moves files itself', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/routes/maintenance.js'), 'utf8');
-  assert.match(src, /releasableUploads\(db, relPaths, \[\], \{ anyOwner: true \}\)/);
+  assert.match(src, /releasableUploads\(db, all\.slice\(i, i \+ 200\), \[\], \{ anyOwner: true \}\)/);
   assert.doesNotMatch(src, /for \(const fn of seen\) await moveUploadToDeleted\(fn\)/);
   assert.match(src, /await relocateOrphanAttachments\(\[\.\.\.seen\]\)/);
 });

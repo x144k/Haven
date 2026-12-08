@@ -33,10 +33,15 @@ function channelUploadsByAuthor(db, channelIds) {
 // After the delete: move out the files nothing else points at anymore. The
 // same file can be linked from more than one message (a copy pasted image
 // URL), so a file still used elsewhere stays. Mirrors auto-cleanup (#5423).
+// releasableUploads returns at most 200 files per call, so each author's
+// files go 200 at a time.
 async function releaseChannelUploads(db, byAuthor, label) {
   for (const [authorId, rels] of byAuthor) {
     try {
-      for (const rel of releasableUploads(db, [...rels], [authorId])) await storage.softDelete(rel);
+      const files = [...rels];
+      for (let i = 0; i < files.length; i += 200) {
+        for (const rel of releasableUploads(db, files.slice(i, i + 200), [authorId])) await storage.softDelete(rel);
+      }
     } catch (err) { console.warn(`${label} attachment cleanup failed:`, err.message); /* the files stay in uploads/; nothing is lost */ }
   }
 }
@@ -1996,11 +2001,12 @@ module.exports = function register(socket, ctx) {
       // Never block the delete; the DM's attachments just stay in uploads/.
       console.warn('delete-dm attachment scan failed:', err.message);
     }
+    const fromApp = new Set();
     if (Array.isArray(attachments)) {
       for (const url of attachments) {
         if (typeof url !== 'string') continue;
         const match = url.match(UPLOAD_PATH_EXACT_RE);
-        if (match && isSafeUploadRelPath(match[1])) filenames.add(match[1]);
+        if (match && isSafeUploadRelPath(match[1]) && !filenames.has(match[1])) fromApp.add(match[1]);
       }
     }
 
@@ -2020,7 +2026,14 @@ module.exports = function register(socket, ctx) {
     });
     deleteAll(channel.id);
 
-    for (const name of releasableUploads(db, filenames, participants)) await storage.softDelete(name);
+    // releasableUploads returns at most 200 files per call. The files read
+    // from the DM's own messages go 200 at a time; the app's list stays one
+    // call, so it still frees no more than 200.
+    const files = [...filenames];
+    for (let i = 0; i < files.length; i += 200) {
+      for (const name of releasableUploads(db, files.slice(i, i + 200), participants)) await storage.softDelete(name);
+    }
+    for (const name of releasableUploads(db, fromApp, participants)) await storage.softDelete(name);
     return true;
   }
   ctx.purgeDmChannel = purgeDmChannel;

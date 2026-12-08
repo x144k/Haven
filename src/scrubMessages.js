@@ -53,8 +53,12 @@ async function scrubUserMessages({ db, io, messageLog }, userId, { channelId = n
   messageLog?.deleted(logged, by, 'scrub');
 
   const storage = require('./storage');
-  const own = rows.flatMap(r => uploadsIn(r.content));
-  for (const rel of releasableUploads(db, own, [userId])) await storage.softDelete(rel);
+  // releasableUploads returns at most 200 files per call, and one person can
+  // have posted far more, so they go 200 at a time.
+  const own = [...new Set(rows.flatMap(r => uploadsIn(r.content)))];
+  for (let i = 0; i < own.length; i += 200) {
+    for (const rel of releasableUploads(db, own.slice(i, i + 200), [userId])) await storage.softDelete(rel);
+  }
   for (const r of replies) {
     if (!Number.isInteger(r.user_id)) continue;
     for (const rel of releasableUploads(db, uploadsIn(r.content), [r.user_id])) await storage.softDelete(rel);

@@ -1266,7 +1266,12 @@ module.exports = function register(socket, ctx) {
         let m;
         while ((m = UPLOAD_PATH_RE.exec(r.content || '')) !== null) toRelease.push(m[1]);
       }
-      for (const rel of releasableUploads(db, toRelease, [uid])) await storage.softDelete(rel);
+      // releasableUploads returns at most 200 files per call, and a whole
+      // history can hold far more, so they go 200 at a time.
+      const files = [...new Set(toRelease)];
+      for (let i = 0; i < files.length; i += 200) {
+        for (const rel of releasableUploads(db, files.slice(i, i + 200), [uid])) await storage.softDelete(rel);
+      }
 
       // One event per channel rather than one per message: a person with
       // years of history would otherwise send thousands of events to every
