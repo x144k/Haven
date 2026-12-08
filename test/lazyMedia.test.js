@@ -59,6 +59,11 @@ test('the real URL wins over the placeholder for the lightbox', () => {
   assert.equal(M._lazyRealSrc(null), '');
 });
 
+test('a picture frozen to its first frame opens as the real picture', () => {
+  const frozen = { dataset: { chatAnimatedSrc: '/uploads/d.gif' }, getAttribute: () => 'data:image/svg+xml,x' };
+  assert.equal(M._lazyRealSrc(frozen), '/uploads/d.gif');
+});
+
 test('chat images and stickers are emitted through the lazy wrapper', () => {
   const utils = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modules', 'app-message-content.js'), 'utf8');
   assert.match(utils, /_lazySrcAttr\(`src="\$\{this\._escapeHtml\(u\)\}"`\)\} class="chat-image"/);

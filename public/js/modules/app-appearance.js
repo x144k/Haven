@@ -6,7 +6,8 @@ export default {
 
 // ── Animated chat images (#5526) ─────────────────────────────────────────
 // Same idea as the animated-pfp policy below, pointed at images in messages.
-// Reuses _frozenFrame, so a GIF posted twice is only ever captured once.
+// Reuses _frozenFrame, so a GIF posted twice is captured once (again only if
+// it is shown bigger, or after 200 newer ones).
 //
 // Defaults to 'always', i.e. exactly how Haven behaved before. An avatar is
 // ambient and someone else chose it for you; a GIF in chat is content a person
@@ -59,7 +60,7 @@ _applyViewerChatAnimPref() {
     const live = pref === 'hover' && img.matches(':hover');
     if (live) { img.dataset.chatAnimPlaying = '1'; return; }
     img.dataset.chatAnimPlaying = '';
-    this._frozenFrame(img.dataset.chatAnimatedSrc).then((f) => {
+    this._frozenFrame(img.dataset.chatAnimatedSrc, img, true).then((f) => {
       if (f && img.dataset.chatAnimPlaying !== '1') img.src = f;
     });
   });
@@ -76,10 +77,11 @@ _freezeChatImg(img) {
   const src = img.getAttribute('src') || '';
   if (!src || src.startsWith('data:')) return;   // not loaded yet, or already a frozen frame
   if (!this._animCanAnimate(this._chatImgRealUrl(img))) { img.dataset.chatAnimDone = '1'; return; }
+  if (!img.complete || !img.naturalWidth) return;   // size not known yet: the load listener below freezes it
   img.dataset.chatAnimDone = '1';
   img.dataset.chatAnimatedSrc = src;
   if (img.matches(':hover')) { img.dataset.chatAnimPlaying = '1'; return; }
-  this._frozenFrame(src).then((frozen) => {
+  this._frozenFrame(src, img, true).then((frozen) => {
     if (frozen && img.dataset.chatAnimPlaying !== '1' && img.getAttribute('src') === src) img.src = frozen;
   });
 },
@@ -101,7 +103,7 @@ _setupChatAnimHover() {
     if (!img || !img.matches || !img.matches('img:is(.chat-image, .custom-emoji, .sticker-img)[data-chat-animated-src]')) return;
     if (this._viewerChatAnimPref() !== 'hover') return;
     img.dataset.chatAnimPlaying = '';
-    this._frozenFrame(img.dataset.chatAnimatedSrc).then((f) => {
+    this._frozenFrame(img.dataset.chatAnimatedSrc, img, true).then((f) => {
       if (f && img.dataset.chatAnimPlaying !== '1') img.src = f;
     });
   };
@@ -170,7 +172,7 @@ _applyViewerAnimPref() {
       (img.closest('[data-anim-play]') || img.closest('.message:hover, .message-compact:hover'));
     if (live) { img.dataset.animPlaying = '1'; return; }
     img.dataset.animPlaying = '';
-    this._frozenFrame(img.dataset.animatedSrc).then((f) => {
+    this._frozenFrame(img.dataset.animatedSrc, img).then((f) => {
       if (f && img.dataset.animPlaying !== '1') img.src = f;
     });
   });
@@ -188,27 +190,59 @@ _animCanAnimate(url) {
 
 // One frozen-frame data URL per unique image URL, deduped across every render.
 // Returns a Promise resolving to the data URL, or null if capture is blocked.
-_frozenFrame(url) {
+// The frame is drawn as big as the <img> is shown in device pixels, at least
+// 512px on the long side and at most the picture's own size: avatars and
+// borders get at most 512px, while a profile banner, a picture on a phone or
+// one under the full image size setting stays sharp. It is drawn again when
+// it is asked for at a bigger size. A frame smaller than the picture goes
+// inside an SVG that keeps the picture's own size, so it lays out like the
+// picture did.
+// Avatar, border and banner frames are never dropped: they grow with the
+// members, not with scrolling, and the member list asks for every one of them
+// again on each presence update, so a cap would capture them all again. The
+// server's own custom emoji stay with them: they grow with its emoji list, and
+// the emoji picker and the full reaction picker ask for every one of them
+// again each time they open. Other chat pictures pass chat and get their own
+// map, where past 200 the oldest is dropped.
+_frozenFrame(url, img, chat) {
   if (!this._frozenFrames) this._frozenFrames = new Map();
-  const cached = this._frozenFrames.get(url);
-  if (cached) return cached;
-  const p = new Promise((resolve) => {
+  if (!this._frozenChatFrames) this._frozenChatFrames = new Map();
+  const capped = chat && !(url.startsWith('/uploads/') && img.matches('.custom-emoji'));
+  const frames = capped ? this._frozenChatFrames : this._frozenFrames;
+  let fit = 512;
+  if (img) {
+    // The long side as shown. A grid tile or a banner crops its picture to
+    // fill the box, so whichever side fills the box sets the scale. Before the
+    // picture has loaded only the box is known.
+    const nw = img.naturalWidth, nh = img.naturalHeight, long = Math.max(nw, nh);
+    const shown = nw && nh ? Math.max(img.clientWidth * long / nw, img.clientHeight * long / nh) : Math.max(img.clientWidth, img.clientHeight);
+    fit = Math.max(fit, Math.ceil(shown * (window.devicePixelRatio || 1)));
+  }
+  const cached = frames.get(url);
+  if (cached && cached.fit >= fit) return cached.p;
+  const entry = { fit };
+  entry.p = new Promise((resolve) => {
     const im = new Image();
     im.decoding = 'async';
     im.onload = () => {
       try {
+        const w = im.naturalWidth || 1, h = im.naturalHeight || 1;
+        const k = Math.min(1, fit / Math.max(w, h));
+        if (k === 1) entry.fit = Infinity;   // full size already: no bigger frame to draw
         const c = document.createElement('canvas');
-        c.width = im.naturalWidth || 1;
-        c.height = im.naturalHeight || 1;
-        c.getContext('2d').drawImage(im, 0, 0);
-        resolve(c.toDataURL('image/png'));
+        c.width = Math.max(1, Math.round(w * k));
+        c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const png = c.toDataURL('image/png');
+        resolve(k < 1 ? `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'%3E%3Cimage href='${png}' width='${w}' height='${h}' preserveAspectRatio='none'/%3E%3C/svg%3E` : png);
       } catch { resolve(null); }
     };
     im.onerror = () => resolve(null);
     im.src = url;
   });
-  this._frozenFrames.set(url, p);
-  return p;
+  frames.set(url, entry);
+  if (capped && frames.size > 200) frames.delete(frames.keys().next().value);
+  return entry.p;
 },
 
 // Freeze one pfp <img> to its first frame (idempotent via data-anim-done). The
@@ -227,7 +261,7 @@ _freezePfpImg(img) {
   if (mode === 'trigger' && pref === 'always') { img.dataset.animPlaying = '1'; return; }
   // Inside a live trigger context (an open profile card) leave it animating.
   if (mode === 'trigger' && pref === 'hover' && img.closest && img.closest('[data-anim-play]')) img.dataset.animPlaying = '1';
-  this._frozenFrame(url).then((frozen) => {
+  this._frozenFrame(url, img).then((frozen) => {
     // Do not clobber an in-flight hover/profile play, and only swap if still the live src.
     if (frozen && img.dataset.animPlaying !== '1' && img.getAttribute('src') === url) img.src = frozen;
   });
@@ -245,7 +279,7 @@ _setPfpAnimation(container, play) {
       img.src = img.dataset.animatedSrc; // reassigning restarts the loop from frame 1
     } else {
       img.dataset.animPlaying = '';
-      this._frozenFrame(img.dataset.animatedSrc).then((f) => {
+      this._frozenFrame(img.dataset.animatedSrc, img).then((f) => {
         if (f && img.dataset.animPlaying !== '1') img.src = f;
       });
     }
@@ -608,6 +642,8 @@ _setupImageModePicker() {
 
 _applyImageMode(mode) {
   document.body.classList.toggle('image-mode-full', mode === 'full');
+  // A chat picture frozen to its first frame was drawn for its old size.
+  this._applyViewerChatAnimPref();
 },
 
 // ── Embed / Link Preview Size Picker ──

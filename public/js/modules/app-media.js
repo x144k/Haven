@@ -1042,8 +1042,11 @@ _lazySrcAttr(attrs) {
 },
 
 // The URL a lazy image shows or will show, for the lightbox and copy actions.
+// A chat picture frozen to its first frame shows a still copy as a data: URL,
+// drawn smaller when the picture is big, and keeps the real address in
+// data-chat-animated-src.
 _lazyRealSrc(img) {
-  return (img && (img.dataset?.lazySrc || img.getAttribute?.('src'))) || '';
+  return (img && (img.dataset?.lazySrc || img.dataset?.chatAnimatedSrc || img.getAttribute?.('src'))) || '';
 },
 
 // Distance from the viewport, in px. Zero for anything on screen.
@@ -1189,6 +1192,14 @@ _lazyAdopt(img) {
     img.dataset.lazySrc = src;
     img.dataset.lazy = 'pending';
     img.decoding = 'async';
+    // The freeze observer runs first, so a GIF the browser already holds may
+    // be marked frozen, and its frame is not put on the blank. Let the freeze
+    // run again on the first load, as after _lazyUnload.
+    if (img.dataset.chatAnimDone) {
+      delete img.dataset.chatAnimDone;
+      delete img.dataset.chatAnimatedSrc;
+      delete img.dataset.chatAnimPlaying;
+    }
     if (img.getAttribute('src') !== this._lazyBlank()) img.src = this._lazyBlank();
     if (L.ro) L.ro.observe(img);
   }
