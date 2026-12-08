@@ -170,6 +170,13 @@ function storageWith(urls) {
   return createStorage({ haven_servers: JSON.stringify(urls.map(u => ({ name: u, url: u, addedAt: 1 }))) });
 }
 
+// The newer edit wins by its Date.now() time, and a person never saves two
+// edits in the same millisecond: a test that edits twice waits for the next.
+async function nextMillisecond() {
+  const start = Date.now();
+  while (Date.now() === start) await new Promise(r => setImmediate(r));
+}
+
 test('a server removed on one server stays removed on another', async () => {
   const store = seeded([A, B, X, Y]);
   // Server B's own storage still has X from an earlier sync.
@@ -239,6 +246,7 @@ test('a rename on one server shows on the others and the server name does not ov
 
   // Going back to the server's own name lets it follow the server again.
   await b.manager.checkAll();
+  await nextMillisecond();
   assert.ok(b.manager.editByUser(X, { name: 'LIT' }));
   await new Promise(r => setImmediate(r));
   const a2 = openPage(A, { desktop: desktopApi(store), storage: a.storage, health });
