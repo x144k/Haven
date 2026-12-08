@@ -644,10 +644,13 @@ class VoiceManager {
   }
 
   // True when an incoming offer arrives while we have an offer of our own in
-  // flight, the only situation where politeness matters.
+  // flight, the only situation where politeness matters. Once we are applying
+  // the answer to our offer it is settled: the browser applies the incoming
+  // offer right after that answer (perfect negotiation's
+  // isSettingRemoteAnswerPending).
   _isCollision(peer, connection) {
-    return !!(peer && (peer._makingOffer || peer._awaitingAnswer ||
-      connection.signalingState !== 'stable'));
+    return !!(peer && (peer._makingOffer || (!peer._settingRemoteAnswer &&
+      (peer._awaitingAnswer || connection.signalingState !== 'stable'))));
   }
 
   // Opt-in Debug toggle (Settings -> Debug) for the #5444 glare/ICE-restart
@@ -844,11 +847,13 @@ class VoiceManager {
 
         // Polite peer: our offer yields. Clear the in-flight flags so the
         // post-answer drain can re-issue one fresh follow-up offer afterwards
-        // if we still have local changes to publish.
-        const hadPendingLocalChanges = peer._makingOffer || peer._awaitingAnswer;
+        // if we still have local changes to publish. If we are applying the
+        // answer to our offer, it is not rolled back and needs no re-offer.
+        const answerPending = !!peer._settingRemoteAnswer;
+        const hadPendingLocalChanges = !answerPending && (peer._makingOffer || peer._awaitingAnswer);
         const rolledBackIceRestart = !!peer._offerIsIceRestart;
         const activeOfferId = peer._activeOfferId;
-        if (conn.signalingState !== 'stable') {
+        if (conn.signalingState !== 'stable' && !answerPending) {
           this._clearOfferAnswerTimer(peer);
           try {
             await conn.setLocalDescription({ type: 'rollback' });
@@ -943,7 +948,12 @@ class VoiceManager {
           // Only accept answer if we're actually waiting for one
           // (we may have rolled back our offer due to glare)
           if (peer.connection.signalingState === 'have-local-offer') {
-            await peer.connection.setRemoteDescription(new RTCSessionDescription(this._stereoSdp(data.answer)));
+            peer._settingRemoteAnswer = true;
+            try {
+              await peer.connection.setRemoteDescription(new RTCSessionDescription(this._stereoSdp(data.answer)));
+            } finally {
+              peer._settingRemoteAnswer = false;
+            }
             this._clearOfferAnswerTimer(peer);
             peer._awaitingAnswer = false;
             peer._activeOfferId = null;
@@ -3277,7 +3287,11 @@ class VoiceManager {
   async _renegotiate(userId, connection, { iceRestart = false } = {}) {
     const peer = this.peers.get(userId);
     if (!peer || peer.connection !== connection) return false;
-    if (peer._makingOffer || peer._awaitingAnswer) {
+    // A remote offer being answered may not be applied yet, and createOffer()
+    // would then run after its setRemoteDescription(), in have-remote-offer,
+    // and be rejected. The voice-offer handler drains the queued change once
+    // its answer is set.
+    if (peer._makingOffer || peer._awaitingAnswer || peer._handlingRemoteOffer) {
       peer._renegotiateQueued = true;
       peer._queuedIceRestart = peer._queuedIceRestart || iceRestart;
       return false;
@@ -3634,6 +3648,7 @@ class VoiceManager {
       username,
       _makingOffer: false,
       _awaitingAnswer: false,
+      _settingRemoteAnswer: false,
       _activeOfferId: null,
       _offerAnswerTimer: null,
       _offerTimeoutCount: 0,

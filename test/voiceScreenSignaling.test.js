@@ -495,6 +495,150 @@ test('glare rollback failure preserves the outgoing offer and rearms its timer',
   assert.deepEqual(scheduled, { userId: 2, conn: connection, offerId: 'offer-current' });
 });
 
+// A browser runs description calls one after another, so an offer applied
+// while our answer is still being applied waits for that answer. As in a
+// browser, a remote description changes the state only once it is applied,
+// each change fires signalingstatechange, and createOffer() rejects unless
+// the state is stable or have-local-offer.
+function createChainedConnection() {
+  let chain = Promise.resolve();
+  let releaseAnswer;
+  const answerGate = new Promise(resolve => { releaseAnswer = resolve; });
+  const run = (op) => {
+    const result = chain.then(op);
+    chain = result.catch(() => {});
+    return result;
+  };
+  const listeners = new Set();
+  const setState = (state) => {
+    connection.signalingState = state;
+    listeners.forEach(listener => listener());
+  };
+  const connection = {
+    signalingState: 'have-local-offer',
+    connectionState: 'connected',
+    iceConnectionState: 'connected',
+    remoteDescription: { type: 'offer' },
+    addEventListener(event, listener) { if (event === 'signalingstatechange') listeners.add(listener); },
+    removeEventListener(event, listener) { listeners.delete(listener); },
+    setRemoteDescription(description) {
+      return run(async () => {
+        if (description.type === 'answer') await answerGate;
+        else await new Promise(resolve => setTimeout(resolve, 0));
+        connection.remoteDescription = description;
+        setState(description.type === 'offer' ? 'have-remote-offer' : 'stable');
+      });
+    },
+    setLocalDescription(description) {
+      return run(() => {
+        if (description.type === 'rollback' && connection.signalingState === 'stable') {
+          throw new Error('InvalidStateError: nothing to roll back');
+        }
+        setState(description.type === 'offer' ? 'have-local-offer' : 'stable');
+      });
+    },
+    createAnswer() { return run(() => ({ type: 'answer', sdp: 'local-answer' })); },
+    createOffer() {
+      return run(() => {
+        if (connection.signalingState !== 'stable' && connection.signalingState !== 'have-local-offer') {
+          throw new Error(`InvalidStateError: createOffer in ${connection.signalingState}`);
+        }
+        return { type: 'offer', sdp: 'local-offer' };
+      });
+    }
+  };
+  return { connection, releaseAnswer };
+}
+
+async function offerWhileApplyingAnswer(localUserId, { renegotiateQueued = false, localChange = null } = {}) {
+  const VoiceManager = loadVoiceManager();
+  const handlers = {};
+  const emitted = [];
+  const voice = Object.create(VoiceManager.prototype);
+  voice.socket = {
+    on: (event, handler) => { handlers[event] = handler; },
+    emit: (event, payload) => emitted.push({ event, payload })
+  };
+  voice.localUserId = localUserId;
+  voice.currentChannel = '11111111';
+  voice.peers = new Map();
+  voice._scheduleOfferAnswerTimeout = () => {};
+  voice._setupSocketListeners();
+
+  const { connection, releaseAnswer } = createChainedConnection();
+  const peer = {
+    connection,
+    _makingOffer: false,
+    _awaitingAnswer: true,
+    _activeOfferId: 'our-offer',
+    _offerAnswerTimer: null,
+    _offerTimeoutCount: 0,
+    _offerIsIceRestart: false,
+    _renegotiateQueued: renegotiateQueued,
+    _queuedIceRestart: false,
+    _pendingCandidates: []
+  };
+  voice.peers.set(2, peer);
+
+  const answerHandled = handlers['voice-answer']({
+    from: { id: 2 },
+    offerId: 'our-offer',
+    answer: { type: 'answer', sdp: 'their-answer' }
+  });
+  const offerHandled = handlers['voice-offer']({
+    from: { id: 2, username: 'Peer' },
+    offerId: 'their-follow-up',
+    offer: { type: 'offer', sdp: 'their-follow-up' }
+  });
+  // A camera, screen or ICE change made before the answer is applied.
+  const localChangeHandled = localChange && voice._renegotiate(2, connection, localChange);
+  releaseAnswer();
+  await Promise.all([answerHandled, offerHandled, localChangeHandled]);
+  await new Promise(resolve => setImmediate(resolve));
+  return { emitted, connection, peer };
+}
+
+test('the impolite side answers an offer that arrives while it applies an answer', async () => {
+  // Local id 3 against peer 2: we are impolite.
+  const { emitted, connection } = await offerWhileApplyingAnswer(3);
+  assert.deepEqual(emitted.map(entry => entry.event), ['voice-answer']);
+  assert.equal(emitted[0].payload.offerId, 'their-follow-up');
+  assert.equal(connection.signalingState, 'stable');
+});
+
+test('the polite side does not re-offer an offer that was answered during glare', async () => {
+  // Local id 1 against peer 2: we are polite.
+  const { emitted, connection, peer } = await offerWhileApplyingAnswer(1);
+  assert.deepEqual(emitted.map(entry => entry.event), ['voice-answer']);
+  assert.equal(emitted[0].payload.offerId, 'their-follow-up');
+  assert.equal(connection.signalingState, 'stable');
+  assert.equal(peer._renegotiateQueued, false);
+});
+
+test('a local change made while an answer and an offer are applied is offered after them', async () => {
+  // Local id 3 is impolite against peer 2, local id 1 is polite.
+  for (const localUserId of [3, 1]) {
+    const { emitted, connection, peer } = await offerWhileApplyingAnswer(localUserId, { localChange: { iceRestart: true } });
+    assert.deepEqual(emitted.map(entry => entry.event), ['voice-answer', 'voice-offer'], `local id ${localUserId}`);
+    assert.equal(emitted[0].payload.offerId, 'their-follow-up');
+    assert.equal(connection.signalingState, 'have-local-offer');
+    assert.equal(peer._offerIsIceRestart, true);
+    assert.equal(peer._renegotiateQueued, false);
+  }
+});
+
+test('a queued change is offered after answering an offer that arrived while applying an answer', async () => {
+  // Local id 3 is impolite against peer 2, local id 1 is polite.
+  for (const localUserId of [3, 1]) {
+    const { emitted, connection, peer } = await offerWhileApplyingAnswer(localUserId, { renegotiateQueued: true });
+    assert.deepEqual(emitted.map(entry => entry.event), ['voice-answer', 'voice-offer'], `local id ${localUserId}`);
+    assert.equal(emitted[0].payload.offerId, 'their-follow-up');
+    assert.equal(connection.signalingState, 'have-local-offer');
+    assert.equal(peer._awaitingAnswer, true);
+    assert.equal(peer._renegotiateQueued, false);
+  }
+});
+
 test('removing a peer cancels its pending offer timer', () => {
   const cleared = [];
   const VoiceManager = loadVoiceManager({
