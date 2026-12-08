@@ -207,6 +207,10 @@ _bindAppChrome() {
   document.getElementById('e2e-password-modal')?.addEventListener('click', (e) => {
     if (e.target.id === 'e2e-password-modal') this._closeE2EPasswordModal();
   });
+  // Escape (the mouse's Back button too) and the ✕ only hide it. Closing it
+  // also disarms a key reset, or the next unlock would reset the keys
+  // whatever it was for.
+  document.getElementById('e2e-password-modal')?.addEventListener('modal-dismiss', () => this._closeE2EPasswordModal());
 
   // Rate limit tracking for E2E password prompt
   this._e2ePwAttempts = [];

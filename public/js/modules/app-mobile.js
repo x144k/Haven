@@ -534,7 +534,10 @@ _handleMobileBack() {
   const openModals = document.querySelectorAll('.modal-overlay');
   for (const m of openModals) {
     if (m.style.display && m.style.display !== 'none') {
-      m.style.display = 'none';
+      // The encryption prompt closes as Cancel does, which disarms a key
+      // reset it was opened for.
+      if (m.id === 'e2e-password-modal') this._closeE2EPasswordModal();
+      else m.style.display = 'none';
       return;
     }
   }
