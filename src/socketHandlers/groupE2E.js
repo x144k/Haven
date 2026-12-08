@@ -244,8 +244,12 @@ module.exports = function register(socket, ctx) {
     }
 
     // A new group reaches its invitees like a new DM does, so the same wait
-    // for new accounts and the same hourly cap apply.
+    // for new accounts, the same check on who they may see (#5931) and the
+    // same hourly cap apply.
     if (refuseYoungAccount(null)) return;
+    if (ids.some((id) => !ctx.memberView.canSeeMember(socket.user, id))) {
+      return socket.emit('error-msg', 'You cannot message this person yet.');
+    }
     if (overGroupCap()) return socket.emit('error-msg', 'You have started a lot of new conversations in the last hour. Try again later.');
 
     const invitees = ids.filter((id) => id !== socket.user.id);
@@ -347,6 +351,7 @@ module.exports = function register(socket, ctx) {
     if (!ids.length) return;
     if (current.length + ids.length > 50) return socket.emit('error-msg', 'Group DMs are limited to 50 people');
     if (refuseYoungAccount(null)) return;
+    if (ids.some((id) => !ctx.memberView.canSeeMember(socket.user, id))) return socket.emit('error-msg', 'You cannot message this person yet.');
     if (overInviteCap()) return socket.emit('error-msg', 'You have sent a lot of group invites in the last hour. Try again later.');
     const ph = ids.map(() => '?').join(',');
     const users = db.prepare(`SELECT u.id, u.public_key, u.signing_key, u.is_guest, COALESCE(u.display_name, u.username) AS username FROM users u LEFT JOIN bans b ON u.id = b.user_id WHERE u.id IN (${ph}) AND b.id IS NULL`).all(...ids);
