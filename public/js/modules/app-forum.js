@@ -593,13 +593,9 @@ _forumApplyContentEdit(messageId, content) {
   return true;
 },
 
+// Same wording as thread previews (app-threads.js); past 30 days, the date.
 _forumAgo(date) {
-  const s = Math.max(0, (Date.now() - date.getTime()) / 1000);
-  if (s < 60) return t('forum.just_now');
-  if (s < 3600) return t('forum.minutes_ago', { n: Math.floor(s / 60) });
-  if (s < 86400) return t('forum.hours_ago', { n: Math.floor(s / 3600) });
-  if (s < 86400 * 30) return t('forum.days_ago', { n: Math.floor(s / 86400) });
-  return this._fmtDate(date);
+  return Date.now() - date < 30 * 86400000 ? this._relativeTime(date) : this._fmtDate(date);
 },
 
 // A new top-level message in a forum is a new topic: it goes on top.

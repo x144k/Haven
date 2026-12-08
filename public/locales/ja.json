@@ -3013,10 +3013,6 @@
     "image_topic": "画像",
     "load_more": "さらにトピックを読み込む",
     "no_topics_for_tags": "それらのタグが付いたトピックはありません。",
-    "just_now": "たった今",
-    "minutes_ago": "{{n}}分前",
-    "hours_ago": "{{n}}時間前",
-    "days_ago": "{{n}}日前",
     "tags_editor_title": "フォーラムタグ",
     "tags_editor_hint": "1行に1つのタグ。絵文字を付けたい場合は先頭に置きます（例:「🎨 アート」）。最大20個。"
   },

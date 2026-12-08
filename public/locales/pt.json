@@ -4361,10 +4361,6 @@
     "image_topic": "Imagem",
     "load_more": "Carregar mais tópicos",
     "no_topics_for_tags": "Nenhum tópico tem essas tags.",
-    "just_now": "agora mesmo",
-    "minutes_ago": "há {{n}}min",
-    "hours_ago": "há {{n}}h",
-    "days_ago": "há {{n}}d",
     "tags_editor_title": "Tags do fórum",
     "tags_editor_hint": "Uma tag por linha. Coloque um emoji na frente se quiser, como \"🎨 Arte\". Até 20."
   },

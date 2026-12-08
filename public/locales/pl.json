@@ -4724,10 +4724,6 @@
     "image_topic": "Obraz",
     "load_more": "Załaduj więcej tematów",
     "no_topics_for_tags": "Brak tematów z tymi tagami.",
-    "just_now": "przed chwilą",
-    "minutes_ago": "{{n}} min temu",
-    "hours_ago": "{{n}} godz. temu",
-    "days_ago": "{{n}} d. temu",
     "tags_editor_title": "Tagi forum",
     "tags_editor_hint": "Jeden tag w wierszu. Jeśli chcesz emoji, wstaw je na początku, np. \"🎨 Sztuka\". Maksymalnie 20."
   },

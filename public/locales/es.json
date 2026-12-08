@@ -4724,10 +4724,6 @@
     "image_topic": "Imagen",
     "load_more": "Cargar más temas",
     "no_topics_for_tags": "Ningún tema tiene esas etiquetas.",
-    "just_now": "justo ahora",
-    "minutes_ago": "hace {{n}} min",
-    "hours_ago": "hace {{n}} h",
-    "days_ago": "hace {{n}} d",
     "tags_editor_title": "Etiquetas del foro",
     "tags_editor_hint": "Una etiqueta por línea. Pon un emoji al principio si quieres uno, como \"🎨 Arte\". Hasta 20."
   },

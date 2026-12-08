@@ -5283,10 +5283,6 @@
     "image_topic": "Image",
     "load_more": "Load more topics",
     "no_topics_for_tags": "No topics carry those tags.",
-    "just_now": "just now",
-    "minutes_ago": "{{n}}m ago",
-    "hours_ago": "{{n}}h ago",
-    "days_ago": "{{n}}d ago",
     "tags_editor_title": "Forum tags",
     "tags_editor_hint": "One tag per line. Put an emoji first if you want one, like \"🎨 Art\". Up to 20."
   },

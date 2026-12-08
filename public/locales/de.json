@@ -3968,10 +3968,6 @@
     "image_topic": "Bild",
     "load_more": "Weitere Themen laden",
     "no_topics_for_tags": "Keine Themen haben diese Tags.",
-    "just_now": "gerade eben",
-    "minutes_ago": "vor {{n}} Min.",
-    "hours_ago": "vor {{n}} Std.",
-    "days_ago": "vor {{n}} Tagen",
     "tags_editor_title": "Forum-Tags",
     "tags_editor_hint": "Ein Tag pro Zeile. Wenn gewünscht, zuerst ein Emoji, z. B. „🎨 Kunst“. Bis zu 20."
   },

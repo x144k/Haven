@@ -3013,10 +3013,6 @@
     "image_topic": "이미지",
     "load_more": "주제 더 불러오기",
     "no_topics_for_tags": "해당 태그가 붙은 주제가 없습니다.",
-    "just_now": "방금",
-    "minutes_ago": "{{n}}분 전",
-    "hours_ago": "{{n}}시간 전",
-    "days_ago": "{{n}}일 전",
     "tags_editor_title": "포럼 태그",
     "tags_editor_hint": "한 줄에 태그 하나씩 입력하세요. 원한다면 \"🎨 미술\"처럼 이모지를 앞에 붙이세요. 최대 20개."
   },
