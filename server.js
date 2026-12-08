@@ -656,13 +656,11 @@ app.use((req, res, next) => {
 app.disable('x-powered-by');
 
 // ── Body Parsing with size limits ────────────────────────
-// Global limit bumped to 128kb so legit large-but-bounded payloads like the
-// per-user saved server list (PUT /api/auth/user-servers, ~40kb at 100+
-// servers) aren't rejected by the global parser before per-route parsers
-// can apply their own limits. Individual routes still set tighter limits
-// where appropriate. (#5347 v3.15.7)
-app.use(express.json({ limit: '128kb' }));
-app.use(express.urlencoded({ extended: false, limit: '128kb' }));
+// 16kb for everything, except the routes listed in src/bodyParsers.js. The
+// first parser to run is the only one that reads the body, so a limit set on
+// the route itself never applies: a route that needs more than 16kb is
+// listed there.
+require('./src/bodyParsers').installBodyParsers(app);
 require('./src/db/postgres/http').installPostgresPreviewHttp(app);
 
 // ── Self-hosted fonts (long-lived cache) ─────────────────

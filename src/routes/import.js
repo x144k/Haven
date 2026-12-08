@@ -267,7 +267,7 @@ module.exports = function registerImport(deps) {
     }
   }, 5 * 60 * 1000).unref();
 
-  app.post('/api/import/discord/fetch', express.json(), (req, res) => {
+  app.post('/api/import/discord/fetch', express.json({ limit: '1mb' }), (req, res) => {
     const token = req.headers.authorization?.split(' ')[1];
     const user = token ? verifyToken(token) : null;
     if (!user || !verifyAdminFromDb(user)) return res.status(403).json({ error: 'Admin only' });
