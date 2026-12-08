@@ -2504,6 +2504,10 @@ function setupSocketHandlers(io, db, opts = {}) {
       // 10s of use (refine + a run of pagination + a sort or two); the input
       // is debounced 400ms so typing can't spam it. (search-overhaul)
       search:  { max: 10, windowMs: 10000 },
+      // The Files & Media gallery reads every top-level message in the
+      // channel whatever its LIMIT, so it gets a cap of its own like search.
+      // Opening it and its refresh after a delete send one request each.
+      mediaGallery: { max: 10, windowMs: 10000 },
       // The composer's tag picker hits the DB per keystroke. The input is
       // debounced, but a scripted client could still hammer it, so it gets its
       // own per-account cap on top of the shared event budget. (#tagging)

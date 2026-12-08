@@ -873,6 +873,7 @@ module.exports = function register(socket, ctx) {
     if (!data || typeof data !== 'object') return;
     const code = typeof data.code === 'string' ? data.code.trim() : '';
     if (!code || !/^[a-f0-9]{8}$/i.test(code)) return;
+    if (floodCheck('mediaGallery')) return socket.emit('error-msg', 'Slow down a moment');
 
     const channel = db.prepare('SELECT id, is_dm, is_group FROM channels WHERE code = ?').get(code);
     if (!channel) return;
@@ -883,7 +884,9 @@ module.exports = function register(socket, ctx) {
     }
 
     // Pull every message in this channel that mentions /uploads/ or http(s)://
-    // Cap at 5000 to avoid pathological loads on giant channels.
+    // The LIKEs cannot use an index, so every top-level message is read and
+    // tested whatever the LIMIT: 5000 caps the reply, not the work, and the
+    // 'mediaGallery' rate limit above is what bounds that.
     const rows = db.prepare(`
       SELECT m.id, m.content, m.created_at, m.original_name,
              m.persona_id, m.persona_username, m.persona_avatar,
