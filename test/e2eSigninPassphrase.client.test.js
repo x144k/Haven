@@ -149,6 +149,15 @@ test('after a refusal at the reconnect, a different key saved for auto-logins is
   assert.equal(app._e2eWrappingKey, 'wrap:correct horse');
 });
 
+test('after a refusal at the reconnect, a saved key the backup refuses too is not used, and is removed', async () => {
+  const { app, local, log, net, reconnect } = await signIn({ typed: 'correct hoarse', saved: 'wrap:old passphrase', reachable: false });
+  net.reachable = true;
+  await reconnect();
+  assert.deepEqual(log, ['check', 'init wrap:correct hoarse', 'check', 'check']);
+  assert.equal(local.has('haven_sync_key'), false);
+  assert.equal(app._e2eWrappingKey, null);
+});
+
 test('an unchecked passphrase that opens the backup at the reconnect is saved for auto-logins', async () => {
   const { app, session, local, toasts, net, reconnect } = await signIn({ typed: 'correct horse', reachable: false });
   net.reachable = true;

@@ -1011,14 +1011,8 @@ async _initE2E() {
       // changing or dropping a passphrase on another device, or a reset
       // under a new one, locks the backup with another key without signing
       // this device out, and a key saved before these checks may be a
-      // mistyped passphrase. One that does not open the backup is not used,
-      // and is removed unless another tab saved a new one meanwhile.
-      let savedKey = null;
-      try { savedKey = localStorage.getItem('haven_sync_key'); } catch { /* storage blocked (private mode): keep the default */ }
-      if (savedKey && await this.e2e.checkWrappingKey(this.socket, savedKey) === 'bad-password') {
-        try { if (localStorage.getItem('haven_sync_key') === savedKey) localStorage.removeItem('haven_sync_key'); } catch { /* storage blocked */ }
-        savedKey = null;
-      }
+      // mistyped passphrase. One that does not open the backup is not used.
+      const savedKey = await this._e2eSavedKey();
       if (savedKey) this._e2eWrappingKey = savedKey;
     }
     if (ok) {
@@ -1084,6 +1078,19 @@ async _initE2E() {
   }
 },
 
+/** The key saved for auto-logins (haven_sync_key) if the key backup does not
+ *  refuse it, else null. A refused one is removed unless another tab saved a
+ *  new one during the check; one that cannot be checked is used. */
+async _e2eSavedKey() {
+  let savedKey = null;
+  try { savedKey = localStorage.getItem('haven_sync_key'); } catch { /* storage blocked (private mode): keep the default */ }
+  if (savedKey && await (this.e2e || new HavenE2E()).checkWrappingKey(this.socket, savedKey) === 'bad-password') {
+    try { if (localStorage.getItem('haven_sync_key') === savedKey) localStorage.removeItem('haven_sync_key'); } catch { /* storage blocked */ }
+    savedKey = null;
+  }
+  return savedKey;
+},
+
 /** Removes the copy saved for auto-logins of a sign-in passphrase that does
  *  not open the key backup, when it holds the same key, and says it was not
  *  kept. */
@@ -1114,7 +1121,8 @@ _e2eCheckOnReconnect(wrappingKey, connectedAt) {
     }
     this._e2eDropWrappingKey(wrappingKey);
     this._e2eWrappingKey = null;
-    try { this._e2eWrappingKey = localStorage.getItem('haven_sync_key'); } catch { /* storage blocked */ }
+    const savedKey = await this._e2eSavedKey();
+    if (this._e2eWrappingKey === null) this._e2eWrappingKey = savedKey;
   };
   if (this._lastConnectTime !== connectedAt && this.socket.connected) recheck();
   else this.socket.once('connect', recheck);
