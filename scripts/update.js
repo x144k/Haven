@@ -91,6 +91,13 @@ async function gitTarget() {
 function checkoutRelease(tag) {
   const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() === 'true';
   run(`git fetch ${shallow ? '--depth 1 ' : ''}origin refs/tags/${tag}:refs/tags/${tag}`);
+  // Commits that no release has, a fork's or this clone's own, would drop out
+  // of the running server. Any tag will do, the one just fetched or an earlier
+  // one: each minor version's stable releases are cut on a branch of their
+  // own, so v4.30.0 is not an ancestor of v4.31.0. A shallow clone has too
+  // little history to tell.
+  const released = spawnSync('git', ['tag', '--contains', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() !== '';
+  if (!shallow && !released) throw new Error('this clone has commits that no release has; update it with git');
   run(`git checkout --detach ${tag}`);
 }
 
