@@ -687,7 +687,7 @@ _renderAutomodLog(data) {
           ${e.channel_name ? `<span class="muted-text">${t('settings.admin.automod_in_channel', { name: this._escapeHtml(e.channel_name) })}</span>` : ''}
         </span>
         ${e.host ? `<span class="muted-text">${this._escapeHtml(e.host)}</span>` : ''}
-        <span class="muted-text">${this._formatTimestamp ? this._formatTimestamp(e.created_at) : this._escapeHtml(e.created_at)}</span>
+        <span class="muted-text">${this._escapeHtml(this._fmtDateTime(e.created_at))}</span>
       </span>
     </div>
   `).join('');
