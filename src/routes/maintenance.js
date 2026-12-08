@@ -276,11 +276,17 @@ module.exports = function registerMaintenance(deps) {
       let moved = 0;
       for (const { rel_path: rel } of rows) {
         const like = '%/uploads/' + rel.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-        if (isSafeUploadRelPath(rel) && !inEncrypted.get(rel) && !inContent.get(like)) {
+        // Both checks scan the messages table, so a file no longer in uploads/
+        // skips them: a delete from the app may have moved it already, and a
+        // later message can name a moved file and queue it again.
+        if (isSafeUploadRelPath(rel) && await storage.head(rel) && !inEncrypted.get(rel) && !inContent.get(like)) {
           await moveUploadToDeleted(rel);
           moved++;
         }
         done.run(rel);
+        // The checks, and a move on local disk, are synchronous, so hand the
+        // event loop back after each file instead of after all 500.
+        await new Promise(resolve => setImmediate(resolve));
       }
       if (moved) console.log(`🗑️  Moved ${moved} file(s) from deleted encrypted messages to deleted-attachments`);
     } catch (err) {
