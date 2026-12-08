@@ -1,7 +1,7 @@
 'use strict';
 
 const bcrypt = require('../bcryptWorkers');
-const { utcStamp, editChannelCode, isString, isInt, sanitizeText, parseBorderTransform, toReplyContext, stripRoleMentions, releasableUploads } = require('./helpers');
+const { utcStamp, editChannelCode, isString, isInt, sanitizeText, parseBorderTransform, toReplyContext, stripRoleMentions, releasableUploads, pollUploads } = require('./helpers');
 const { getActiveTokenizer, minQueryChars, buildMatchQuery } = require('../searchIndex');
 const selfDestruct = require('../selfDestruct');
 const { isUsableEmoji } = require('../builtinEmojis');
@@ -1120,7 +1120,7 @@ module.exports = function register(socket, ctx) {
 
     const placeholders = ids.map(() => '?').join(',');
     const rows = db.prepare(
-      `SELECT m.id, m.user_id, m.content, ${protectedMessages.keptSql('m')} AS kept
+      `SELECT m.id, m.user_id, m.content, m.poll_data, ${protectedMessages.keptSql('m')} AS kept
        FROM messages m WHERE m.channel_id = ? AND m.id IN (${placeholders})`
     ).all(channel.id, ...ids);
 
@@ -1192,6 +1192,7 @@ module.exports = function register(socket, ctx) {
       uploadRe.lastIndex = 0;
       let m;
       while ((m = uploadRe.exec(r.content || '')) !== null) toRelease.push(m[1]);
+      toRelease.push(...pollUploads(r.poll_data));
       // For E2E DMs the content is ciphertext; honor client-supplied URLs
       // the same way `delete-message` does. (`data.attachmentsByMessage`
       // is an object map { [messageId]: [url, url, ...] }.)
@@ -1258,7 +1259,7 @@ module.exports = function register(socket, ctx) {
     state.selfPurgeInFlight.add(uid);
     try {
       const rows = db.prepare(`
-        SELECT m.id, m.content, c.code, c.is_dm
+        SELECT m.id, m.content, m.poll_data, c.code, c.is_dm
         FROM messages m JOIN channels c ON c.id = m.channel_id
         WHERE m.user_id = ? AND ${protectedMessages.deletableSql('m')}
       `).all(uid);
@@ -1282,6 +1283,7 @@ module.exports = function register(socket, ctx) {
         UPLOAD_PATH_RE.lastIndex = 0;
         let m;
         while ((m = UPLOAD_PATH_RE.exec(r.content || '')) !== null) toRelease.push(m[1]);
+        toRelease.push(...pollUploads(r.poll_data));
       }
       // releasableUploads returns at most 200 files per call, and a whole
       // history can hold far more, so they go 200 at a time.
@@ -2448,6 +2450,7 @@ module.exports = function register(socket, ctx) {
     uploadRe.lastIndex = 0;
     let m;
     while ((m = uploadRe.exec(msg.content || '')) !== null) toRelease.push(m[1]);
+    toRelease.push(...pollUploads(msg.poll_data));
 
     // For E2E DMs, the message content is encrypted ciphertext, so the
     // upload regex above can't find attachments. The client (which has the

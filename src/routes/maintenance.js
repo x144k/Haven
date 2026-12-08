@@ -14,7 +14,7 @@ const { auditHttp } = require('../httpAudit');
 const { trimUploadsToLimit } = require('../uploadsTrim');
 const { findOrphanDms } = require('../orphanDms');
 const protectedMessages = require('../protectedMessages');
-const { releasableUploads } = require('../socketHandlers/helpers');
+const { releasableUploads, pollUploads } = require('../socketHandlers/helpers');
 
 // What auto-cleanup may remove from a message table aliased m: not protected
 // (nor a thread head holding a protected reply), not pinned, and not in a
@@ -176,7 +176,7 @@ module.exports = function registerMaintenance(deps) {
         // until the last one was gone.
         const AGE_BATCH = 1000;
         const pickOld = db.prepare(
-          `SELECT m.id, m.content FROM messages m WHERE m.id > ? AND m.created_at < datetime('now', ?) AND ${CLEANABLE} ORDER BY m.id LIMIT ?`
+          `SELECT m.id, m.content, m.poll_data FROM messages m WHERE m.id > ? AND m.created_at < datetime('now', ?) AND ${CLEANABLE} ORDER BY m.id LIMIT ?`
         );
         let lastId = 0;
         const doomedAttachments = new Set();
@@ -186,7 +186,7 @@ module.exports = function registerMaintenance(deps) {
           lastId = doomed[doomed.length - 1].id;
           // Capture the attachments of the messages we're about to delete first,
           // so their files can follow them into deleted-attachments afterward.
-          for (const row of doomed) for (const p of extractUploadRelPaths(row.content)) doomedAttachments.add(p);
+          for (const row of doomed) for (const p of [...extractUploadRelPaths(row.content), ...pollUploads(row.poll_data)]) doomedAttachments.add(p);
 
           const ids = doomed.map(r => r.id);
           const placeholders = ids.map(() => '?').join(',');
@@ -223,11 +223,11 @@ module.exports = function registerMaintenance(deps) {
           const totalCount = db.prepare(`SELECT COUNT(*) as cnt FROM messages m WHERE ${CLEANABLE}`).get().cnt;
           const deleteCount = Math.max(Math.floor(totalCount * 0.1), 100);
           const oldestRows = db.prepare(
-            `SELECT m.id, m.content FROM messages m WHERE ${CLEANABLE} ORDER BY m.created_at ASC LIMIT ?`
+            `SELECT m.id, m.content, m.poll_data FROM messages m WHERE ${CLEANABLE} ORDER BY m.created_at ASC LIMIT ?`
           ).all(deleteCount);
           const oldestIds = oldestRows.map(r => r.id);
           const trimmedAttachments = new Set();
-          for (const row of oldestRows) for (const p of extractUploadRelPaths(row.content)) trimmedAttachments.add(p);
+          for (const row of oldestRows) for (const p of [...extractUploadRelPaths(row.content), ...pollUploads(row.poll_data)]) trimmedAttachments.add(p);
           if (oldestIds.length > 0) {
             // Chunk deletes to avoid creating extremely long SQL statements
             const CHUNK_SIZE = 1000;

@@ -15,7 +15,7 @@
 //    off every open screen and reloads the channel
 
 const { deletableSql } = require('./protectedMessages');
-const { releasableUploads } = require('./socketHandlers/helpers');
+const { releasableUploads, pollUploads } = require('./socketHandlers/helpers');
 
 const UPLOAD_PATH_RE = /\/uploads\/((?!(?:bot-audio|deleted-attachments|stickers)\/)(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+)/g;
 
@@ -35,7 +35,7 @@ function uploadsIn(content) {
 async function scrubUserMessages({ db, io, messageLog }, userId, { channelId = null, by = null } = {}) {
   const where = `m.user_id = ? AND ${deletableSql('m')} AND c.is_dm = 0${channelId ? ' AND m.channel_id = ?' : ''}`;
   const args = channelId ? [userId, channelId] : [userId];
-  const rows = db.prepare(`SELECT m.id, m.content, c.code FROM messages m JOIN channels c ON c.id = m.channel_id WHERE ${where}`).all(...args);
+  const rows = db.prepare(`SELECT m.id, m.content, m.poll_data, c.code FROM messages m JOIN channels c ON c.id = m.channel_id WHERE ${where}`).all(...args);
   if (!rows.length) return { deleted: 0, channels: 0 };
 
   // Other people's replies under these messages go with them; read them first.
@@ -55,7 +55,7 @@ async function scrubUserMessages({ db, io, messageLog }, userId, { channelId = n
   const storage = require('./storage');
   // releasableUploads returns at most 200 files per call, and one person can
   // have posted far more, so they go 200 at a time.
-  const own = [...new Set(rows.flatMap(r => uploadsIn(r.content)))];
+  const own = [...new Set(rows.flatMap(r => [...uploadsIn(r.content), ...pollUploads(r.poll_data)]))];
   for (let i = 0; i < own.length; i += 200) {
     for (const rel of releasableUploads(db, own.slice(i, i + 200), [userId])) await storage.softDelete(rel);
   }

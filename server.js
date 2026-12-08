@@ -2240,7 +2240,7 @@ app.delete('/api/webhooks/:token/messages/:messageId', webhookLimiter, async (re
   const mid = parseInt(messageId, 10);
   if (!Number.isInteger(mid) || mid < 1) return res.status(400).json({ error: 'Invalid message ID' });
 
-  const msg = db.prepare('SELECT id, content, channel_id, is_webhook, webhook_id FROM messages WHERE id = ? AND channel_id = ?').get(mid, webhook.channel_id);
+  const msg = db.prepare('SELECT id, content, poll_data, channel_id, is_webhook, webhook_id FROM messages WHERE id = ? AND channel_id = ?').get(mid, webhook.channel_id);
   if (!msg) return res.status(404).json({ error: 'Message not found in this channel' });
   // A bot deletes its own messages. Anyone else's, people's or another
   // bot's, needs a bot with moderation permission, as the bulk delete below
@@ -2281,7 +2281,7 @@ app.delete('/api/webhooks/:token/messages/:messageId', webhookLimiter, async (re
   // named let a message that quoted someone's avatar or an emoji take that
   // file away from everyone.
   try {
-    await relocateUnreferencedUploads(db, collectUploadRelPaths([msg.content, ...replies.map(r => r.content)]));
+    await relocateUnreferencedUploads(db, collectUploadRelPaths([msg.content, msg.poll_data, ...replies.map(r => r.content)]));
   } catch (err) {
     console.error('Bot delete attachment cleanup error:', err);
   }
@@ -2344,7 +2344,7 @@ app.delete('/api/webhooks/:token/messages', webhookLimiter, async (req, res) => 
         FROM messages m
         JOIN doomed d ON m.thread_id = d.id
       )
-    SELECT m.id, m.channel_id, m.content
+    SELECT m.id, m.channel_id, m.content, m.poll_data
     FROM messages m
     JOIN doomed d ON d.id = m.id
     WHERE ${protectedMessages.deletableSql('m')}
@@ -2390,7 +2390,7 @@ app.delete('/api/webhooks/:token/messages', webhookLimiter, async (req, res) => 
   try {
     await relocateUnreferencedUploads(
       db,
-      collectUploadRelPaths(deletedMessages.map(message => message.content))
+      collectUploadRelPaths(deletedMessages.flatMap(message => [message.content, message.poll_data]))
     );
   } catch (err) {
     console.error('Bot bulk delete attachment cleanup error:', err);

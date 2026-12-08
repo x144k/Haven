@@ -406,6 +406,22 @@ function uploadUsedOutsideMessages(db) {
 const { isSafeUploadRelPath } = require('../storage/paths');
 const UPLOAD_PATH_RE = /\/uploads\/((?!(?:bot-audio|deleted-attachments|stickers)\/)(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+)/g;
 
+// The files a poll names in its poll_data. create-poll keeps each option's
+// picture there as an /uploads/ path, and the message text names none of
+// them, so a delete reads them from here as well as from the text. They go
+// through releasableUploads like any other file the message named, which
+// also looks in every poll left, so a picture another poll shows stays.
+function pollUploads(pollData) {
+  const out = [];
+  if (typeof pollData !== 'string') return out;
+  UPLOAD_PATH_RE.lastIndex = 0;
+  let m;
+  while ((m = UPLOAD_PATH_RE.exec(pollData)) !== null) {
+    if (isSafeUploadRelPath(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
 // The files the messages in these channels point at, kept per author, read
 // before the rows go. A file only goes with its own uploader's messages
 // (releasableUploads), so posting another member's avatar or emoji in a
@@ -413,17 +429,19 @@ const UPLOAD_PATH_RE = /\/uploads\/((?!(?:bot-audio|deleted-attachments|stickers
 function channelUploadsByAuthor(db, channelIds) {
   const byAuthor = new Map();
   const marks = channelIds.map(() => '?').join(',');
-  const msgs = db.prepare(`SELECT user_id, content FROM messages WHERE channel_id IN (${marks})`).all(...channelIds);
+  const msgs = db.prepare(`SELECT user_id, content, poll_data FROM messages WHERE channel_id IN (${marks})`).all(...channelIds);
   for (const row of msgs) {
     if (!Number.isInteger(row.user_id)) continue;
+    const rels = pollUploads(row.poll_data);
     const text = row.content || '';
     UPLOAD_PATH_RE.lastIndex = 0;
     let m;
     while ((m = UPLOAD_PATH_RE.exec(text)) !== null) {
-      if (!isSafeUploadRelPath(m[1])) continue;
-      if (!byAuthor.has(row.user_id)) byAuthor.set(row.user_id, new Set());
-      byAuthor.get(row.user_id).add(m[1]);
+      if (isSafeUploadRelPath(m[1])) rels.push(m[1]);
     }
+    if (!rels.length) continue;
+    if (!byAuthor.has(row.user_id)) byAuthor.set(row.user_id, new Set());
+    for (const rel of rels) byAuthor.get(row.user_id).add(rel);
   }
   return byAuthor;
 }
@@ -485,6 +503,6 @@ module.exports = {
   sanitizeBorderTransform, parseBorderTransform, cleanHexColor, cleanProfileTheme, cleanProfileLinks, profileLinksFromRow, VALID_ROLE_PERMS, ADMIN_ONLY_PERMS, CHANNEL_NAME_RE, roleMenuContent,
   normalizeWordGroups, validEscalation, filterIdleOnline,
   replyAuthorUsername, toReplyContext, stripRoleMentions, releasableUploads, uploadUsedOutsideMessages, maskSpoilers,
-  channelUploadsByAuthor, releaseChannelUploads,
+  pollUploads, channelUploadsByAuthor, releaseChannelUploads,
   NEW_DMS_PER_HOUR,
 };

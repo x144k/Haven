@@ -63,8 +63,8 @@ function setup() {
   const msg = (content, opts = {}) => {
     n++;
     const at = `2026-01-${String(n).padStart(2, '0')} 12:00:00`;
-    return db.prepare('INSERT INTO messages (channel_id, content, e2e_files, is_archived, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(opts.channel || 1, content, opts.e2e || null, opts.archived ? 1 : 0, at).lastInsertRowid;
+    return db.prepare('INSERT INTO messages (channel_id, content, e2e_files, is_archived, created_at, poll_data) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(opts.channel || 1, content, opts.e2e || null, opts.archived ? 1 : 0, at, opts.poll || null).lastInsertRowid;
   };
   const ids = () => db.prepare('SELECT id FROM messages ORDER BY id').all().map(r => r.id);
   return { root, db, file, msg, move, moved, ids };
@@ -177,6 +177,22 @@ test('encrypted DM files count, and their message goes (the release trigger move
   assert.equal(r.deleted, 1);
   assert.ok(!t.ids().includes(dm));
   assert.deepEqual(t.moved, [], 'the move is left to the e2e release sweep');
+});
+
+test('a poll the limit removes takes its pictures with it', async () => {
+  const t = setup();
+  t.file('q.png', 10);
+  t.file('pic.png', 50);
+  // The question names a file, so the poll is picked; its picture is named
+  // only in poll_data.
+  const poll = t.msg('📊 Poll: which? /uploads/q.png', {
+    poll: JSON.stringify({ question: 'which? /uploads/q.png', options: ['a', 'b'], images: ['/uploads/pic.png', null] }),
+  });
+  const r = await trimUploadsToLimit({ db: t.db, maxBytes: 20 * KB, extractPaths, move: t.move });
+  assert.equal(r.deleted, 1);
+  assert.ok(!t.ids().includes(poll));
+  assert.deepEqual(t.moved.sort(), ['pic.png', 'q.png']);
+  assert.ok(await uploadsSizeBytes(t.db) <= 20 * KB);
 });
 
 test('under the limit, or with the limit off, nothing happens', async () => {

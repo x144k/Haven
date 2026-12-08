@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { deletableSql } = require('./protectedMessages');
-const { releasableUploads } = require('./socketHandlers/helpers');
+const { releasableUploads, pollUploads } = require('./socketHandlers/helpers');
 
 const BATCH = 200;
 
@@ -66,7 +66,7 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
     if (size <= maxBytes) return { deleted, before, after: size };
 
     const pick = db.prepare(`
-      SELECT m.id, m.content, m.e2e_files, m.created_at FROM messages m
+      SELECT m.id, m.content, m.e2e_files, m.poll_data, m.created_at FROM messages m
       WHERE (m.content LIKE '%/uploads/%' OR m.e2e_files IS NOT NULL)
         AND ${deletableSql('m')}
         AND m.id NOT IN (SELECT message_id FROM pinned_messages)
@@ -88,7 +88,8 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
       let freed = 0;
       for (const row of rows) {
         cursor = { at: row.created_at, id: row.id };
-        const own = [...extractPaths(row.content), ...e2ePaths(row.e2e_files)];
+        // A poll names its pictures in poll_data, not in its text.
+        const own = [...extractPaths(row.content), ...pollUploads(row.poll_data), ...e2ePaths(row.e2e_files)];
         let rowBytes = 0;
         for (const rel of own) {
           if (counted.has(rel)) continue;
@@ -99,6 +100,7 @@ async function trimUploadsToLimit({ db, localDirs = [], maxBytes, extractPaths, 
         if (rowBytes === 0) continue;
         doomed.push(row.id);
         for (const rel of extractPaths(row.content)) contentFiles.add(rel);
+        for (const rel of pollUploads(row.poll_data)) contentFiles.add(rel);
         freed += rowBytes;
         if (size - freed <= maxBytes || deleted + doomed.length >= maxMessages) break;
       }

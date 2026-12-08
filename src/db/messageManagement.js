@@ -26,7 +26,7 @@ function messageForAction(db, channelId, messageId, { historyOnly = false, delet
     : '';
   return db.prepare(`
     SELECT m.id, m.user_id, m.content, m.is_archived, m.original_name, m.e2e_files,
-           m.thread_id, m.destruct_at, m.burn_seconds ${roleMenu}
+           m.thread_id, m.destruct_at, m.burn_seconds, m.poll_data ${roleMenu}
     FROM messages m
     WHERE m.id = ? AND m.channel_id = ?
       ${historyOnly ? 'AND m.thread_id IS NULL AND m.destruct_at IS NULL AND COALESCE(m.burn_seconds, 0) = 0' : ''}
