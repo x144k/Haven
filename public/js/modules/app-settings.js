@@ -950,6 +950,9 @@ _setupE2EPassphraseSection() {
     try { localStorage.setItem('haven_user', JSON.stringify(this.user)); } catch { /* private mode */ }
     this._e2eWrappingKey = wrapKey;
     try { localStorage.setItem('haven_sync_key', wrapKey); } catch { /* private mode */ }
+    // Unlocking from the password prompt leaves the old key here, and a
+    // reload would bring it back.
+    try { if (sessionStorage.getItem('haven_e2e_wrap')) sessionStorage.setItem('haven_e2e_wrap', wrapKey); } catch { /* storage blocked */ }
     this._pushServerListToServer?.();
     render();
   };
