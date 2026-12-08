@@ -69,6 +69,8 @@ module.exports = function register(socket, ctx) {
 
   const sameIds = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
+  const jwkOk = (j) => j && typeof j.x === 'string' && typeof j.y === 'string' && j.x.length <= 100 && j.y.length <= 100;
+
   // A line in the group's history saying who was invited, joined, left or
   // was removed. It holds ids and names only, never sentences: each member's
   // app writes the line itself (app-groups.js _groupNoticeText), so these
@@ -141,7 +143,7 @@ module.exports = function register(socket, ctx) {
   socket.on('publish-signing-key', (data) => {
     if (!data || typeof data !== 'object') return;
     const jwk = data.jwk;
-    if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.x || !jwk.y) {
+    if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.x || !jwk.y || !jwkOk(jwk)) {
       return socket.emit('error-msg', 'Invalid signing key format');
     }
     // Echoed back so a client can tell its own reply from another request's.
@@ -478,7 +480,6 @@ module.exports = function register(socket, ctx) {
     // The publisher's signed statement: this key, for this group and epoch,
     // for exactly these members and keys. Members check it before using the
     // key; the server only keeps it and makes sure it names the same people.
-    const jwkOk = (j) => j && typeof j.x === 'string' && typeof j.y === 'string' && j.x.length <= 100 && j.y.length <= 100;
     const roster = Array.isArray(data.roster) ? data.roster : null;
     if (typeof data.sig !== 'string' || !data.sig || data.sig.length > 512 || !roster
       || roster.some((m) => !m || !isInt(m.id) || !jwkOk(m.ecdhJwk) || !jwkOk(m.signJwk))

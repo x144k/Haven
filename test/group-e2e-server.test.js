@@ -145,6 +145,22 @@ test('group DM rules', async (t) => {
     F.close();
   });
 
+  await t.test('a signing key with oversized coordinates is refused and not kept', async () => {
+    const gina = await register('gina');
+    const G = await connect(gina.token);
+    G.emit('publish-signing-key', { jwk: jwk('g1') });
+    await next(G, ['signing-key-published']);
+    const refused = next(G, ['signing-key-published', 'error-msg']);
+    G.emit('publish-signing-key', { jwk: jwk('g'.repeat(101)), force: true });
+    assert.deepStrictEqual(await refused, { event: 'error-msg', data: 'Invalid signing key format' });
+    const r = next(A, ['signing-key-result']);
+    A.emit('get-signing-key', { userId: gina.user.id });
+    const { data } = await r;
+    assert.strictEqual(data.jwk.x, 'g1', 'the pinned key is unchanged');
+    assert.deepStrictEqual(data.keys.map((k) => k.x), ['g1'], 'nothing was added to the key history');
+    G.close();
+  });
+
   let code;
   await t.test('a group DM invites rather than silently joining people', async () => {
     const opened = next(A, ['group-dm-opened', 'error-msg']);
