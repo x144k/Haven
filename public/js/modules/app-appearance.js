@@ -776,7 +776,7 @@ _setupToolbarIconPicker() {
   if (!picker) return;
 
   // The same keys, in the same order, as the toolbar itself (app-messages.js).
-  const defaultOrder = ['react', 'reply', 'quote', 'thread', 'copy-link', 'mark-unread', 'pin', 'archive', 'nsfw', 'edit', 'delete'];
+  const defaultOrder = ['react', 'reply', 'edit', 'quote', 'thread', 'copy-link', 'mark-unread', 'pin', 'archive', 'nsfw', 'delete'];
   const actionLabels = {
     react: t('msg_toolbar.react'),
     reply: t('msg_toolbar.reply'),
@@ -838,6 +838,22 @@ _setupToolbarIconPicker() {
     savedOrder = [];
   }
   let currentOrder = normalizeOrder(savedOrder);
+  // Edit now follows Reply. The order is saved here at every start, so a
+  // saved order still equal to an earlier default is taken as unchanged and
+  // gets the new one. This runs once per browser, so an order set back to an
+  // old default later is kept.
+  if (!localStorage.getItem('haven_toolbar_edit_migrated')) {
+    localStorage.setItem('haven_toolbar_edit_migrated', '1');
+    const earlierDefaults = [
+      'react,reply,quote,thread,copy-link,pin,archive,nsfw,edit,delete',
+      // Saved before Copy link and NSFW were listed here (#5821);
+      // normalizeOrder adds them at the end.
+      'react,reply,quote,thread,pin,archive,edit,delete,copy-link,nsfw'
+    ];
+    // Mark Unread is newer than both, and normalizeOrder adds it at the
+    // end, so the comparison leaves it out.
+    if (earlierDefaults.includes(currentOrder.filter(k => k !== 'mark-unread').join(','))) currentOrder = defaultOrder.slice();
+  }
   localStorage.setItem('haven-toolbar-order', JSON.stringify(currentOrder));
 
   const renderOrderList = () => {

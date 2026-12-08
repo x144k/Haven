@@ -1243,7 +1243,9 @@ _createMessageEl(msg, prevMsg) {
   }
 
   // Settings > Appearance lists the same keys for reordering (app-appearance.js).
-  const defaultToolbarOrder = ['react', 'reply', 'quote', 'thread', 'copy-link', 'mark-unread', 'pin', 'archive', 'nsfw', 'edit', 'delete'];
+  // Edit follows Reply, so with three slots your own message shows Edit where
+  // anyone else's shows Quote.
+  const defaultToolbarOrder = ['react', 'reply', 'edit', 'quote', 'thread', 'copy-link', 'mark-unread', 'pin', 'archive', 'nsfw', 'delete'];
   let savedToolbarOrder = [];
   try {
     savedToolbarOrder = JSON.parse(localStorage.getItem('haven-toolbar-order') || '[]');
