@@ -295,13 +295,13 @@ _botEmbedHtml(e, sealed = false) {
 
 // Formatted text with each widget's {{custom_id}} swapped for the widget.
 // The tokens become plain letters first so formatting cannot split them, and
-// one inside code stays as typed.
+// one inside code, or inside a tag such as a link's address, stays as typed.
 _botRichText(text, widgets) {
   if (!widgets.size) return this._formatContent(text);
   const mark = `bw${Math.random().toString(36).slice(2, 10)}x`;
   const ids = [];
   const marked = text.replace(/\{\{([\w-]+)\}\}/g, (m, id) => (widgets.has(id) ? `${mark}${ids.push(id) - 1}x` : m));
-  const found = new RegExp(`(<pre[\\s\\S]*?</pre>|<code[\\s\\S]*?</code>)|${mark}(\\d+)x`, 'g');
+  const found = new RegExp(`(<pre[\\s\\S]*?</pre>|<code[\\s\\S]*?</code>|<[^>]*>)|${mark}(\\d+)x`, 'g');
   return this._formatContent(marked).replace(found, (m, code, i) => (code
     ? code.replace(new RegExp(`${mark}(\\d+)x`, 'g'), (_, j) => `{{${ids[j]}}}`)
     : this._botWidgetHtml(widgets.get(ids[i]))));
