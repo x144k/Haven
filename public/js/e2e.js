@@ -186,12 +186,20 @@ class HavenE2E {
   async resetKeys(socket, wrappingKey) {
     if (!wrappingKey) return false;
     try {
+      // Nothing here changes until the server confirms it stored the new
+      // backup, so a reset whose upload fails or times out leaves this device
+      // on the keys it had; a confirmation arriving after the timeout finds
+      // the reset already failed. IndexedDB is opened first so that a device
+      // that cannot open it uploads nothing.
+      await this._openDB();
+      const pair = await this._generate();
+      const publicKeyJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+      await this._uploadBackup(socket, wrappingKey, {}, pair);
+      await this._saveLocal(pair);
       this._sharedKeys = {};
       this._signingPair = null;
-      this._keyPair = await this._generate();
-      await this._saveLocal(this._keyPair);
-      this._publicKeyJwk = await crypto.subtle.exportKey('jwk', this._keyPair.publicKey);
-      await this._uploadBackup(socket, wrappingKey);
+      this._keyPair = pair;
+      this._publicKeyJwk = publicKeyJwk;
       this._ready = true;
       this._keysWereReset = true;
       console.log('[E2E] Keys reset');
@@ -361,8 +369,8 @@ class HavenE2E {
     );
   }
 
-  async _wrap(secret) {
-    const jwk = await crypto.subtle.exportKey('jwk', this._keyPair.privateKey);
+  async _wrap(secret, pair = this._keyPair) {
+    const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
     const salt = crypto.getRandomValues(new Uint8Array(32));
     const wk = await this._deriveWrappingKey(secret, salt);
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -456,8 +464,15 @@ class HavenE2E {
     });
   }
 
-  async _uploadBackup(socket, secret, extra = {}) {
-    const { encryptedKey, salt } = await this._wrap(secret);
+  async _uploadBackup(socket, secret, extra = {}, pair) {
+    const { encryptedKey, salt } = await this._wrap(secret, pair);
+    // A pair passed in (resetKeys) is not this device's key yet, so a
+    // disconnected socket fails the upload: Socket.IO would hold it and send
+    // it on reconnecting, possibly after the timeout, leaving the server with
+    // a backup of keys no device kept. Checked after the wrap, which runs
+    // 600,000 PBKDF2 iterations, so that a socket that dropped meanwhile
+    // counts too.
+    if (pair && socket.connected === false) throw new Error('Not connected');
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('Upload timeout')), 5000);
       socket.once('encrypted-key-stored', () => { clearTimeout(t); resolve(); });
