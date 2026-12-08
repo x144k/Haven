@@ -1593,6 +1593,7 @@ _startPerfDiagnostics() {
   let lastSampleTime = performance.now();
   let rafId = null;
   let reportTimer = null;
+  let reportCount = 0;            // heartbeat clock: samples.length stops at MAX_SAMPLES
 
   // Count frames via rAF; skip sampling when the window is hidden/backgrounded
   // because Chromium throttles rAF to ~1 FPS in background tabs, which would
@@ -1682,7 +1683,7 @@ _startPerfDiagnostics() {
     }
 
     // Always log a quiet heartbeat every 60 s (every 4th report) for baseline tracking
-    if (samples.length % 4 === 0) {
+    if (++reportCount % 4 === 0) {
       console.log(`[Haven Perf] FPS:${avgFps} trend:${trend > 0 ? '+' : ''}${Math.round(trend)} DOM:${domCount}${mem ? ' heap:' + mem.heapUsed + 'MB' : ''} rgb:${isRgbCycling}`);
     }
   }, REPORT_INTERVAL);
