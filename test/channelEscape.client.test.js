@@ -1,12 +1,15 @@
 'use strict';
 // Escape in a channel jumps to the newest message only when nothing on the
-// handler's list of open UI is showing and no soundboard hotkey is being
-// recorded. A reply in progress takes it after those checks and before the
-// jump, as in the pop-out DM window.
+// handler's list of open UI is showing, it was not typed into an input that
+// takes it and no soundboard hotkey is being recorded. A reply in progress
+// takes it after those checks and before the jump, as in the pop-out DM window.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
 const { pathToFileURL } = require('node:url');
+
+// The element a key was typed into.
+const target = ({ id = '', className = '', value = '' } = {}) => ({ id, value, classList: { contains: (c) => className.split(' ').includes(c) } });
 
 async function setup(state = {}) {
   const { default: ui } = await import(pathToFileURL(path.join(__dirname, '..', 'public/js/modules/app-ui.js')).href);
@@ -34,7 +37,7 @@ async function setup(state = {}) {
   delete global.localStorage;
   delete global.window;
   delete global.t;
-  const press = (extra = {}) => listeners.forEach(fn => fn({ key: 'Escape', ...extra }));
+  const press = (extra = {}) => listeners.forEach(fn => fn({ key: 'Escape', target: target(), ...extra }));
   return { calls, press };
 }
 
@@ -53,6 +56,21 @@ test('a reaction picker, the quick emoji editor, a voice recording or a hotkey b
   const { calls, press } = await setup({ recording: 'airhorn' });
   press();
   assert.deepEqual(calls, []);
+});
+
+test('a tag popup, the preview size menu, the member search with text or the bitrate box keeps the key', async () => {
+  for (const visible of ['#tag-popup', '#message-tag-editor', '.lp-size-menu']) {
+    const { calls, press } = await setup({ visible });
+    press();
+    assert.deepEqual(calls, [], visible);
+  }
+  const { calls, press } = await setup();
+  press({ target: target({ id: 'user-search', className: 'user-search-input', value: 'bo' }) });
+  press({ target: target({ className: 'bitrate-value' }) });
+  assert.deepEqual(calls, []);
+  // An empty member search does nothing with Escape, so the jump still happens.
+  press({ target: target({ id: 'user-search', className: 'user-search-input' }) });
+  assert.deepEqual(calls, ['jump']);
 });
 
 test('a reply in progress takes Escape after open UI on the list and before the jump', async () => {

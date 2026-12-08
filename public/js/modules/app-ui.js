@@ -323,11 +323,17 @@ _bindAppChrome() {
       '#gif-picker, .channel-ctx-menu, #emoji-dropdown, #slash-dropdown, ' +
       '#mention-dropdown, #channel-dropdown, #persona-dropdown, #ferry-dropdown, #gif-slash-picker, ' +
       '#dm-pip-panel, #thread-panel, #pins-pip-panel, ' +
-      '.reaction-picker, .reaction-full-picker, .quick-emoji-editor, #voice-record-bar'
+      '.reaction-picker, .reaction-full-picker, .quick-emoji-editor, #voice-record-bar, ' +
+      '#tag-popup, #message-tag-editor, .lp-size-menu'
     )].some(el => el.getClientRects().length > 0);
+    // The member search (clearing its text) and the screen share bitrate box
+    // (dropping what was typed) take an Escape typed into them. Both stay on
+    // screen when not in use, so check where the key went, not what is showing.
+    const inputTakesIt = (e.target.id === 'user-search' && e.target.value) ||
+      e.target.classList.contains('bitrate-value');
     // Recording a soundboard hotkey opens no menu or panel to find, but its
     // listener takes this Escape to cancel the recording.
-    if (somethingOpen || this._recordingHotkeyFor) return;
+    if (somethingOpen || inputTakesIt || this._recordingHotkeyFor) return;
     // A reply in progress is something to close too, so it goes before the
     // jump, as in the pop-out DM window. An Escape that is part of IME
     // composition belongs to the input method and leaves the reply alone.
