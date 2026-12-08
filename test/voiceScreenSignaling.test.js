@@ -83,6 +83,7 @@ function createRelayHarness(overrides = {}) {
     getUserEffectiveLevel: () => 0,
     getUserHighestRole: () => null,
     broadcastVoiceUsers() {},
+    broadcastStreamInfo() {},
     emitOnlineUsers() {},
     handleVoiceLeave() {},
     touchVoiceActivity() {},

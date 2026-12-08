@@ -1140,6 +1140,11 @@ _closeProfilePopup() {
 
 // ── Voice Users ───────────────────────────────────────
 
+// The shares live in one voice room, as the server last reported them.
+_streamsIn(channelCode) {
+  return (channelCode && this._streamInfoByChannel?.[channelCode]) || [];
+},
+
 _renderVoiceUsers(users, channelCode) {
   // Track which channel this list belongs to so cached re-renders
   // (stream info, nickname refresh, webcam status) preserve channel
@@ -1181,7 +1186,7 @@ _renderVoiceUsers(users, channelCode) {
     el.innerHTML = `<p class="muted-text">${t('right_sidebar.no_one_in_voice')}</p>`;
     return;
   }
-  const streams = this._streamInfo || [];
+  const streams = this._streamsIn(renderChannel);
   el.innerHTML = users.map(u => {
     const isSelf = u.id === this.user.id;
     const talking = this.voice && ((isSelf && this.voice.talkingState.get('self')) || this.voice.talkingState.get(u.id));
@@ -1264,7 +1269,7 @@ _renderVoiceUsers(users, channelCode) {
       e.stopPropagation();
       const userId = parseInt(btn.dataset.userId);
       const username = btn.dataset.username;
-      this._showVoiceUserMenu(btn, userId, username);
+      this._showVoiceUserMenu(btn, userId, username, renderChannel);
     });
   });
 
@@ -1291,7 +1296,7 @@ _renderVoiceUsers(users, channelCode) {
       e.stopPropagation();
       const btn = item.querySelector('.voice-user-menu-btn');
       const username = btn ? btn.dataset.username : '';
-      this._showVoiceUserMenu(btn || item, userId, username);
+      this._showVoiceUserMenu(btn || item, userId, username, renderChannel);
     });
   });
 
@@ -1307,14 +1312,15 @@ _renderVoiceUsers(users, channelCode) {
       e.stopPropagation();
       const userId = parseInt(badge.closest('.voice-user-item')?.dataset.userId);
       if (isNaN(userId)) return;
-      this._watchStream(userId);
+      this._watchStream(userId, renderChannel);
     });
   });
 },
 
 // Open someone's live stream from the voice list: the red badge and the
-// Watch Stream menu entry both land here.
-_watchStream(userId) {
+// Watch Stream menu entry both land here, from the voice panel or the
+// sidebar. channelCode is the voice room they are live in.
+_watchStream(userId, channelCode) {
   const hiddenTile = document.querySelector(`#screen-tile-${userId}[data-hidden="true"]`);
   if (hiddenTile) { this._showStreamTile(`screen-tile-${userId}`, userId); return; }
   if (document.getElementById(`screen-tile-${userId}`)) return;
@@ -1332,6 +1338,20 @@ _watchStream(userId) {
   if (!this._acceptedStreams) this._acceptedStreams = new Set();
   this._acceptedStreams.add(userId);
   if (!this.voice) return;
+  // Not in that call: join it first, through the join button's own checks
+  // and leaving any other call, as joining always does. The server asks
+  // sharers to send to whoever joins, and the accept above opens the share
+  // without the Join prompt. switchChannel sets currentChannel straight
+  // away, and currentChannel is the room _joinVoice joins. On a phone,
+  // close the drawer the click came from, as the voice panel's Join Voice
+  // button does: switchChannel closes it too, but runs only for a room not
+  // on screen.
+  if (channelCode && !(this.voice.inVoice && this.voice.currentChannel === channelCode)) {
+    if (this.currentChannel !== channelCode) this.switchChannel(channelCode);
+    this._joinVoice();
+    this._closeMobilePanels?.();
+    return;
+  }
   // Media may already be flowing into a receiver nobody rendered.
   if (this.voice._deliverScreenFromReceivers?.(userId)) return;
   // No tile at all (e.g. we joined after they went live and their stream
@@ -1347,7 +1367,7 @@ _watchStream(userId) {
   this._showToast?.(t('voice.requesting_stream'), 'info');
 },
 
-_showVoiceUserMenu(anchorEl, userId, username) {
+_showVoiceUserMenu(anchorEl, userId, username, channelCode) {
   this._closeVoiceUserMenu();
 
   const savedVol = this._getVoiceVolume(userId);
@@ -1356,7 +1376,7 @@ _showVoiceUserMenu(anchorEl, userId, username) {
   // Show voice kick for admins and mods with kick_user permission
   const canKick = this._hasPerm('kick_user');
   // Check if user is streaming and has a hidden tile we can restore
-  const streams = this._streamInfo || [];
+  const streams = this._streamsIn(channelCode);
   const isStreaming = streams.some(s => s.sharerId === userId)
     || !!(this.voice && this.voice.screenSharers && this.voice.screenSharers.has(userId));
   const hiddenTile = isStreaming ? document.querySelector(`#screen-tile-${userId}[data-hidden="true"]`) : null;
@@ -1414,7 +1434,7 @@ _showVoiceUserMenu(anchorEl, userId, username) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (btn.dataset.action === 'watch-stream') {
-        this._watchStream(userId);
+        this._watchStream(userId, channelCode);
         this._closeVoiceUserMenu();
       } else if (btn.dataset.action === 'mute-user') {
         // Mute: toggle their volume to 0 so YOU can't hear THEM

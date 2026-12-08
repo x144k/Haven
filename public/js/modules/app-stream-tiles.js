@@ -444,7 +444,8 @@ _applyNoAudioBadge(tile, userId) {
 _updateStreamViewerBadges() {
   const grid = document.getElementById('screen-share-grid');
   if (!grid) return;
-  const streams = this._streamInfo || [];
+  // The tiles are the shares in the call you are in.
+  const streams = this._streamsIn(this.voice?.currentChannel);
 
   grid.querySelectorAll('.screen-share-tile').forEach(tile => {
     const uid = tile.id.replace('screen-tile-', '');

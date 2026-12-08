@@ -188,15 +188,22 @@ _listenFeatureEvents() {
   });
 
   // ── Stream viewer tracking ───────────────────────
-  this._streamInfo = []; // Array of { sharerId, sharerName, viewers: [{ id, username }] }
+  // One list per voice room. Every member hears the updates of every room
+  // they can see, and one list for all of them was wiped whenever someone
+  // joined voice in another of them, taking the viewer badges and LIVE
+  // counts with it.
+  this._streamInfoByChannel = {}; // code → [{ sharerId, sharerName, viewers: [{ id, username }] }]
   this.socket.on('stream-viewers-update', (data) => {
-    this._streamInfo = data.streams || [];
+    if (!data || !data.channelCode) return;
+    this._streamInfoByChannel[data.channelCode] = data.streams || [];
     this._updateStreamViewerBadges();
     // Always re-render voice users so the LIVE viewer count updates
     // regardless of which text channel the user is viewing
     if (this._lastVoiceUsers) {
       this._renderVoiceUsers(this._lastVoiceUsers);
     }
+    // The sidebar shows LIVE under every room, not just the one you are in.
+    this._updateChannelVoiceIndicators();
   });
 
   // ── Channel members (for @mentions) ────────────────

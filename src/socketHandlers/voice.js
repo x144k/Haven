@@ -5,7 +5,7 @@ const { isString, isInt } = require('./helpers');
 module.exports = function register(socket, ctx) {
   const { io, db, state, userHasPermission, getUserEffectiveLevel, getUserHighestRole,
           broadcastVoiceUsers, voiceCodesVisibleTo, emitOnlineUsers, handleVoiceLeave, touchVoiceActivity,
-          pruneStaleVoiceUsers, mentionableMembersFor,
+          broadcastStreamInfo, getStreamInfoPayload, pruneStaleVoiceUsers, mentionableMembersFor,
           getActiveMusicSyncState, getMusicQueuePayload, botAudioManager } = ctx;
   const { channelUsers, voiceUsers, voiceLastActivity, activeMusic,
           activeScreenSharers, activeScreenSessions, activeWebcamUsers,
@@ -91,33 +91,6 @@ module.exports = function register(socket, ctx) {
       roleColor2: (role && role.color2) || null,
       roleShimmer: !!(role && role.color2 && role.color_shimmer),
     };
-  }
-
-  // ── Local helper: broadcast stream/viewer info ──────────
-  function broadcastStreamInfo(code) {
-    const voiceRoom = voiceUsers.get(code);
-    if (!voiceRoom) return;
-    const sharers = activeScreenSharers.get(code);
-    const streams = [];
-    if (sharers) {
-      for (const sharerId of sharers) {
-        const sharerInfo = voiceRoom.get(sharerId);
-        const viewers = streamViewers.get(`${code}:${sharerId}`);
-        const viewerList = [];
-        if (viewers) {
-          for (const vid of viewers) {
-            const vInfo = voiceRoom.get(vid);
-            if (vInfo) viewerList.push({ id: vid, username: vInfo.username });
-          }
-        }
-        streams.push({
-          sharerId,
-          sharerName: sharerInfo ? sharerInfo.username : 'Unknown',
-          viewers: viewerList
-        });
-      }
-    }
-    io.to(`voice:${code}`).to(`channel:${code}`).emit('stream-viewers-update', { channelCode: code, streams });
   }
 
   // ── Voice join ──────────────────────────────────────────
@@ -1204,6 +1177,9 @@ module.exports = function register(socket, ctx) {
       if (room && room.size > 0) {
         const users = Array.from(room.values()).map(serializeVoicePeer);
         socket.emit('voice-count-update', { code, count: room.size, users });
+        // Who is live there, so the sidebar shows LIVE for a share that began
+        // before this client connected, and drops one that ended meanwhile.
+        socket.emit('stream-viewers-update', getStreamInfoPayload(code));
         if (removed.length) broadcastVoiceUsers(code);
       } else {
         socket.emit('voice-count-update', { code, count: 0, users: [] });

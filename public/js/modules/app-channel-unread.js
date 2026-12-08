@@ -767,24 +767,27 @@ _updateChannelVoiceIndicators() {
         userList.className = 'channel-voice-users';
         el.after(userList);
       }
+      // LIVE shows to every member who sees the room, from the server's list
+      // or, inside the call, from the share's own signal, which can come first.
+      const streams = this._streamsIn(code);
       userList.innerHTML = users.map(u => {
         const isSelf = u.id === this.user.id;
         // Self-talking state is driven by the local analyser directly (not
         // server echo), so talkingState.get('self') reflects real-time mic level.
         const isTalking = this.voice && ((isSelf && this.voice.talkingState.get('self')) || this.voice.talkingState.get(u.id));
         const botBadge = u.isBot ? '<span class="bot-badge">BOT</span>' : '';
-        const live = !isSelf && this.voice?.inVoice && this.voice.currentChannel === code && this.voice.screenSharers?.has(u.id) ? `<button type="button" class="cvu-live" title="${this._escapeHtml(t('users.stream_click_to_watch'))}" aria-label="${this._escapeHtml(t('users.stream_click_to_watch'))}">🔴</button>` : '';
+        const live = !isSelf && (streams.some(s => s.sharerId === u.id) || (this.voice?.inVoice && this.voice.currentChannel === code && this.voice.screenSharers?.has(u.id))) ? `<button type="button" class="cvu-live" title="${this._escapeHtml(t('users.stream_click_to_watch'))}" aria-label="${this._escapeHtml(t('users.stream_click_to_watch'))}">🔴</button>` : '';
         return `<div class="channel-voice-user${isTalking ? ' talking' : ''}" data-user-id="${u.id}" data-is-bot="${u.isBot ? 'true' : 'false'}" data-username="${this._escapeHtml(u.username)}">${!isSelf && this.voice?.currentChannel === code && this.voice.linkDown?.has(u.id) ? `<span class="cvu-link" title="${this._escapeHtml(t('voice.link_down', { name: u.username }))}">⚠️</span>` : ''}<span class="cvu-mic${u.isMuted ? ' is-muted' : ''}" title="${u.isMuted ? 'Muted' : ''}">🎙️</span><span class="cvu-deafen${u.isDeafened ? ' is-deafened' : ''}" title="${u.isDeafened ? 'Deafened' : ''}">🔊</span>${this._escapeHtml(u.username)}${botBadge}${live}</div>`;
       }).join('');
       // Right-click on a left-sidebar voice user → same voice options menu
-      userList.querySelectorAll('.cvu-live').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this._watchStream(parseInt(b.closest('.channel-voice-user').dataset.userId)); }));
+      userList.querySelectorAll('.cvu-live').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this._watchStream(parseInt(b.closest('.channel-voice-user').dataset.userId), code); }));
       userList.querySelectorAll('.channel-voice-user').forEach(item => {
         item.addEventListener('contextmenu', (e) => {
           const userId = parseInt(item.dataset.userId);
           if (isNaN(userId) || userId === this.user.id || item.dataset.isBot === 'true') return;
           e.preventDefault();
           e.stopPropagation();
-          this._showVoiceUserMenu(item, userId, item.dataset.username || '');
+          this._showVoiceUserMenu(item, userId, item.dataset.username || '', code);
         });
       });
     } else {

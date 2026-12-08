@@ -15,6 +15,7 @@ _migrateChannelCodeState(oldCode, newCode) {
   migrateObjectKey(this.unreadCounts);
   migrateObjectKey(this.voiceCounts);
   migrateObjectKey(this.voiceChannelUsers);
+  migrateObjectKey(this._streamInfoByChannel);
   migrateObjectKey(this._pinnedCountByChannel);
   migrateObjectKey(this._unreadPinIdByChannel);
   if (migrateObjectKey(this._threadMentions)) this._persistThreadMentions?.();

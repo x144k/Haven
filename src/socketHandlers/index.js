@@ -1154,28 +1154,35 @@ function setupSocketHandlers(io, db, opts = {}) {
   }
 
   // ── broadcastStreamInfo ─────────────────────────────────
-  function broadcastStreamInfo(code) {
-    const sharers = activeScreenSharers.get(code) || new Set();
-    const cams = activeWebcamUsers.get(code) || new Set();
-    const streams = [];
+  // Who is sharing a screen in a voice room and who watches each share.
+  // Leave, switching rooms, a dropped connection once its grace ends and a
+  // voice kick all end here, most through handleVoiceLeave, which used to
+  // send this under an event no client listens for, so a viewer who left
+  // stayed "watching". Still sent once the last person has left and the room
+  // is gone, so nobody keeps showing a LIVE that ended with it.
+  function getStreamInfoPayload(code) {
     const voiceRoom = voiceUsers.get(code);
-    for (const sharerId of sharers) {
-      const viewerKey = `${code}:${sharerId}`;
-      const viewerSet = streamViewers.get(viewerKey) || new Set();
-      const sharerInfo = voiceRoom ? voiceRoom.get(sharerId) : null;
+    const streams = [];
+    for (const sharerId of activeScreenSharers.get(code) || []) {
+      const sharerInfo = voiceRoom?.get(sharerId);
+      const viewerList = [];
+      for (const vid of streamViewers.get(`${code}:${sharerId}`) || []) {
+        const vInfo = voiceRoom?.get(vid);
+        if (vInfo) viewerList.push({ id: vid, username: vInfo.username });
+      }
       streams.push({
-        userId: sharerId, username: sharerInfo ? sharerInfo.username : 'Unknown',
-        type: 'screen', viewers: Array.from(viewerSet)
+        sharerId,
+        sharerName: sharerInfo ? sharerInfo.username : 'Unknown',
+        viewers: viewerList
       });
     }
-    for (const camUserId of cams) {
-      const camInfo = voiceRoom ? voiceRoom.get(camUserId) : null;
-      streams.push({
-        userId: camUserId, username: camInfo ? camInfo.username : 'Unknown',
-        type: 'webcam', viewers: []
-      });
-    }
-    io.to(`voice:${code}`).to(`channel:${code}`).emit('stream-info', { channelCode: code, streams });
+    return { channelCode: code, streams };
+  }
+
+  // To the call and to everyone who can see the channel: the voice panel and
+  // the sidebar show LIVE to members who are not in the call.
+  function broadcastStreamInfo(code) {
+    io.to(`voice:${code}`).to(`channel:${code}`).emit('stream-viewers-update', getStreamInfoPayload(code));
   }
 
   // ── handleVoiceLeave ────────────────────────────────────
@@ -2892,7 +2899,7 @@ function setupSocketHandlers(io, db, opts = {}) {
       dropRelayUser, closeRelaySources,
       getEnrichedChannels, getEnrichedChannelsAsync, handleVoiceLeave, pruneStaleVoiceUsers,
       liveAccess,
-      broadcastStreamInfo, touchVoiceActivity, rotateChannelCode, rotatePrivateCodesAfterRemoval,
+      broadcastStreamInfo, getStreamInfoPayload, touchVoiceActivity, rotateChannelCode, rotatePrivateCodesAfterRemoval,
       // Push / webhooks
       sendPushNotifications, fireWebhookCallbacks, fireWebhookEvent, deliverBotInteraction, dmCalls,
       // Ferry (Discord bridge)
