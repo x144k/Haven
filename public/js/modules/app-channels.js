@@ -1229,11 +1229,6 @@ _renderChannels() {
 
   // Render voice indicators for channels with active voice users
   this._updateChannelVoiceIndicators();
-  // Debounced refresh of voice counts to catch any missed updates during re-render
-  clearTimeout(this._voiceCountRefreshTimer);
-  this._voiceCountRefreshTimer = setTimeout(() => {
-    if (this.socket?.connected) this.socket.emit('get-voice-counts');
-  }, 600);
 
   // Set up drag-and-drop reordering
   this._setupChannelDragDrop();
