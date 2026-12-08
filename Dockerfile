@@ -57,8 +57,10 @@ RUN npm ci --omit=dev && \
 COPY docker-entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
-# Copy application source
-COPY . .
+# Copy application source, owned by 'node' so the server can update plugins/
+# and themes/. Owned here rather than by a chown in a later step, which would
+# store every file under /app a second time in its own layer.
+COPY --chown=node:node . .
 
 # ── Environment defaults (override via docker-compose.yml or .env) ──
 ENV PORT=3000 \
@@ -68,7 +70,7 @@ ENV PORT=3000 \
     NODE_ENV=production
 
 # Create data directory; give ownership to non-root 'node' user
-RUN mkdir -p /data/certs /data/uploads && chown -R node:node /app /data
+RUN mkdir -p /data/certs /data/uploads && chown -R node:node /data
 
 USER root
 # 40000 is the voice relay's default port (UDP and TCP), used only once the
