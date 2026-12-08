@@ -129,6 +129,9 @@ function verifyToken(token, db = null) {
   const userId = parseInt(token.slice(0, dot), 10);
   const sig = token.slice(dot + 1);
   if (!Number.isInteger(userId)) return null;
+  // HMAC tokens are base64url. Reject other bytes before timingSafeEqual,
+  // whose buffer-length error would otherwise throw out of the route.
+  if (!/^[A-Za-z0-9_-]{32}$/.test(sig)) return null;
   const pwv = _accountPwv(userId, db);
   if (pwv === null) return null;
 

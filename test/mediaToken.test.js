@@ -25,6 +25,7 @@ test('a media token stops working once its account is banned, disabled or delete
   const token = mediaProxy.issueToken(3, 1);
   assert.equal(mediaProxy.verifyToken(token, db), 3);
   assert.equal(await mediaProxy.verifyTokenAsync(token, asyncDb), 3);
+  assert.equal(mediaProxy.verifyToken('3.' + 'é'.repeat(32), db), null);
   assert.equal(await mediaProxy.verifyTokenAsync('3.' + 'é'.repeat(32), asyncDb), null);
   // A password change (or "sign out other sessions") ends it.
   db.prepare('UPDATE users SET password_version = 2 WHERE id = 3').run();
