@@ -11,6 +11,8 @@
 // gaps       what the library could not answer: a search that came back
 //            thin, a quote that failed the check, a correction someone made.
 //            A periodic review turns these into a list of sources to find.
+// usage      one row per Claude API request: route, model, effort, tokens
+//            and cost, never message text (src/residentBot/budget.js)
 
 const Database = require('better-sqlite3');
 const fs = require('fs');
@@ -43,6 +45,21 @@ function createSchema(db) {
       resolution TEXT
     );
     CREATE INDEX IF NOT EXISTS gaps_open ON gaps(resolved_at, at);
+    CREATE TABLE IF NOT EXISTS usage (
+      id INTEGER PRIMARY KEY,
+      at TEXT NOT NULL,
+      route TEXT NOT NULL,
+      model TEXT,
+      effort TEXT,
+      input_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+      cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+      cost_micros INTEGER NOT NULL DEFAULT 0,
+      outcome TEXT,
+      conversation TEXT
+    );
+    CREATE INDEX IF NOT EXISTS usage_at ON usage(at);
   `);
   db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)").run(String(SCHEMA_VERSION));
 }
