@@ -382,6 +382,30 @@ _formatContent(str, opts) {
     }
   );
 
+  // A backslash before a formatting mark shows the mark as typed, as in
+  // Discord: \*not italic\*, \# not a heading, \> not a quote. Code and
+  // links were set aside above, so a backslash there stays as typed. So does
+  // the shrug /shrug sends, whose backslash is its arm, one that ends a
+  // ||spoiler|| ("||C:\temp\||"), and one before the underscore that closes
+  // a /me action, which the app added. Two backslashes show one.
+  const escapedMarks = [];
+  const action = html.startsWith('_') && html.endsWith('_') && html.length > 2;
+  html = html.replace(/¯\\_\(ツ\)_\/¯|\\(\\|&gt;|[*_~=#\-]|\|(?!\|))/g, (full, mark, offset) => {
+    if (action && offset === html.length - 2) return full;
+    const idx = escapedMarks.length;
+    escapedMarks.push(mark === undefined ? full : mark);
+    return ph('ESCAPED', idx);
+  });
+
+  // Mentions, #channel links and custom emoji are set aside as they are
+  // built and put back after the emphasis passes, so a star or an
+  // underscore in a name or an emoji's alt text never becomes formatting.
+  const inlineHtml = [];
+  const keep = (built) => {
+    inlineHtml.push(built);
+    return ph('INLINEHTML', inlineHtml.length - 1);
+  };
+
   // Render @mentions with highlight (negative lookbehind prevents matching inside email addresses).
   // Only style as a mention when the matched name resolves to a real
   // channel member (login name OR display name), or to the current user.
@@ -468,7 +492,7 @@ _formatContent(str, opts) {
     if (role && !nameToUserId.has(lower) && !isSelf) {
       const roleColor = this._safeColor(role.color);
       const style = roleColor ? ` style="--role-color:${roleColor}"` : '';
-      return `<span class="mention mention-role${role.mine ? ' mention-self' : ''}"${style}>${this._roleNameHtml(role, '@' + role.name)}</span>`;
+      return keep(`<span class="mention mention-role${role.mine ? ' mention-self' : ''}"${style}>${this._roleNameHtml(role, '@' + role.name)}</span>`);
     }
     // Prefer the viewer's personal nickname for that user, then the
     // server-side display name, then the raw token. (#5290)
@@ -478,14 +502,14 @@ _formatContent(str, opts) {
     // The account behind the name, so a click can open its profile card (#5878).
     const cardId = Number(accountByName.get(lower) || (isSelf && this.user.id)) || 0;
     const card = cardId ? ` data-mention-user="${cardId}"` : '';
-    return `<span class="mention${isSelf ? ' mention-self' : ''}"${card}>@${this._escapeHtml(display)}</span>`;
+    return keep(`<span class="mention${isSelf ? ' mention-self' : ''}"${card}>@${this._escapeHtml(display)}</span>`);
   });
 
   // ── @everyone / @here mentions ──
   // Render as a styled mention badge. Notification + audio cue is handled
   // separately in app-socket.js when a new message arrives.
   html = html.replace(/(?<![\w@])@(everyone|here)\b/gi, (_m, name) => {
-    return `<span class="mention mention-everyone" data-everyone="${name.toLowerCase()}">@${this._escapeHtml(name.toLowerCase())}</span>`;
+    return keep(`<span class="mention mention-everyone" data-everyone="${name.toLowerCase()}">@${this._escapeHtml(name.toLowerCase())}</span>`);
   });
 
   // ── #channel-name links ──
@@ -545,7 +569,7 @@ _formatContent(str, opts) {
             if (!code) continue;
             label = (nameByCode.get(code) || name).replace(/\s+/g, '_');
           }
-          return `<span class="channel-link" data-channel-code="${this._escapeHtml(code)}">#${this._escapeHtml(label)}</span>${run.slice(cuts[k])}`;
+          return keep(`<span class="channel-link" data-channel-code="${this._escapeHtml(code)}">#${this._escapeHtml(label)}</span>`) + run.slice(cuts[k]);
         }
         return match;
       });
@@ -558,7 +582,7 @@ _formatContent(str, opts) {
   // Render custom + bundled built-in image emojis :name:
   html = html.replace(/:([\p{L}\p{Nd}\p{M}_-]+):/gu, (match, name) => {
     const emoji = this._findNamedEmoji(name);
-    if (emoji) return `<img src="${this._escapeHtml(emoji.url)}" alt=":${this._escapeHtml(name)}:" title=":${this._escapeHtml(name)}:" class="custom-emoji">`;
+    if (emoji) return keep(`<img src="${this._escapeHtml(emoji.url)}" alt=":${this._escapeHtml(name)}:" title=":${this._escapeHtml(name)}:" class="custom-emoji">`);
     return match;
   });
 
@@ -570,17 +594,33 @@ _formatContent(str, opts) {
     html = `<em class="action-text">${html.slice(1, -1)}</em>`;
   }
 
+  // Render ***bold italic*** first, so the tags nest properly. The single
+  // marks below take a run on one line that holds no other such mark, a
+  // placeholder counting as one piece, so an unclosed mark costs one scan
+  // to the next mark instead of one to the end of the line.
+  html = html.replace(/\*\*\*(?![\s*])((?:\x00[^\x00\n]*\x00|[^*\n\x00])+?)(?<![\s*])\*\*\*(?!\*)/g, '<strong><em>$1</em></strong>');
+
   // Render **bold**
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
-  // Render *italic*
-  html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
+  // Render *italic*. As in Discord, the opening star must touch the word
+  // after it and the closing star the word before it, so "5 * 3" and a
+  // "* " list marker never pair with a later star.
+  html = html.replace(/(?<!\*)\*(?![\s*])((?:\x00[^\x00\n]*\x00|[^*\n\x00])+?)(?<![\s*])\*(?!\*)/g, '<em>$1</em>');
+
+  // Render _italic_ inside a line, as in Discord. The marks must sit outside
+  // a word in any script, so snake_case, мой_файл and the placeholders stay
+  // as they are, and the pair never reaches across a tag made above, such as
+  // the <em> of *_* or a ||spoiler||.
+  html = html.replace(/(?<![\p{L}\p{N}\p{M}_])_(?![\s_])((?:\x00[^\x00\n]*\x00|[^_\n\x00<])+?)(?<![\s_])_(?![\p{L}\p{N}\p{M}_])/gu, '<em>$1</em>');
 
   // Render ~~strikethrough~~
   html = html.replace(/~~(.+?)~~/g, '<del>$1</del>');
 
   // Render ==highlight==
   html = html.replace(/==(.+?)==/g, '<mark class="chat-highlight">$1</mark>');
+
+  html = html.replace(new RegExp(ph('INLINEHTML', '(\\d+)'), 'g'), (_, idx) => inlineHtml[idx]);
 
   // Render grouped > blockquotes and preserve attribution lines inside the quote.
   // A line quotes only when the > is followed by a space, another >, or
@@ -597,9 +637,22 @@ _formatContent(str, opts) {
     if (lines[0] && /^@[^\s].+ wrote:$/.test(lines[0].replace(/<[^>]*>/g, ''))) {
       authorHtml = `<div class="chat-blockquote-author">${lines.shift()}</div>`;
     }
+    // A last line that is only a Scripture reference with its book, such as
+    // "[John 1:14]" or "[John 1:14, KJV]", is the quote's source: it sits
+    // under the text, and the quote is set as Scripture (upright, in a book
+    // face).
+    let citeHtml = '';
+    let quoteClass = 'chat-blockquote';
+    const lastLine = lines.length > 1 ? lines[lines.length - 1].trim() : '';
+    const lastRef = /^\[([^\[\]]+)\]$/.exec(lastLine);
+    if (lastRef && this._scriptureRefKind(lastRef[1]) === 'book') {
+      lines.pop();
+      citeHtml = `<div class="chat-blockquote-cite">${lastLine}</div>`;
+      quoteClass += ' chat-blockquote-scripture';
+    }
     const textHtml = lines.join('<br>');
     const idx = blockquotes.length;
-    blockquotes.push(`<blockquote class="chat-blockquote">${authorHtml}<div class="chat-blockquote-body">${textHtml}</div></blockquote>`);
+    blockquotes.push(`<blockquote class="${quoteClass}">${authorHtml}<div class="chat-blockquote-body">${textHtml}</div>${citeHtml}</blockquote>`);
     // The line break after the quote stays in the text, so a list that
     // follows still starts on its own line; the <br> it turns into is
     // dropped again when the quote is put back (#5661).
@@ -783,9 +836,155 @@ _formatContent(str, opts) {
   });
   html = html.split(endColor).join('</span>');
 
+  // ── Marks typed with a backslash in front come back as plain text ──
+  html = html.replace(new RegExp(ph('ESCAPED', '(\\d+)'), 'g'), (_, idx) => escapedMarks[idx]);
+
+  // Scripture references, the divine name and Greek or Hebrew words, in the
+  // text only: never inside code, a link, a mention or a tag.
+  html = this._scriptureTextPass(html);
+
   if (emojiOnly) html = `<span class="emoji-only-msg">${html}</span>`;
 
   return html;
+},
+
+// What the text inside square brackets is: 'book' for a Scripture reference
+// that names its book, such as "John 1:14", "Luke 12:47-48",
+// "Luke 16:24, 27-28", "Luke 12:58-59; Matthew 5:26", "1 Corinthians 15:3-4"
+// or "Jude 7"; 'bare' for chapter and verse alone ("18:34"), which reads as a
+// reference only after one with a book; null for anything else, such as "[1]",
+// "[Part 2]" or a time. A translation tag may close one with its book:
+// "John 1:14, KJV" or "John 1:14 (KJV)", but AM, PM or a time zone after a
+// time is not one. A chapter without a verse needs a book whose short name
+// is not also a common word or name: "[Psalm 23]", but not "[Gen 2]".
+_scriptureRefKind(inner) {
+  const raw = String(inner || '').trim();
+  if (!raw || raw.length > 120) return null;
+  const s = raw.replace(/(?:,\s*|\s+)\(?(?!(?:AM|PM)\)?$)[A-Z]{2,5}\)?$/, '');
+  const books = 'Genesis|Gen|Exodus|Exod|Ex|Leviticus|Lev|Numbers|Num|Deuteronomy|Deut|Joshua|Josh|Judges|Judg|Ruth|Samuel|Sam|Kings|Kgs|Kingdoms|Chronicles|Chron|Chr|Ezra|Nehemiah|Neh|Esther|Esth|Job|Psalms|Psalm|Pss|Ps|Proverbs|Prov|Ecclesiastes|Eccl|Song of Songs|Song of Solomon|Song|Isaiah|Isa|Jeremiah|Jer|Lamentations|Lam|Ezekiel|Ezek|Daniel|Dan|Hosea|Hos|Joel|Amos|Obadiah|Obad|Jonah|Micah|Mic|Nahum|Nah|Habakkuk|Hab|Zephaniah|Zeph|Haggai|Hag|Zechariah|Zech|Malachi|Mal|Tobit|Tob|Judith|Jdt|Wisdom of Solomon|Wisdom|Wis|Sirach|Sir|Baruch|Bar|Maccabees|Macc|Esdras|Esd|Matthew|Matt|Mt|Mark|Mk|Luke|Lk|John|Jn|Acts|Romans|Rom|Corinthians|Cor|Galatians|Gal|Ephesians|Eph|Philippians|Phil|Colossians|Col|Thessalonians|Thess|Timothy|Tim|Titus|Philemon|Phlm|Hebrews|Heb|James|Jas|Peter|Pet|Jude|Revelation|Rev';
+  const wordy = /^(?:Gen|Ex|Num|Numbers|Judges|Kings|Job|Song|Lam|Dan|Mic|Nah|Hab|Hag|Mal|Tob|Wisdom|Wis|Sir|Bar|Esd|Matt|Mt|Mark|Mk|Acts|Gal|Phil|Col|Tim|Jas|Pet|Rev|Josh|Sam)$/;
+  const num = '[1-9]\\d{0,2}';
+  const span = `${num}(?::${num})?(?:[-–—]${num}(?::${num})?)?[a-c]?`;
+  const partRe = new RegExp(`^(?:([1-4] )?(${books})\\.? )?(${span})$`);
+  let kind = null;
+  for (const p of s.split(/\s*[;,]\s*/)) {
+    const m = partRe.exec(p);
+    if (!m) return null;
+    const verse = m[3].includes(':');
+    if (m[2]) {
+      if (!verse && !m[1] && wordy.test(m[2])) return null;
+      kind = 'book';
+    } else if (!kind) {
+      if (!verse) return null;
+      kind = 'bare';
+    }
+  }
+  return s === raw || kind === 'book' ? kind : null;
+},
+
+// Runs over the text between tags, never inside code, a link, a mention, a
+// #channel or a timestamp. Tags are split with their quoted attributes whole,
+// so a '>' in an attribute is never taken for the end of the tag. A tag that
+// closes out of order (a colour span can straddle a link or a quote) sets
+// aside the rest of the message, so no mark lands where the browser would
+// move it. A block or a line break starts a new run of words.
+_scriptureTextPass(html) {
+  if (!/[[A-ZͰ-Ͽἀ-῿֑-״יִ-ﭏ]/.test(html)) return html;
+  const parts = html.split(/(<(?:"[^"]*"|'[^']*'|[^'">])*>)/);
+  const open = [];
+  let broken = false;
+  const where = parts.map((part, i) => {
+    if (!(i % 2)) return { skip: broken || open.some(e => e.skip), scripture: open.some(e => e.scripture) };
+    const m = /^<(\/?)([a-z][a-z0-9]*)/i.exec(part);
+    const name = m ? m[2].toLowerCase() : '';
+    if (m && !/^(?:br|hr|img|input|source|wbr)$/.test(name)) {
+      if (!m[1]) {
+        open.push({
+          name,
+          skip: /^(?:a|code|pre|time)$/.test(name) || /\bclass="(?:mention|channel-link|code-block)/.test(part),
+          scripture: /\bchat-blockquote-scripture\b/.test(part),
+        });
+      } else if (open.length && open[open.length - 1].name === name) open.pop();
+      else broken = true;
+    }
+    return { tag: true, block: !/^(?:b|bdi|cite|del|em|i|mark|s|small|span|strong|sub|sup|u)$/.test(name) };
+  });
+  const text = parts.filter((part, i) => !(i % 2) && !where[i].skip).join(' ').replace(/&#?\w+;/g, ' ');
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  const state = {
+    // Greek and Hebrew words are marked only in a message written mostly in
+    // Latin letters, such as a word quoted in an English sentence. A message
+    // written in Greek or Hebrew keeps the app's font.
+    scripts: latin >= (text.match(/[\u0370-\u03FF\u1F00-\u1FFF\u05D0-\u05EA\uFB1D-\uFB4F]/g) || []).length,
+    // A message in capitals only is shouting, not the KJV.
+    names: /[a-z]/.test(text),
+    booked: false,
+    before: '',
+  };
+  return parts.map((part, i) => {
+    if (where[i].tag) {
+      if (where[i].block) state.before = '';
+      return part;
+    }
+    if (!part || where[i].skip) return part;
+    const out = this._scriptureText(part, state, where[i].scripture);
+    state.before = (state.before + part).slice(-64);
+    return out;
+  }).join('');
+},
+
+// One run of escaped text. The divine name is set in small capitals as the
+// KJV prints it: every LORD, GOD and JEHOVAH inside a Scripture quote, and
+// elsewhere "the LORD", "O LORD", "LORD God", "Lord GOD" and JEHOVAH, so
+// "I swear to GOD" or "Sith LORD" stays as typed. Capitals on either side
+// mean shouting, and it stays as typed too. References become citations,
+// and Greek and Hebrew words get their language when state.scripts is set:
+// grc for polytonic Greek, el for the modern accents. Maths letters (π, Δt,
+// θ and φ, μΩ) stay as typed: a Greek run is marked only when it holds a
+// word of three letters, or of two with an accent or a breathing. What a
+// copy or a screen reader gets stays the same: "LORD", "[John 1:14]", the
+// letters.
+_scriptureText(text, state, scripture) {
+  let out = text;
+  if (state.names) {
+    const divine = /^(?:LORD|GOD|JEHOVAH)$/;
+    const shouting = (w) => !!w && w.length >= 2 && w === w.toUpperCase() && !divine.test(w);
+    out = out.replace(/(?<![\w&#])(LORD|GOD|JEHOVAH)((?:&#39;|’)S)?(?!\w)/g, (full, word, poss, offset, str) => {
+      const prev = /([A-Za-z]+)[^A-Za-z]*$/.exec((state.before + str.slice(Math.max(0, offset - 64), offset)).slice(-64))?.[1];
+      const next = /^[^A-Za-z]*([A-Za-z]+)/.exec(str.slice(offset + full.length, offset + full.length + 64))?.[1];
+      if (shouting(prev) || shouting(next)) return full;
+      const kjv = scripture || word === 'JEHOVAH'
+        || (word === 'LORD' && (/^(?:the|o)$/i.test(prev || '') || /^god$/i.test(next || '')))
+        || (word === 'GOD' && /^lord$/i.test(prev || ''));
+      return kjv ? `${word[0]}<span class="divine-name">${word.slice(1)}${poss || ''}</span>` : full;
+    });
+  }
+
+  out = out.replace(/\[([^\[\]<>]{1,120})\]/g, (full, inner) => {
+    const kind = this._scriptureRefKind(inner);
+    if (kind === 'book') state.booked = true;
+    return (kind === 'book' || (kind === 'bare' && state.booked)) ? `<cite class="scripture-ref">${full}</cite>` : full;
+  });
+
+  if (!state.scripts) return out;
+  const letter = '\\u0370-\\u03FF\\u1F00-\\u1FFF';
+  const greek = `[${letter}][${letter}\\u0300-\\u036F]*`;
+  const apart = `(?<![A-Za-z0-9${letter}\\u0300-\\u036F])`;
+  out = out.replace(new RegExp(`${apart}${greek}(?:(?:[ ,.;\\u00B7\\u0387’]|&#39;)+${greek})*(?![A-Za-z0-9${letter}\\u0300-\\u036F])`, 'g'), (run) => {
+    const word = run.split(/[ ,.;\u00B7\u0387’]|&#39;/).some((w) => {
+      const n = (w.match(/[\u0370-\u03FF\u1F00-\u1FFF]/g) || []).length;
+      return n >= 3 || (n === 2 && /[\u1F00-\u1FFF\u0300-\u036F\u0386-\u038F\u0390\u03AC-\u03B0\u03CA-\u03CE]/.test(w));
+    });
+    if (!word) return run;
+    const lang = /[\u1F00-\u1FFF\u0313\u0314\u0342\u0345]/.test(run) ? 'grc' : 'el';
+    return `<span class="script-greek" lang="${lang}">${run}</span>`;
+  });
+  // No dir and no isolate: the paragraph's own direction (message text uses
+  // unicode-bidi: plaintext) keeps a Hebrew phrase in its typed order. An
+  // acronym or loanword typed with ASCII marks (צה"ל, ג'ירפה) stays one run.
+  out = out.replace(/[\u0591-\u05F4\uFB1D-\uFB4F]+(?:(?:[ ,.]|&quot;|&#39;)+[\u0591-\u05F4\uFB1D-\uFB4F]+)*/g,
+    (run) => `<span class="script-hebrew" lang="he">${run}</span>`);
+  return out;
 },
 
 // ═══════════════════════════════════════════════════════

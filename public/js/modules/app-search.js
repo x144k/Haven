@@ -723,6 +723,11 @@ _searchHighlightTextNodes(root, query) {
   if (!root || !query) return;
   const safe = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(safe, 'gi');
+  // Scripture marks split the text (LORD is drawn as L plus ORD in small
+  // capitals, and references and Greek or Hebrew words sit in their own
+  // elements); take them out so a match can run across them.
+  root.querySelectorAll('.divine-name, .scripture-ref, .script-greek, .script-hebrew').forEach(el => el.replaceWith(...el.childNodes));
+  root.normalize();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
       if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;

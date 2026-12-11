@@ -1218,6 +1218,42 @@ video:-webkit-full-screen {
   line-height: 1.35;
 }
 
+/* ── Chat Markdown: Scripture ──────────────────────────
+   A quote whose last line is only a reference ("> [John 1:14]") is set as
+   Scripture: upright, in a book face, with its source under it. Inside an
+   ordinary quote, which is italic, *emphasis* turns upright so it shows. */
+.chat-blockquote em { font-style: normal; }
+.chat-blockquote-scripture {
+  font-style: normal;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 1.05em;
+  border-left-color: var(--accent);
+}
+.chat-blockquote-scripture em { font-style: italic; }
+.chat-blockquote-scripture .chat-blockquote-body { line-height: 1.45; }
+.chat-blockquote-cite {
+  font-style: normal;
+  font-size: 0.85em;
+  text-align: right;
+  color: var(--text-muted);
+  margin-top: 0.125rem;
+}
+.scripture-ref {
+  font-style: normal;
+  color: var(--text-muted);
+}
+/* LORD as the KJV prints it: L, then ORD in small capitals. The letters
+   stay capitals, so a copy still reads LORD. */
+.divine-name { font-variant-caps: all-small-caps; letter-spacing: 0.03em; }
+.script-greek {
+  font-size: 1.05em;
+  font-family: "Gentium Plus", "SBL Greek", "Palatino Linotype", Palatino, "Iowan Old Style", "Times New Roman", serif;
+}
+.script-hebrew {
+  font-family: "SBL Hebrew", "Ezra SIL", "Taamey Frank CLM", "Times New Roman", "Arial Hebrew", serif;
+  font-size: 1.15em;
+}
+
 /* ── Chat Markdown: Highlight ──────────────────────────── */
 .chat-highlight {
   background: rgba(250, 200, 50, 0.25);
