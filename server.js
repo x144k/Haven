@@ -87,6 +87,10 @@ if (fs.existsSync(rootEnv)) {
   console.log('📄 Loaded project root .env as supplementary source');
 }
 
+// The resident bot's API key leaves process.env here, before anything can
+// start a child process that would inherit it.
+require('./src/residentBot/apiKey').takeApiKey({ dataDir: DATA_DIR });
+
 // Send outgoing requests through the host's proxy (https_proxy / http_proxy /
 // no_proxy) when one is set. Without one this does nothing.
 require('./src/outboundProxy').install();
