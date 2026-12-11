@@ -127,6 +127,39 @@ test('a quote can run across two passages that follow one another', () => {
   assert.notEqual(checkQuote(quote, [KEEPER, { ...WINDOW, sourceId: 'b' }]).verdict, 'exact', 'not from another source');
 });
 
+// Five short verses in a row, and one further on.
+const VERSES = ['In the first light the hills were still.', 'Then a voice said: rise and walk.',
+  'And the man rose up at once.', 'He took his mat and went home.', 'The crowd saw it and wondered.']
+  .map((text, i) => ({ id: `v${i + 1}`, sourceId: 'gospel', ord: 10 + i, text }))
+  .concat({ id: 'v9', sourceId: 'gospel', ord: 20, text: 'Later they spoke of it often.' });
+
+test('a quote can run across several short passages, and the tightest run is named', () => {
+  const r = checkQuote('rise and walk. And the man rose up at once. He took his mat', VERSES);
+  assert.equal(r.verdict, 'exact');
+  assert.deepEqual(r.passageIds, ['v2', 'v3', 'v4']);
+  // v2 to v4 holds this too, and is tried from an earlier start.
+  assert.deepEqual(checkQuote('And the man rose up at once. He took his mat', VERSES).passageIds, ['v3', 'v4']);
+  assert.deepEqual(checkQuote('the hills were still. Then a voice said: rise and walk. And the man rose up at once. He took his mat and went home. The crowd saw', VERSES).passageIds,
+    ['v1', 'v2', 'v3', 'v4', 'v5']);
+  assert.notEqual(checkQuote('the crowd saw it and wondered. Later they spoke', VERSES).verdict, 'exact', 'not across a gap');
+  // A run is not tried once the passages inside it hold as many words as the
+  // quote: with "at once" in the middle verse, this quote could not span it.
+  assert.deepEqual(checkQuote('the man rose up', VERSES).passageIds, ['v3']);
+});
+
+test('an exact quote starts and ends on whole words', () => {
+  const p = [{ id: 'x', sourceId: 's', ord: 1, text: 'And she said it plainly, then walked on.' }];
+  assert.equal(checkQuote('she said it plainly', p).verdict, 'exact');
+  assert.notEqual(checkQuote('he said it plainly', p).verdict, 'exact', 'inside "she"');
+  assert.notEqual(checkQuote('she said it plain', p).verdict, 'exact', 'inside "plainly"');
+  assert.equal(checkQuote('said it plainly, then', p).verdict, 'exact', 'punctuation inside is fine');
+});
+
+test('a capital sigma at a word\'s end matches a final sigma', () => {
+  const p = [{ id: 'g', sourceId: 's', ord: 1, text: 'ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν' }];
+  assert.equal(checkQuote('ΚΑΙ Ο ΛΟΓΟΣ ΗΝ ΠΡΟΣ ΤΟΝ ΘΕΟΝ', p).verdict, 'exact');
+});
+
 test('one passage is preferred to a pair, and a closer match to a weaker one', () => {
   assert.deepEqual(checkQuote('until the morning came', PASSAGES).passageIds, ['p2']);
   const r = checkQuote('the long road to the market city', PASSAGES);

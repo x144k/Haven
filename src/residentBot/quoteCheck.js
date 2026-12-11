@@ -13,11 +13,14 @@
 //              that differ are listed
 // weak         the nearest stretch of the source shares few of the words
 //
-// This is a port of the quote check in the library's search tool, so both
-// give the same verdict on the same text: the same normal form, and Python's
+// canon, bestWindow and wordDiff are ports of the quote check in the
+// library's search tool: the same normal form, and Python's
 // difflib.SequenceMatcher (junk heuristic off) run over lists of words, so the
 // ratios agree to the last bit. Where a Python character class means
-// something else in JavaScript, it is spelt out.
+// something else in JavaScript, it is spelt out. checkQuote goes further than
+// the search tool in three places: an exact quote must start and end on word
+// boundaries, a quote may run across any number of passages that follow one
+// another, and a capital sigma at a word's end matches a final sigma.
 
 // Combining marks dropped once the text is decomposed (NFD): the accents and
 // breathings of Latin, Greek and Cyrillic, the Hebrew points and cantillation
@@ -342,11 +345,16 @@ function round3(x) {
   return Number(x.toFixed(3));
 }
 
-// What to check a quote against: each passage alone, then each two passages
-// that follow one another in the same source, joined with a line break as
-// the search tool joins neighbours (so a word hyphenated across them is whole
-// again). Single passages come first, so of equal results the tighter wins.
-function candidates(passages) {
+// What to check a quote of n words against: each passage alone, then each
+// run of passages that follow one another in the same source, joined with a
+// line break as the search tool joins neighbours (so a word hyphenated across
+// them is whole again). A quote that runs from one passage into another
+// covers every passage between them, so a run is tried only while the
+// passages between its first and last hold fewer words than the quote: two
+// passages always, a run of short verses as far as the quote could reach.
+// Shorter runs come first, single passages before them all, so of equal
+// results the tightest wins.
+function candidates(passages, n) {
   const out = passages.map(p => ({ passageIds: [p.id], text: String(p.text ?? '') }));
   const bySource = new Map();
   for (const p of passages) {
@@ -355,14 +363,53 @@ function candidates(passages) {
   }
   for (const list of bySource.values()) {
     list.sort((x, y) => x.ord - y.ord);
-    for (let i = 1; i < list.length; i++) {
-      const [prev, next] = [list[i - 1], list[i]];
-      if (next.ord === prev.ord + 1) {
-        out.push({ passageIds: [prev.id, next.id], text: `${prev.text ?? ''}\n${next.text ?? ''}` });
+    const sizes = list.map(p => words(canon(p.text)).length);
+    for (let i = 0; i < list.length; i++) {
+      let between = 0;
+      for (let j = i + 1; j < list.length && list[j].ord === list[j - 1].ord + 1; j++) {
+        if (j > i + 1) between += sizes[j - 1];
+        if (between >= n) break;
+        const run = list.slice(i, j + 1);
+        out.push({ passageIds: run.map(p => p.id), text: run.map(p => p.text ?? '').join('\n') });
       }
     }
   }
-  return out;
+  // A stable sort keeps the order of the source and start within a length.
+  return out.sort((x, y) => x.passageIds.length - y.passageIds.length);
+}
+
+// The most any stretch of text can score against the quote's words qa: a
+// stretch of L words shares at most c = min(L, common) words with the quote,
+// where common is what the whole text shares with it, so its ratio is at
+// most 2c / (n + c) for a quote of n words.
+function ceiling(qa, text) {
+  const want = new Map();
+  for (const w of qa) want.set(w, (want.get(w) || 0) + 1);
+  let common = 0;
+  for (const w of words(text)) {
+    const left = want.get(w);
+    if (left) { want.set(w, left - 1); common++; }
+  }
+  return ratioOf(common, qa.length + common);
+}
+
+// Final sigma as medial sigma once more, after canon: canon folds it before
+// lowercasing, so a capital sigma at a word's end comes out final.
+const sigma = (s) => s.replace(/\u{3c2}/gu, '\u{3c3}');
+
+// Whether text holds quote with no letter or digit right before or after it
+// that would make it part of a longer word, so "he said it" is not found
+// inside "she said it".
+const WORD_CHAR = /^[\p{L}\p{N}]$/u;
+function holds(text, quote) {
+  const startsWord = WORD_CHAR.test([...quote][0] ?? '');
+  const endsWord = WORD_CHAR.test([...quote].at(-1) ?? '');
+  for (let i = text.indexOf(quote); i >= 0; i = text.indexOf(quote, i + 1)) {
+    const before = [...text.slice(Math.max(0, i - 2), i)].at(-1) ?? '';
+    const after = [...text.slice(i + quote.length, i + quote.length + 2)][0] ?? '';
+    if (!(startsWord && WORD_CHAR.test(before)) && !(endsWord && WORD_CHAR.test(after))) return true;
+  }
+  return false;
 }
 
 // Check a quote against passages ({ id, sourceId, ord, text }). Returns the
@@ -377,18 +424,26 @@ function candidates(passages) {
 function checkQuote(quote, passages) {
   const none = (verdict) => ({ verdict, match: 0, passageIds: [], sourceWording: null, differences: [] });
   if ((norm(quote).match(COUNTED_WORD) || []).length < MIN_WORDS) return none('too_short');
-  const qc = canon(quote);
-  const cands = candidates(passages || []).map(c => ({ ...c, text: canon(c.text) }));
+  const qc = sigma(canon(quote));
+  const cands = candidates(passages || [], words(qc).length).map(c => ({ ...c, text: sigma(canon(c.text)) }));
   if (!cands.length) return none('not_found');
 
-  const exact = cands.find(c => c.text.includes(qc));
+  const exact = cands.find(c => holds(c.text, qc));
   if (exact) return { verdict: 'exact', match: 1, passageIds: exact.passageIds, sourceWording: null, differences: [] };
 
+  // The candidate that could score highest is scored first; any that cannot
+  // reach its ratio cannot win, so it is passed over. The rest are scored in
+  // order, so the tightest of equal results still wins.
+  const qa = words(qc);
+  const top = cands.map(c => ceiling(qa, c.text));
+  const first = top.indexOf(Math.max(...top));
+  const floor = bestWindow(qc, cands[first].text).ratio;
   let best = null;
-  for (const c of cands) {
+  cands.forEach((c, i) => {
+    if (top[i] < floor) return;
     const found = bestWindow(qc, c.text);
     if (!best || found.ratio > best.ratio) best = { ...found, passageIds: c.passageIds };
-  }
+  });
   return {
     verdict: best.ratio >= EXACT_WORDS ? 'exact_words' : best.ratio >= CLOSE ? 'close' : 'weak',
     match: round3(best.ratio),
