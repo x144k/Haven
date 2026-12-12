@@ -2,8 +2,9 @@
 
 // The resident bot's reader for an outside library search index
 // (src/residentBot/corpus/libraryIndex.js), its passage vectors
-// (vectorStore.js) and the hybrid search over both (librarySearch.js). Built
-// from a made-up index in a temporary folder and a made-up embedder.
+// (vectorStore.js), the hybrid search over both (librarySearch.js) and the
+// search and read tools on top of it (tools.js). Built from a made-up index
+// in a temporary folder and a made-up embedder.
 //
 //   node --test test/residentBotLibraryIndex.test.js
 
@@ -18,6 +19,9 @@ const { openLibraryIndex, fuse, ftsQuery, tokens } = require('../src/residentBot
 const { buildShelf, loadShelf, searchShelf, quantize } = require('../src/residentBot/corpus/vectorStore');
 const { createLibrarySearch, passageText } = require('../src/residentBot/corpus/librarySearch');
 const { createEmbedder } = require('../src/residentBot/corpus/embedder');
+const { normalizeProfile } = require('../src/residentBot/profile');
+const { openCorpus } = require('../src/residentBot/corpus/store');
+const { createTools } = require('../src/residentBot/tools');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'libidx-'));
 
@@ -226,6 +230,143 @@ test('the embedder adds each model family\'s prompts, cuts vectors to size and r
   } finally {
     global.fetch = realFetch;
   }
+});
+
+// The library files behind an index, each with a title and a source line,
+// so the tools can judge them as ingest would.
+function writeLibrary(root, shelves, sourceLine = 'Public domain.') {
+  for (const files of Object.values(shelves)) {
+    for (const f of files) {
+      const abs = path.join(root, f.path);
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, `# ${f.title}\n\n*${f.source || sourceLine}*\n\n${f.chunks.map(c => c.text).join('\n\n')}\n`);
+    }
+  }
+}
+
+const FATHERS = {
+  notes: [{ path: 'notes/ByVerse/John.md', title: 'John by verse', chunks: [
+    { text: 'The Son is equal in nature, less in the form of a servant', loc: 'John 14:28 · Ann Writer (430) · First Work · [note]' },
+    { text: 'The Son is a creature and less than the Father', loc: 'John 14:28 · Bob Later (336) · Second Work · [doubtful at first]' },
+    { text: 'The Father greater as the source, said the newer writer', loc: 'John 14:28 · Cy Newer (1950) · Essays' },
+  ] }],
+};
+
+function toolsSetup(extraShelves = {}, profileExtra = {}) {
+  const root = tmp(); const vdir = tmp(); const lib = tmp();
+  const shelves = { ...LIB, ...FATHERS, ...extraShelves };
+  writeIndex(root, shelves);
+  writeLibrary(lib, shelves);
+  const profile = normalizeProfile({
+    name: 'Tester',
+    library: {
+      path: lib, skip: ['drafts'], classes: { playbook: ['play'], witness: ['early/Other'] },
+      studyCopyPhrases: ['study copy'], openPhrases: ['Public domain'], defaultRights: 'study', ocrPhrases: ['OCR'],
+      adapters: [{ match: 'notes/ByVerse', adapter: 'verse-commentary', tagClasses: { witness: ['doubtful'] }, studyAuthors: ['Cy Newer'] }],
+      ...profileExtra,
+    },
+    libraryIndex: { path: root, embedding: { url: 'http://127.0.0.1:1', model: 'fake-model', dims: 16 } },
+  }, tmp());
+  const emb = fakeEmbedder();
+  const search = createLibrarySearch({ indexPath: root, vectorDir: vdir, embedder: emb, dims: 16 });
+  const db = openCorpus(':memory:');
+  return { root, vdir, lib, shelves, profile, emb, search, db };
+}
+
+test('the tools search the index under the profile\'s skip and class rules and read its passages by "c" ids', async () => {
+  const { profile, search: lib, db, root } = toolsSetup();
+  assert.match(profile.libraryIndex.vectorDir, /vectors\/fake-model-16$/);
+  assert.equal(profile.libraryIndex.path, root);
+  await lib.refresh();
+  // The corpus index's row wins over the file's own header.
+  db.prepare(`INSERT INTO sources (path, shelf, title, class, rights, ocr, adapter, bytes, mtime_ms, sha256)
+    VALUES ('early/Writer/Book.md', 'early', 'x', 'ours', 'open', 1, 'prose', 1, 1, 'h')`).run();
+  const t = createTools(db, { library: lib, profile });
+  const def = t.definitions.find(d => d.name === 'search_library');
+  assert.ok(!('match' in def.input_schema.properties));
+
+  const call = async (name, input) => JSON.parse(await t.execute(name, input));
+  const r = await call('search_library', { query: 'sheep' });
+  const files = r.results.map(x => x.file);
+  assert.ok(files.includes('bible/KJV/John.md'));
+  assert.ok(!files.some(f => /^(play|drafts)\//.test(f)), 'no playbook or skipped file');
+  const letter = r.results.find(x => x.file === 'early/Other/Letters.md');
+  assert.match(letter.use, /other side/);
+  assert.equal(letter.quoting, 'free to quote', 'from the file\'s own source line where the corpus index has no row');
+  const only = await call('search_library', { query: 'sheep', classes: ['witness'] });
+  assert.ok(only.results.some(x => x.file === 'early/Other/Letters.md'));
+  assert.ok(only.results.every(x => /other side/.test(x.use)));
+
+  const a = await call('search_library', { query: 'lamp shine', shelf: 'early' });
+  const hit = a.results.find(x => /Chapter 54/.test(x.cite));
+  assert.match(hit.id, /^c\d+$/);
+  assert.equal(hit.cite, 'A Book, Chapter 54');
+  assert.equal(hit.lines, '1-5');
+  assert.equal(hit.quoting, 'free to quote');
+  assert.match(hit.scan, /scanned/);
+  const read = await call('read_passage', { id: hit.id, context: 3 });
+  assert.equal(read.passage.text, 'The lamp was lit so that the house might shine');
+  assert.deepEqual(read.after.map(x => x.cite), ['A Book, Chapter 8']);
+  const play = (await lib.search('plucked away', { n: 10 })).hits.find(h => h.chunk.path.startsWith('play/'));
+  await assert.rejects(t.execute('read_passage', { id: `c${play.id}` }), /no passage/);
+  await assert.rejects(t.execute('read_passage', { id: 'x1' }), /such as "1234" or "c1234"/);
+
+  const shown = t.shown();
+  assert.ok(shown.some(p => p.id === hit.id && p.sourceId === 'early/1' && p.ord === 0));
+  lib.close();
+});
+
+test('an excerpt filed under a verse takes its class and rights from its own writer and tags', async () => {
+  const { profile, search: lib, db } = toolsSetup();
+  const t = createTools(db, { library: lib, profile });
+  const call = async (name, input) => JSON.parse(await t.execute(name, input));
+  const r = await call('search_library', { query: 'Son Father greater less', shelf: 'notes' });
+  const by = name => r.results.find(x => x.cite.includes(name));
+  assert.match(by('Ann Writer').use, /our side/);
+  assert.equal(by('Ann Writer').quoting, 'free to quote');
+  assert.match(by('Bob Later').use, /other side/, 'a doubtful tag makes the excerpt a witness');
+  assert.equal(by('Cy Newer').quoting, 'brief quotations only', 'a study author is quoted briefly');
+  const ours = await call('search_library', { query: 'Son Father greater less', shelf: 'notes', classes: ['ours'] });
+  assert.ok(ours.results.length && ours.results.every(x => !x.cite.includes('Bob Later')));
+  lib.close();
+});
+
+test('files ingest would refuse stay hidden: a symbolic link, a hidden folder, a file gone from the library', async () => {
+  const extra = {
+    linked: [{ path: 'linked/Real.md', title: 'Linked', chunks: [{ text: 'sheep through a link' }] }],
+    hidden: [{ path: 'hidden/.secret/Note.md', title: 'Hidden', chunks: [{ text: 'sheep in a hidden folder' }] }],
+    gone: [{ path: 'gone/Missing.md', title: 'Missing', chunks: [{ text: 'sheep in a deleted file' }] }],
+  };
+  const { profile, search: lib, db, lib: libRoot } = toolsSetup(extra);
+  const outside = tmp();
+  fs.writeFileSync(path.join(outside, 'Real.md'), '# Linked\n\n*Public domain.*\n\nsheep through a link\n');
+  fs.rmSync(path.join(libRoot, 'linked/Real.md'));
+  fs.symlinkSync(path.join(outside, 'Real.md'), path.join(libRoot, 'linked/Real.md'));
+  fs.rmSync(path.join(libRoot, 'gone/Missing.md'));
+  const t = createTools(db, { library: lib, profile });
+  const r = JSON.parse(await t.execute('search_library', { query: 'sheep' }));
+  assert.ok(r.results.length);
+  assert.ok(!r.results.some(x => /^(linked|hidden|gone)\//.test(x.file)));
+  lib.close();
+});
+
+test('a rebuild during a search never lets a skipped file through, nor reads old ids against the new build', async () => {
+  const { profile, search: lib, db, root, shelves, emb } = toolsSetup();
+  await lib.refresh();
+  const t = createTools(db, { library: lib, profile });
+  // The draft shelf grows during the query, so every later id moves.
+  const grown = { ...shelves, drafts: [{ ...shelves.drafts[0], chunks: [{ text: 'secret draft one' }, { text: 'secret draft two' }, { text: 'secret draft three' }] }] };
+  const query = emb.query;
+  let once = true;
+  emb.query = async (q) => {
+    if (once) { once = false; writeIndex(root, grown, '2026-05-01 00:00 UTC'); await lib.search('anything'); }
+    return query(q);
+  };
+  const r = JSON.parse(await t.execute('search_library', { query: 'sheep pluck hand' }));
+  assert.ok(r.results.length);
+  assert.ok(r.results.every(x => !/^drafts\//.test(x.file) && !/secret/.test(x.text)));
+  assert.ok(r.results.some(x => x.file === 'bible/KJV/John.md'));
+  lib.close();
 });
 
 test('a shelf\'s vectors carry its own stamp, so a partial rebuild leaves the other shelves\' vectors fresh after a restart', async () => {

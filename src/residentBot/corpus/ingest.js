@@ -245,4 +245,4 @@ function ingest(profile, { db, only = [], dryRun = false, force = false, onFile 
   return { counts, problems };
 }
 
-module.exports = { ingest, walk, parseFile };
+module.exports = { ingest, walk, parseFile, rightsOf, isOcr };

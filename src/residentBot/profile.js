@@ -31,6 +31,16 @@
 //                                                    each rule's own dropLines
 //     },
 //     "corpusPath": "...", "shelfPath": "..."  optional; default beside profile.json
+//     "libraryIndex": {                   optional: a search index of the library,
+//       "path": "/abs/path/to/index",     built elsewhere and read only (see
+//                                         corpus/libraryIndex.js)
+//       "embedding": {                    optional: passage vectors from a local
+//         "url": "http://127.0.0.1:8091", embedding server (llama-server), kept
+//         "model": "embeddinggemma-...",  under vectorPath, default "vectors"
+//         "dims": 512                     beside profile.json
+//       },
+//       "vectorPath": "..."
+//     }
 //   }
 //
 // Every path in the library section is relative to library.path and uses
@@ -137,6 +147,7 @@ function normalizeProfile(raw, dir) {
   const shelfPath = resolve(raw.shelfPath, 'shelf.db');
   // The shelf cannot be rebuilt; the corpus is deleted and rebuilt freely.
   if (corpusPath === shelfPath) throw new Error('corpusPath and shelfPath must be different files');
+  const libraryIndex = indexSettings(raw.libraryIndex, dir);
   const skip = paths(lib.skip, 'library.skip');
   // "" would skip everything; classes and adapters may use it as a catch-all.
   if (skip.includes('')) throw new Error('library.skip: an empty path ("./") would skip the whole library');
@@ -159,8 +170,29 @@ function normalizeProfile(raw, dir) {
     },
     corpusPath,
     shelfPath,
+    libraryIndex,
     dir,
   };
+}
+
+// The libraryIndex section, checked, or null when there is none.
+function indexSettings(raw, dir) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || typeof raw.path !== 'string' || !path.isAbsolute(raw.path)) throw new Error('libraryIndex.path must be an absolute path');
+  let embedding = null;
+  if (raw.embedding !== undefined && raw.embedding !== null) {
+    const e = raw.embedding;
+    let url;
+    try { url = new URL(e.url); } catch { url = null; }
+    if (!url || !/^https?:$/.test(url.protocol)) throw new Error('libraryIndex.embedding.url must be an http address');
+    if (typeof e.model !== 'string' || !e.model.trim()) throw new Error('libraryIndex.embedding.model must name the model the server runs');
+    if (!(Number.isInteger(e.dims) && e.dims > 0)) throw new Error('libraryIndex.embedding.dims must be a whole number above 0');
+    embedding = { url: url.href, model: e.model.trim(), dims: e.dims };
+  }
+  const base = typeof raw.vectorPath === 'string' && raw.vectorPath ? path.resolve(dir, raw.vectorPath) : path.join(dir, 'vectors');
+  // One folder per model and size, so switching either keeps the other's.
+  const vectorDir = embedding ? path.join(base, `${embedding.model.replace(/[^A-Za-z0-9._-]+/g, '_')}-${embedding.dims}`) : null;
+  return { path: path.resolve(raw.path), embedding, vectorDir };
 }
 
 function loadProfile(dir) {
